@@ -29,6 +29,7 @@ const ICON: Record<Activity["type"], IconName> = {
   APPOINTMENT_SCHEDULED: "calendar",
   PLATFORM_EVENT: "server",
   EMAIL_SENT: "mail",
+  EMAIL_RECEIVED: "mail",
   CALL: "phone",
   SMS_SENT: "message",
   SMS_RECEIVED: "message",
@@ -57,6 +58,8 @@ function useDescribe() {
         return t("PLATFORM_EVENT", { platform: str(data.platform), title: str(data.title) });
       case "EMAIL_SENT":
         return t(data.reply ? "EMAIL_REPLIED" : "EMAIL_SENT", { subject: str(data.subject), to: str(data.to) });
+      case "EMAIL_RECEIVED":
+        return t("EMAIL_RECEIVED", { subject: str(data.subject), from: str(data.fromName) || str(data.from) });
       case "SMS_SENT":
         return t("SMS_SENT", { to: str(data.to) });
       case "SMS_RECEIVED":
@@ -161,6 +164,19 @@ export function History({
                 <a href={activity.data.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-semibold text-brand-text hover:underline">
                   {t("openOnPlatform")}
                 </a>
+              )}
+              {(activity.type === "EMAIL_SENT" || activity.type === "EMAIL_RECEIVED") && typeof activity.data?.inboxId === "string" && (
+                <p className="mt-0.5 text-xs text-text-muted">
+                  {typeof activity.data.inbox === "string" && t("inInbox", { inbox: activity.data.inbox })}
+                  {typeof activity.data.messageId === "string" && (
+                    <>
+                      {" · "}
+                      <Link href={`/admin/emails?${new URLSearchParams({ inbox: activity.data.inboxId, message: activity.data.messageId })}`} className="font-semibold text-brand-text hover:underline">
+                        {t("openEmail")}
+                      </Link>
+                    </>
+                  )}
+                </p>
               )}
               {activity.type === "CALL" && activity.call && (
                 <CallNotes call={activity.call} onSaved={(notes) => onChanged?.({ ...activity, call: { ...activity.call!, notes } })} />

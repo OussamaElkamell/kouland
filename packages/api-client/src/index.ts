@@ -2,14 +2,20 @@ import {
   activitySchema,
   callSchema,
   customerEmailsSchema,
-  emailConnectionSchema,
   emailMessageSchema,
+  emailSettingsSchema,
+  inboxMessagesSchema,
+  myInboxesSchema,
   phoneSettingsSchema,
   browserPhoneSchema,
   platformIntegrationSchema,
   smsSchema,
   type CallListQuery,
+  type ConnectInboxQuery,
+  type InboxMessagesQuery,
+  type SendCustomerEmailInput,
   type SendEmailInput,
+  type UpdateInboxInput,
   type SendSmsInput,
   type SmsListQuery,
   type StartCallInput,
@@ -250,15 +256,21 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
         request("PATCH", `/platforms/${platformId}/integration`, platformIntegrationSchema, { json: input }),
       rotateSecret: (platformId: string) => request("POST", `/platforms/${platformId}/integration/secret`, platformIntegrationSchema),
     },
-    /** The signed-in person's own mailbox (Google Workspace or Microsoft 365). */
+    /** Shared company inboxes (Google Workspace or Microsoft 365). */
     email: {
-      connection: () => request("GET", "/email/connection", emailConnectionSchema),
-      disconnect: () => request("DELETE", "/email/connection", noContent),
-      /** Address to open in the browser (not fetched) to connect a mailbox. */
-      connectUrl: (provider: "google" | "microsoft") => `${root}/email/connect/${provider}`,
+      /** Settings → Emails (administrators). */
+      settings: () => request("GET", "/email/settings", emailSettingsSchema),
+      updateInbox: (id: string, input: UpdateInboxInput) => request("PATCH", `/email/inboxes/${id}`, noContent, { json: input }),
+      removeInbox: (id: string) => request("DELETE", `/email/inboxes/${id}`, noContent),
+      /** Address to open in the browser (not fetched) to connect or reconnect an inbox. */
+      connectUrl: (provider: "google" | "microsoft", query?: ConnectInboxQuery) => `${root}/email/connect/${provider}${queryString(query)}`,
+      /** The inboxes the signed-in person may use. */
+      inboxes: () => request("GET", "/email/inboxes", myInboxesSchema),
+      messages: (inboxId: string, query?: InboxMessagesQuery) => request("GET", `/email/inboxes/${inboxId}/messages${queryString(query)}`, inboxMessagesSchema),
+      message: (inboxId: string, messageId: string) => request("GET", `/email/inboxes/${inboxId}/messages/${encodeURIComponent(messageId)}`, emailMessageSchema),
+      send: (inboxId: string, input: SendEmailInput) => request("POST", `/email/inboxes/${inboxId}/messages`, noContent, { json: input }),
       forCustomer: (customerId: string) => request("GET", `/customers/${customerId}/emails`, customerEmailsSchema),
-      message: (id: string) => request("GET", `/email/messages/${encodeURIComponent(id)}`, emailMessageSchema),
-      send: (customerId: string, input: SendEmailInput) => request("POST", `/customers/${customerId}/emails`, noContent, { json: input }),
+      sendToCustomer: (customerId: string, input: SendCustomerEmailInput) => request("POST", `/customers/${customerId}/emails`, noContent, { json: input }),
     },
     calls: {
       list: (query?: CallListQuery) => request("GET", `/calls${queryString(query)}`, pageOf(callSchema)),

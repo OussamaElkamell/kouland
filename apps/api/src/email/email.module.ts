@@ -1,44 +1,63 @@
-import { Body, Controller, Delete, Get, HttpCode, Logger, Module, Param, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Injectable, Logger, Module, Param, Patch, Post, Query, Res, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import type { Response } from "express";
-import { sendEmailSchema, type CustomerEmails, type EmailConnection, type EmailMessage } from "@kouland/contracts";
+import {
+  connectInboxQuerySchema,
+  inboxMessagesQuerySchema,
+  sendCustomerEmailSchema,
+  sendEmailSchema,
+  updateInboxSchema,
+  type CustomerEmails,
+  type EmailMessage,
+  type EmailSettings,
+  type InboxMessages,
+  type MyInboxes,
+} from "@kouland/contracts";
 import type { z } from "zod";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
-import { Crm, RequireAccess } from "../auth/crm.guard";
+import { AdminOnly, Crm, RequireAccess } from "../auth/crm.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { appUrl } from "../common/urls";
 import { CustomersModule } from "../customers/customers.module";
 import { EmailService } from "./email.service";
 
-/** The signed-in person's own mailbox. The connect and callback routes are opened by the browser, not fetched. */
+/** Settings → Emails: administrators connect the shared inboxes and choose who uses them. */
 @Controller("email")
 @Crm()
-export class EmailController {
-  private readonly logger = new Logger(EmailController.name);
+@AdminOnly()
+export class EmailSettingsController {
+  private readonly logger = new Logger(EmailSettingsController.name);
 
   constructor(private readonly email: EmailService) {}
 
-  @Get("connection")
-  connection(@CurrentUser() user: AuthUser): Promise<EmailConnection> {
-    return this.email.connection(user);
+  @Get("settings")
+  settings(): Promise<EmailSettings> {
+    return this.email.settings();
   }
 
-  @Delete("connection")
+  @Patch("inboxes/:id")
   @HttpCode(204)
-  disconnect(@CurrentUser() user: AuthUser): Promise<void> {
-    return this.email.disconnect(user);
+  update(@Param("id") id: string, @Body(new ZodValidationPipe(updateInboxSchema)) body: z.output<typeof updateInboxSchema>): Promise<void> {
+    return this.email.updateInbox(id, body);
   }
 
-  /** Sends the browser to Google's or Microsoft's consent page. */
+  @Delete("inboxes/:id")
+  @HttpCode(204)
+  remove(@Param("id") id: string): Promise<void> {
+    return this.email.removeInbox(id);
+  }
+
+  /** Sends the browser to Google's or Microsoft's sign-in for the inbox. Opened by the browser, not fetched. */
   @Get("connect/:provider")
-  connect(@CurrentUser() user: AuthUser, @Param("provider") provider: string, @Res() res: Response): void {
+  connect(@CurrentUser() user: AuthUser, @Param("provider") provider: string, @Query() query: Record<string, string>, @Res() res: Response): void {
     try {
-      res.redirect(this.email.startUrl(user, provider));
+      const parsed = connectInboxQuerySchema.parse(query);
+      res.redirect(this.email.startUrl(user, provider, parsed));
     } catch (error) {
-      res.redirect(`${appUrl()}/admin/account?email=error&reason=${encodeURIComponent(error instanceof Error ? error.message : "error")}`);
+      res.redirect(`${appUrl()}/admin/settings/emails?inbox=error&reason=${encodeURIComponent(error instanceof Error ? error.message.slice(0, 200) : "error")}`);
     }
   }
 
-  /** Where the provider sends the browser back; then back to the CRM's account page. */
+  /** Where the provider sends the browser back; then back to Settings → Emails. */
   @Get("oauth/:provider/callback")
   async callback(
     @CurrentUser() user: AuthUser,
@@ -48,25 +67,48 @@ export class EmailController {
     @Query("error") denied: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
-    const back = `${appUrl()}/admin/account`;
-    if (denied) return res.redirect(`${back}?email=denied`);
+    const back = `${appUrl()}/admin/settings/emails`;
+    if (denied) return res.redirect(`${back}?inbox=denied`);
     try {
       await this.email.finish(user, provider, code, state);
-      res.redirect(`${back}?email=connected`);
+      res.redirect(`${back}?inbox=connected`);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "error";
-      this.logger.warn(`Mailbox connection for ${user.email} failed: ${reason}`);
-      res.redirect(`${back}?email=error&reason=${encodeURIComponent(reason.slice(0, 200))}`);
+      this.logger.warn(`Inbox connection by ${user.email} failed: ${reason}`);
+      res.redirect(`${back}?inbox=error&reason=${encodeURIComponent(reason.slice(0, 200))}`);
     }
-  }
-
-  @Get("messages/:id")
-  message(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<EmailMessage> {
-    return this.email.message(user, id);
   }
 }
 
-/** Emails with one customer, from the person's own mailbox. */
+/** The Emails page: the inboxes the person may use, their emails, sending from them. */
+@Controller("email/inboxes")
+@Crm()
+export class InboxesController {
+  constructor(private readonly email: EmailService) {}
+
+  @Get()
+  mine(@CurrentUser() user: AuthUser): Promise<MyInboxes> {
+    return this.email.myInboxes(user);
+  }
+
+  @Get(":id/messages")
+  messages(@CurrentUser() user: AuthUser, @Param("id") id: string, @Query(new ZodValidationPipe(inboxMessagesQuerySchema)) query: z.output<typeof inboxMessagesQuerySchema>): Promise<InboxMessages> {
+    return this.email.messages(user, id, query);
+  }
+
+  @Get(":id/messages/:messageId")
+  message(@CurrentUser() user: AuthUser, @Param("id") id: string, @Param("messageId") messageId: string): Promise<EmailMessage> {
+    return this.email.message(user, id, messageId);
+  }
+
+  @Post(":id/messages")
+  @HttpCode(204)
+  send(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(sendEmailSchema)) body: z.output<typeof sendEmailSchema>): Promise<void> {
+    return this.email.send(user, id, body);
+  }
+}
+
+/** Emails with one customer, from every inbox the person may use. */
 @Controller("customers/:id/emails")
 @Crm()
 export class CustomerEmailsController {
@@ -81,14 +123,49 @@ export class CustomerEmailsController {
   @Post()
   @HttpCode(204)
   @RequireAccess("CUSTOMERS", "EDIT")
-  send(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(sendEmailSchema)) body: z.output<typeof sendEmailSchema>): Promise<void> {
-    return this.email.send(user, id, body);
+  send(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(sendCustomerEmailSchema)) body: z.output<typeof sendCustomerEmailSchema>): Promise<void> {
+    const { inboxId, ...input } = body;
+    return this.email.send(user, inboxId, input, id);
+  }
+}
+
+const EVERY_MS = 2 * 60_000;
+
+/** Every 2 minutes, adds new emails with known customers to their history. `EMAIL_SYNC=off` turns it off. */
+@Injectable()
+export class EmailSyncWorker implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(EmailSyncWorker.name);
+  private timer?: NodeJS.Timeout;
+  private running = false;
+
+  constructor(private readonly email: EmailService) {}
+
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV === "test" || process.env.EMAIL_SYNC === "off") return;
+    this.timer = setInterval(() => void this.tick(), EVERY_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  private async tick(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    try {
+      await this.email.syncAll();
+    } catch (error) {
+      this.logger.error(String(error));
+    } finally {
+      this.running = false;
+    }
   }
 }
 
 @Module({
   imports: [CustomersModule],
-  controllers: [EmailController, CustomerEmailsController],
-  providers: [EmailService],
+  controllers: [EmailSettingsController, InboxesController, CustomerEmailsController],
+  providers: [EmailService, EmailSyncWorker],
 })
 export class EmailModule {}

@@ -1,8 +1,8 @@
 import { BadGatewayException } from "@nestjs/common";
-import type { EmailAddress, EmailMessage, EmailProvider, EmailSummary } from "@kouland/contracts";
+import type { EmailAddress, EmailProvider, EmailSummary } from "@kouland/contracts";
 
 /**
- * Google Workspace (Gmail API) and Microsoft 365 (Microsoft Graph) mailboxes, called with fetch.
+ * Google Workspace (Gmail API) and Microsoft 365 (Microsoft Graph) shared inboxes, called with fetch.
  *   Gmail: https://developers.google.com/workspace/gmail/api/reference/rest
  *   Graph: https://learn.microsoft.com/en-us/graph/api/resources/mail-api-overview
  *   OAuth: https://developers.google.com/identity/protocols/oauth2/web-server and
@@ -26,18 +26,38 @@ export interface OutgoingEmail {
   replyTo?: { id: string; threadId: string | null; messageIdHeader: string | null; references: string | null };
 }
 
-/** Message as read for a reply: the headers that keep the conversation together. */
-export type FullMessage = EmailMessage & { messageIdHeader: string | null; references: string | null };
+/** A message as the provider gives it; the CRM adds the inbox and the matching customer. */
+export type RawSummary = Omit<EmailSummary, "inbox" | "customer"> & { cc: EmailAddress[] };
+
+/** Message as read for showing or replying: the body and the headers that keep the conversation together. */
+export type FullMessage = RawSummary & {
+  html: string | null;
+  text: string | null;
+  webLink: string | null;
+  messageIdHeader: string | null;
+  references: string | null;
+};
+
+export interface MailPage {
+  items: RawSummary[];
+  nextPage: string | null;
+}
 
 export interface MailProvider {
   readonly id: EmailProvider;
   configured(): boolean;
   authorizeUrl(state: string, redirectUri: string): string;
+  /** `email` is the account that signed in. */
   exchange(code: string, redirectUri: string): Promise<Tokens & { email: string }>;
   refresh(refreshToken: string): Promise<Tokens>;
-  search(accessToken: string, mailbox: string, addresses: string[], limit: number): Promise<EmailSummary[]>;
+  /** The inbox's emails, newest first (received and sent; no drafts, spam or deleted items). */
+  list(accessToken: string, mailbox: string, input: { q?: string; page?: string; limit: number }): Promise<MailPage>;
+  /** Emails with any of these addresses (from, to or cc), newest first. */
+  search(accessToken: string, mailbox: string, addresses: string[], limit: number): Promise<RawSummary[]>;
+  /** Emails received or sent after `after`, oldest first. */
+  since(accessToken: string, mailbox: string, after: Date, limit: number): Promise<RawSummary[]>;
   get(accessToken: string, mailbox: string, id: string): Promise<FullMessage>;
-  send(accessToken: string, email: OutgoingEmail): Promise<void>;
+  send(accessToken: string, mailbox: string, email: OutgoingEmail): Promise<void>;
 }
 
 async function call<T>(url: string, init: RequestInit, what: string): Promise<T> {
@@ -177,7 +197,7 @@ export class GoogleMail implements MailProvider {
     return this.token({ refresh_token: refreshToken, grant_type: "refresh_token" });
   }
 
-  private summary(message: GmailMessage, mailbox: string): EmailSummary {
+  private summary(message: GmailMessage, mailbox: string): RawSummary {
     const headers = message.payload?.headers;
     const from = parseAddressList(header(headers, "From"))[0] ?? { name: null, email: "" };
     return {
@@ -186,23 +206,59 @@ export class GoogleMail implements MailProvider {
       subject: header(headers, "Subject") ?? "",
       from,
       to: parseAddressList(header(headers, "To")),
+      cc: parseAddressList(header(headers, "Cc")),
       date: new Date(Number(message.internalDate ?? Date.now())).toISOString(),
       snippet: message.snippet ?? "",
       outgoing: from.email === mailbox.toLowerCase(),
     };
   }
 
-  async search(accessToken: string, mailbox: string, addresses: string[], limit: number) {
+  /** Gmail lists ids only: each message's headers are fetched next. */
+  private async page(accessToken: string, mailbox: string, params: Record<string, string>, what: string): Promise<{ items: RawSummary[]; nextPage: string | null }> {
     const auth = { Authorization: `Bearer ${accessToken}` };
-    // Gmail search: {a b c} means a OR b OR c.
-    const q = `{${addresses.flatMap((a) => [`from:${a}`, `to:${a}`, `cc:${a}`]).join(" ")}}`;
-    const list = await call<{ messages?: Array<{ id: string }> }>(`${GoogleMail.API}/messages?${new URLSearchParams({ q, maxResults: String(limit) })}`, { headers: auth }, "Gmail search");
+    const list = await call<{ messages?: Array<{ id: string }>; nextPageToken?: string }>(`${GoogleMail.API}/messages?${new URLSearchParams(params)}`, { headers: auth }, what);
+    const items = await this.metadata(accessToken, mailbox, (list.messages ?? []).map((m) => m.id));
+    return { items, nextPage: list.nextPageToken ?? null };
+  }
+
+  private async metadata(accessToken: string, mailbox: string, ids: string[]): Promise<RawSummary[]> {
     const metadata = new URLSearchParams({ format: "metadata" });
-    for (const name of ["Subject", "From", "To", "Date"]) metadata.append("metadataHeaders", name);
+    for (const name of ["Subject", "From", "To", "Cc", "Date"]) metadata.append("metadataHeaders", name);
     const messages = await Promise.all(
-      (list.messages ?? []).map((m) => call<GmailMessage>(`${GoogleMail.API}/messages/${m.id}?${metadata}`, { headers: auth }, "Gmail message")),
+      ids.map((id) => call<GmailMessage>(`${GoogleMail.API}/messages/${id}?${metadata}`, { headers: { Authorization: `Bearer ${accessToken}` } }, "Gmail message")),
     );
     return messages.map((m) => this.summary(m, mailbox));
+  }
+
+  async list(accessToken: string, mailbox: string, input: { q?: string; page?: string; limit: number }): Promise<MailPage> {
+    const q = [input.q, "-in:drafts", "-in:chats"].filter(Boolean).join(" ");
+    return this.page(accessToken, mailbox, { q, maxResults: String(input.limit), ...(input.page ? { pageToken: input.page } : {}) }, "Gmail list");
+  }
+
+  async search(accessToken: string, mailbox: string, addresses: string[], limit: number) {
+    // Gmail search: {a b c} means a OR b OR c.
+    const q = `{${addresses.flatMap((a) => [`from:${a}`, `to:${a}`, `cc:${a}`]).join(" ")}} -in:drafts`;
+    return (await this.page(accessToken, mailbox, { q, maxResults: String(limit) }, "Gmail search")).items;
+  }
+
+  async since(accessToken: string, mailbox: string, after: Date, limit: number) {
+    // Ids come newest first: collect them (500 at most), then take the oldest `limit`.
+    const auth = { Authorization: `Bearer ${accessToken}` };
+    const q = `after:${Math.floor(after.getTime() / 1000)} -in:drafts -in:chats`;
+    const ids: string[] = [];
+    let pageToken: string | undefined;
+    do {
+      const list = await call<{ messages?: Array<{ id: string }>; nextPageToken?: string }>(
+        `${GoogleMail.API}/messages?${new URLSearchParams({ q, maxResults: "100", ...(pageToken ? { pageToken } : {}) })}`,
+        { headers: auth },
+        "Gmail sync",
+      );
+      ids.push(...(list.messages ?? []).map((m) => m.id));
+      pageToken = list.nextPageToken;
+    } while (pageToken && ids.length < 500);
+    const oldest = ids.reverse().slice(0, limit);
+    const items = await this.metadata(accessToken, mailbox, oldest);
+    return items.filter((m) => new Date(m.date) > after).sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async get(accessToken: string, mailbox: string, id: string): Promise<FullMessage> {
@@ -211,7 +267,6 @@ export class GoogleMail implements MailProvider {
     const bodies = gmailBodies(message.payload);
     return {
       ...this.summary(message, mailbox),
-      cc: parseAddressList(header(headers, "Cc")),
       html: bodies.html,
       text: bodies.text,
       webLink: `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailbox)}#all/${message.id}`,
@@ -220,7 +275,7 @@ export class GoogleMail implements MailProvider {
     };
   }
 
-  async send(accessToken: string, email: OutgoingEmail) {
+  async send(accessToken: string, _mailbox: string, email: OutgoingEmail) {
     await call(
       `${GoogleMail.API}/messages/send`,
       {
@@ -248,6 +303,7 @@ interface GraphMessage {
   receivedDateTime?: string;
   sentDateTime?: string;
   bodyPreview?: string;
+  parentFolderId?: string;
   webLink?: string;
   body?: { contentType?: string; content?: string };
   internetMessageId?: string;
@@ -261,9 +317,16 @@ const recipients = (list: string[]) => list.map((address) => ({ emailAddress: { 
 
 export class MicrosoftMail implements MailProvider {
   readonly id = "MICROSOFT" as const;
-  private static readonly SCOPES = ["offline_access", "openid", "email", "User.Read", "Mail.Read", "Mail.Send"];
-  private static readonly API = "https://graph.microsoft.com/v1.0/me";
-  private static readonly FIELDS = "id,conversationId,subject,from,toRecipients,receivedDateTime,sentDateTime,bodyPreview,webLink";
+  // *.Shared: also a shared mailbox the signed-in account has access to (e.g. contact@).
+  private static readonly SCOPES = ["offline_access", "openid", "email", "User.Read", "Mail.Read", "Mail.Send", "Mail.Read.Shared", "Mail.Send.Shared"];
+  private static readonly GRAPH = "https://graph.microsoft.com/v1.0";
+  private static readonly FIELDS = "id,conversationId,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,bodyPreview,webLink,parentFolderId";
+  /** Junk and deleted-items folder ids per mailbox, left out of lists. */
+  private readonly hidden = new Map<string, string[]>();
+
+  private api(mailbox: string) {
+    return `${MicrosoftMail.GRAPH}/users/${encodeURIComponent(mailbox)}`;
+  }
 
   private tenant() {
     // "organizations": any work or school account (Microsoft 365). A tenant id limits it to the company's own.
@@ -302,7 +365,7 @@ export class MicrosoftMail implements MailProvider {
 
   async exchange(code: string, redirectUri: string) {
     const tokens = await this.token({ code, redirect_uri: redirectUri, grant_type: "authorization_code" });
-    const me = await call<{ mail?: string; userPrincipalName?: string }>(`${MicrosoftMail.API}?$select=mail,userPrincipalName`, { headers: { Authorization: `Bearer ${tokens.accessToken}` } }, "Microsoft profile");
+    const me = await call<{ mail?: string; userPrincipalName?: string }>(`${MicrosoftMail.GRAPH}/me?$select=mail,userPrincipalName`, { headers: { Authorization: `Bearer ${tokens.accessToken}` } }, "Microsoft profile");
     return { ...tokens, email: (me.mail || me.userPrincipalName || "").toLowerCase() };
   }
 
@@ -310,7 +373,7 @@ export class MicrosoftMail implements MailProvider {
     return this.token({ refresh_token: refreshToken, grant_type: "refresh_token" });
   }
 
-  private summary(message: GraphMessage, mailbox: string): EmailSummary {
+  private summary(message: GraphMessage, mailbox: string): RawSummary {
     const from = graphAddress(message.from);
     return {
       id: message.id,
@@ -318,27 +381,78 @@ export class MicrosoftMail implements MailProvider {
       subject: message.subject ?? "",
       from,
       to: (message.toRecipients ?? []).map(graphAddress),
+      cc: (message.ccRecipients ?? []).map(graphAddress),
       date: message.receivedDateTime ?? message.sentDateTime ?? new Date().toISOString(),
       snippet: message.bodyPreview ?? "",
       outgoing: from.email === mailbox.toLowerCase(),
     };
   }
 
+  private async hiddenFolders(accessToken: string, mailbox: string): Promise<string[]> {
+    const cached = this.hidden.get(mailbox);
+    if (cached) return cached;
+    const ids = await Promise.all(
+      ["junkemail", "deleteditems"].map((name) =>
+        call<{ id: string }>(`${this.api(mailbox)}/mailFolders/${name}?$select=id`, { headers: { Authorization: `Bearer ${accessToken}` } }, "Outlook folders")
+          .then((folder) => folder.id)
+          .catch(() => null),
+      ),
+    );
+    const found = ids.filter((id): id is string => Boolean(id));
+    this.hidden.set(mailbox, found);
+    return found;
+  }
+
+  private async visible(accessToken: string, mailbox: string, messages: GraphMessage[]): Promise<RawSummary[]> {
+    const hidden = await this.hiddenFolders(accessToken, mailbox);
+    return messages.filter((m) => !m.parentFolderId || !hidden.includes(m.parentFolderId)).map((m) => this.summary(m, mailbox));
+  }
+
+  async list(accessToken: string, mailbox: string, input: { q?: string; page?: string; limit: number }): Promise<MailPage> {
+    let url: string;
+    if (input.page) {
+      // The page token is Graph's own next-page address; only ever followed on Graph itself.
+      if (!input.page.startsWith(`${this.api(mailbox)}/`)) throw new BadGatewayException("Invalid page.");
+      url = input.page;
+    } else {
+      const params = new URLSearchParams({ $top: String(input.limit), $select: MicrosoftMail.FIELDS });
+      // $search sorts by relevance and cannot be combined with $orderby or $filter.
+      if (input.q) params.set("$search", `"${input.q.replace(/"/g, "")}"`);
+      else {
+        params.set("$filter", "isDraft eq false");
+        params.set("$orderby", "receivedDateTime desc");
+      }
+      url = `${this.api(mailbox)}/messages?${params}`;
+    }
+    const data = await call<{ value: GraphMessage[]; "@odata.nextLink"?: string }>(url, { headers: { Authorization: `Bearer ${accessToken}` } }, "Outlook list");
+    return { items: await this.visible(accessToken, mailbox, data.value), nextPage: data["@odata.nextLink"] ?? null };
+  }
+
   async search(accessToken: string, mailbox: string, addresses: string[], limit: number) {
-    // KQL "participants:" matches from, to, cc and bcc; results come newest first.
+    // KQL "participants:" matches from, to, cc and bcc.
     const search = `"${addresses.map((a) => `participants:${a}`).join(" OR ")}"`;
     const params = new URLSearchParams({ $search: search, $top: String(limit), $select: MicrosoftMail.FIELDS });
-    const data = await call<{ value: GraphMessage[] }>(`${MicrosoftMail.API}/messages?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } }, "Outlook search");
-    return data.value.map((m) => this.summary(m, mailbox));
+    const data = await call<{ value: GraphMessage[] }>(`${this.api(mailbox)}/messages?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } }, "Outlook search");
+    return (await this.visible(accessToken, mailbox, data.value)).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  async since(accessToken: string, mailbox: string, after: Date, limit: number) {
+    const params = new URLSearchParams({
+      $filter: `receivedDateTime gt ${after.toISOString()} and isDraft eq false`,
+      $orderby: "receivedDateTime asc",
+      $top: String(limit),
+      $select: MicrosoftMail.FIELDS,
+    });
+    const data = await call<{ value: GraphMessage[] }>(`${this.api(mailbox)}/messages?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } }, "Outlook sync");
+    return this.visible(accessToken, mailbox, data.value);
   }
 
   async get(accessToken: string, mailbox: string, id: string): Promise<FullMessage> {
-    const params = new URLSearchParams({ $select: `${MicrosoftMail.FIELDS},ccRecipients,body,internetMessageId` });
-    const m = await call<GraphMessage>(`${MicrosoftMail.API}/messages/${encodeURIComponent(id)}?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } }, "Outlook message");
+    const params = new URLSearchParams({ $select: `${MicrosoftMail.FIELDS},body,internetMessageId` });
+    const m = await call<GraphMessage>(`${this.api(mailbox)}/messages/${encodeURIComponent(id)}?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } }, "Outlook message");
     const html = m.body?.contentType?.toLowerCase() === "html" ? (m.body.content ?? null) : null;
     return {
       ...this.summary(m, mailbox),
-      cc: (m.ccRecipients ?? []).map(graphAddress),
       html,
       text: html === null ? (m.body?.content ?? null) : null,
       webLink: m.webLink ?? null,
@@ -347,19 +461,19 @@ export class MicrosoftMail implements MailProvider {
     };
   }
 
-  async send(accessToken: string, email: OutgoingEmail) {
+  async send(accessToken: string, mailbox: string, email: OutgoingEmail) {
     const headers = { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" };
     if (email.replyTo) {
       // The reply keeps the conversation and quotes the original; `comment` is the new text.
       await call(
-        `${MicrosoftMail.API}/messages/${encodeURIComponent(email.replyTo.id)}/reply`,
+        `${this.api(mailbox)}/messages/${encodeURIComponent(email.replyTo.id)}/reply`,
         { method: "POST", headers, body: JSON.stringify({ message: { toRecipients: recipients([email.to]), ccRecipients: recipients(email.cc) }, comment: email.body }) },
         "Outlook reply",
       );
       return;
     }
     await call(
-      `${MicrosoftMail.API}/sendMail`,
+      `${this.api(mailbox)}/sendMail`,
       {
         method: "POST",
         headers,

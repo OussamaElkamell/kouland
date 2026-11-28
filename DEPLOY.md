@@ -52,6 +52,7 @@ Both services listen on the port Railway gives them (`PORT`).
 | `COOKIE_SECURE` | Optional. The CRM session cookie is HTTPS-only when the request came over HTTPS (needs `TRUST_PROXY`); `true` forces it |
 | `CRM_TIME_ZONE` | Optional. Time zone used to word dates in notification emails. Default `America/Chicago` |
 | `REMINDERS` | Optional. `off` stops the task and appointment reminder worker on this instance |
+| `EMAIL_SYNC` | Optional. `off` stops adding new emails of the shared inboxes to customers' history on this instance |
 | `APP_URL` | The website's address, e.g. `https://kouland.com`: invitation and password emails link to `APP_URL/admin/link`. Defaults to the first `CORS_ORIGINS` entry |
 | `COOKIE_DOMAIN` | Optional. Leave empty; `kouland.com` would also send the CRM cookie to the website |
 | `INTEGRATIONS_KEY` | 64 hex characters (32 random bytes) that encrypt webhook secrets and mailbox tokens. Generate it once (`openssl rand -hex 32`) and keep it: changing it makes every stored secret unreadable (platforms need a new secret, people reconnect their mailbox) |
@@ -95,7 +96,11 @@ secret (privately). The page shows ready-to-copy code (Node.js, PHP, Python, cur
 
 ## Email (Google Workspace and Microsoft 365)
 
-Each person connects their own mailbox on **My account**. The server needs an OAuth app for each provider you use:
+The company's **shared inboxes** (contact@, sales@, support@…) are connected once by an administrator in **Settings →
+Emails**, then given to accounts and departments. The **Emails** page lists each inbox; a customer's page shows the
+emails with that customer from the inboxes the person may use; and every 2 minutes the API adds new emails with known
+customers to their history (the last 30 days when an inbox is first connected). The server needs an OAuth app for
+each provider you use:
 
 **Google Workspace** (Google Cloud console, signed in with a Workspace administrator):
 1. Create a project, enable the **Gmail API**.
@@ -104,14 +109,18 @@ Each person connects their own mailbox on **My account**. The server needs an OA
 3. Credentials → OAuth client ID → **Web application**. Authorised redirect URI:
    `<PUBLIC_API_URL>/api/email/oauth/google/callback`.
 4. Put the client id and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+5. Each shared inbox must be a real Workspace account (a Google Group is not a mailbox). In Settings → Emails, the
+   administrator signs in to that account once; nobody else needs its password.
 
 **Microsoft 365** (Microsoft Entra admin center → App registrations → New registration):
 1. Supported account types: **this organisation only**. Redirect URI (Web):
    `<PUBLIC_API_URL>/api/email/oauth/microsoft/callback`.
 2. Certificates & secrets → new client secret. API permissions → Microsoft Graph, delegated: `Mail.Read`,
-   `Mail.Send`, `User.Read`, `offline_access` → **Grant admin consent**.
+   `Mail.Send`, `Mail.Read.Shared`, `Mail.Send.Shared`, `User.Read`, `offline_access` → **Grant admin consent**.
 3. Put the application (client) id, the secret value and the directory (tenant) id in `MICROSOFT_CLIENT_ID`,
    `MICROSOFT_CLIENT_SECRET` and `MICROSOFT_TENANT_ID`.
+4. A Microsoft 365 **shared mailbox** has no password: in the Exchange admin center give an account **Full access** and
+   **Send as** on it, then in Settings → Emails type the shared mailbox's address and sign in with that account.
 
 ## Phone (Twilio)
 

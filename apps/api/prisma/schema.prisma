@@ -123,7 +123,8 @@ model User {
   ownedOpportunities Opportunity[]    @relation("OpportunityOwner")
   createdCustomers   Customer[]       @relation("CustomerCreatedBy")
   createdProposals   Proposal[]       @relation("ProposalCreatedBy")
-  emailConnection    EmailConnection?
+  departments        UserDepartment[]
+  emailInboxes       EmailInboxUser[]
   calls              Call[]
   smsMessages        SmsMessage[]
 
@@ -414,6 +415,7 @@ enum ActivityType {
   APPOINTMENT_SCHEDULED
   PLATFORM_EVENT
   EMAIL_SENT
+  EMAIL_RECEIVED
   CALL
   SMS_SENT
   SMS_RECEIVED
@@ -449,16 +451,30 @@ model Activity {
 
 /// A team a ticket can be assigned to. Managed by administrators; deactivated, never deleted.
 model Department {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  description String?
-  isActive    Boolean  @default(true)
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  tickets     Ticket[]
+  id           String                 @id @default(cuid())
+  name         String                 @unique
+  description  String?
+  isActive     Boolean                @default(true)
+  sortOrder    Int                    @default(0)
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  tickets      Ticket[]
+  members      UserDepartment[]
+  emailInboxes EmailInboxDepartment[]
 
   @@map("departments")
+}
+
+/// The departments an account belongs to (used to give a whole department access to a shared inbox).
+model UserDepartment {
+  userId       String
+  departmentId String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, departmentId])
+  @@index([departmentId])
+  @@map("user_departments")
 }
 
 enum TicketStatus {
@@ -697,19 +713,70 @@ enum EmailProvider {
 
 /// A person's own mailbox (Google Workspace or Microsoft 365), connected with OAuth. Tokens are encrypted with
 /// INTEGRATIONS_KEY. The CRM reads it live to show emails exchanged with a customer, and sends through it.
-model EmailConnection {
-  id              String        @id @default(cuid())
-  userId          String        @unique
+/// A shared company mailbox (Google Workspace or Microsoft 365), connected once by an administrator. The CRM reads
+/// it live, adds the emails exchanged with known customers to their history, and sends from it.
+model EmailInbox {
+  id              String                 @id @default(cuid())
+  /// Shown in the CRM, e.g. "Support".
+  name            String
+  /// The mailbox's address, e.g. support@koulandtechnology.com.
+  address         String                 @unique
   provider        EmailProvider
-  email           String
+  /// The account that signed in: the mailbox itself, or (Microsoft) an account with access to the shared mailbox.
+  signedInAs      String
   accessTokenEnc  String
   refreshTokenEnc String
   expiresAt       DateTime
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The sign-in stopped working (password changed, access removed): an administrator connects it again.
+  needsReconnect  Boolean                @default(false)
+  /// Emails received or sent up to this time were checked for customers' history.
+  syncedUntil     DateTime?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  users           EmailInboxUser[]
+  departments     EmailInboxDepartment[]
+  references      EmailReference[]
 
-  @@map("email_connections")
+  @@map("email_inboxes")
+}
+
+/// Accounts allowed to use an inbox (administrators always can).
+model EmailInboxUser {
+  inboxId String
+  userId  String
+  inbox   EmailInbox @relation(fields: [inboxId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([inboxId, userId])
+  @@index([userId])
+  @@map("email_inbox_users")
+}
+
+/// Departments whose members may use an inbox.
+model EmailInboxDepartment {
+  inboxId      String
+  departmentId String
+  inbox        EmailInbox @relation(fields: [inboxId], references: [id], onDelete: Cascade)
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@id([inboxId, departmentId])
+  @@index([departmentId])
+  @@map("email_inbox_departments")
+}
+
+/// An email already checked for a customer's history, so it is added once.
+model EmailReference {
+  id         String     @id @default(cuid())
+  inboxId    String
+  /// The mailbox's own id for the message.
+  messageId  String
+  customerId String?
+  activityId String?
+  date       DateTime
+  inbox      EmailInbox @relation(fields: [inboxId], references: [id], onDelete: Cascade)
+
+  @@unique([inboxId, messageId])
+  @@map("email_references")
 }
 
 enum CallDirection {

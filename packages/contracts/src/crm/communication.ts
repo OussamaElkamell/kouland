@@ -1,21 +1,74 @@
 import { z } from "zod";
 import { ERROR_CODES, idSchema, optionalPhone, optionalText, pageQuery, phoneSchema, refSchema, text } from "./common";
 
-// ---- Email: each person's own Google Workspace or Microsoft 365 mailbox ----
+// ---- Email: shared company inboxes (Google Workspace or Microsoft 365) ----
 
 export const EMAIL_PROVIDERS = ["GOOGLE", "MICROSOFT"] as const;
 export const emailProviderSchema = z.enum(EMAIL_PROVIDERS);
 export type EmailProvider = z.infer<typeof emailProviderSchema>;
 
-/** GET /email/connection */
-export const emailConnectionSchema = z.object({
-  provider: emailProviderSchema.nullable(),
-  /** The connected mailbox's address; null when none is connected. */
-  email: z.string().nullable(),
+/** A shared inbox, as the people allowed to use it see it. */
+export const inboxSchema = z.object({
+  id: z.string(),
+  /** Shown in the CRM, e.g. "Support". */
+  name: z.string(),
+  address: z.string(),
+  provider: emailProviderSchema,
+  /** The sign-in stopped working: an administrator must connect it again. */
+  needsReconnect: z.boolean(),
+});
+export type Inbox = z.infer<typeof inboxSchema>;
+
+/** GET /email/inboxes: the inboxes the signed-in person may use. */
+export const myInboxesSchema = z.object({ items: z.array(inboxSchema) });
+export type MyInboxes = z.infer<typeof myInboxesSchema>;
+
+/** One inbox in Settings → Emails (administrators). */
+export const inboxSettingsSchema = inboxSchema.extend({
+  /** The account that signed in (the mailbox itself, or an account with access to a Microsoft shared mailbox). */
+  signedInAs: z.string(),
+  userIds: z.array(z.string()),
+  departmentIds: z.array(z.string()),
+  /** Emails up to this time were checked for customers' history. */
+  syncedUntil: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type InboxSettings = z.infer<typeof inboxSettingsSchema>;
+
+/** GET /email/settings */
+export const emailSettingsSchema = z.object({
   /** Providers set up on the server (their OAuth app ids are configured). */
   available: z.array(emailProviderSchema),
+  /** The sign-in return addresses to register in Google Cloud and Microsoft Entra. */
+  redirectUris: z.object({ GOOGLE: z.string(), MICROSOFT: z.string() }),
+  inboxes: z.array(inboxSettingsSchema),
 });
-export type EmailConnection = z.infer<typeof emailConnectionSchema>;
+export type EmailSettings = z.infer<typeof emailSettingsSchema>;
+
+/** PATCH /email/inboxes/:id */
+export const updateInboxSchema = z.object({
+  name: text(80),
+  userIds: z.array(idSchema).max(500).default([]),
+  departmentIds: z.array(idSchema).max(200).default([]),
+});
+export type UpdateInboxInput = z.input<typeof updateInboxSchema>;
+
+/** GET /email/connect/:provider: opens the provider's sign-in to connect (or reconnect) an inbox. */
+export const connectInboxQuerySchema = z.object({
+  name: z.string().trim().max(80).optional(),
+  /** Microsoft only: a shared mailbox the signing-in account has access to. Empty: the account's own mailbox. */
+  shared: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .optional()
+    .transform((value) => (value ? value : undefined))
+    .refine((value) => value === undefined || z.string().email().safeParse(value).success, ERROR_CODES.email),
+  /** Reconnects this inbox instead of adding one. */
+  inbox: idSchema.optional(),
+});
+export type ConnectInboxQuery = z.input<typeof connectInboxQuerySchema>;
 
 export const emailAddressSchema = z.object({ name: z.string().nullable(), email: z.string() });
 export type EmailAddress = z.infer<typeof emailAddressSchema>;
@@ -28,22 +81,42 @@ export const emailSummarySchema = z.object({
   to: z.array(emailAddressSchema),
   date: z.string(),
   snippet: z.string(),
-  /** Sent from the connected mailbox (otherwise received). */
+  /** Sent from the inbox (otherwise received). */
   outgoing: z.boolean(),
+  inbox: refSchema,
+  /** The customer the other side of the email is, when their address is known to the CRM. */
+  customer: refSchema.nullable(),
 });
 export type EmailSummary = z.infer<typeof emailSummarySchema>;
 
-/** GET /customers/:id/emails: emails between the person's mailbox and the customer's addresses. */
+/** GET /email/inboxes/:id/messages */
+export const inboxMessagesQuerySchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+  /** `nextPage` of the previous answer. */
+  page: z.string().max(2000).optional(),
+});
+export type InboxMessagesQuery = z.input<typeof inboxMessagesQuerySchema>;
+
+export const inboxMessagesSchema = z.object({ items: z.array(emailSummarySchema), nextPage: z.string().nullable() });
+export type InboxMessages = z.infer<typeof inboxMessagesSchema>;
+
+/** GET /customers/:id/emails: emails between the customer's addresses and the inboxes the person may use. */
 export const customerEmailsSchema = z.object({
-  /** False when the person has not connected a mailbox. */
-  connected: z.boolean(),
+  inboxes: z.array(inboxSchema),
   /** The customer's addresses that were searched. */
   addresses: z.array(z.string()),
   items: z.array(emailSummarySchema),
+  /** Inboxes that could not be read (they need to be connected again). */
+  failed: z.array(refSchema),
 });
 export type CustomerEmails = z.infer<typeof customerEmailsSchema>;
 
-/** GET /email/messages/:id */
+/** GET /email/inboxes/:id/messages/:messageId */
 export const emailMessageSchema = emailSummarySchema.extend({
   cc: z.array(emailAddressSchema),
   /** HTML body: shown in a sandboxed frame (no scripts). */
@@ -56,7 +129,7 @@ export type EmailMessage = z.infer<typeof emailMessageSchema>;
 
 const emailAddress = z.string().trim().toLowerCase().min(1, ERROR_CODES.required).max(254, ERROR_CODES.tooLong).email(ERROR_CODES.email);
 
-/** POST /customers/:id/emails: a new email, or a reply when `replyToId` is set. */
+/** POST /email/inboxes/:id/messages: a new email from the inbox, or a reply when `replyToId` is set. */
 export const sendEmailSchema = z.object({
   to: emailAddress,
   cc: z
@@ -71,6 +144,10 @@ export const sendEmailSchema = z.object({
   replyToId: z.string().trim().max(300).optional(),
 });
 export type SendEmailInput = z.input<typeof sendEmailSchema>;
+
+/** POST /customers/:id/emails: the same, choosing the inbox it is sent from. */
+export const sendCustomerEmailSchema = sendEmailSchema.extend({ inboxId: idSchema });
+export type SendCustomerEmailInput = z.input<typeof sendCustomerEmailSchema>;
 
 // ---- Phone (Twilio): calls and SMS on the company number ----
 

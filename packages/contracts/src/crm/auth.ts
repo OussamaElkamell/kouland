@@ -84,6 +84,8 @@ const accountFields = {
   role: userRoleSchema,
   allPlatforms: z.boolean().default(false),
   platformIds: z.array(idSchema).max(200).default([]),
+  /** Departments the person belongs to (gives them the departments' shared inboxes). */
+  departmentIds: z.array(idSchema).max(100).default([]),
   access: accessMapSchema,
   locale: crmLocaleSchema.default("en"),
 };
@@ -117,6 +119,7 @@ export const updateUserSchema = z
     isActive: z.boolean().optional(),
     allPlatforms: z.boolean().optional(),
     platformIds: z.array(idSchema).max(200).optional(),
+    departmentIds: z.array(idSchema).max(100).optional(),
     access: accessMapSchema.optional(),
     locale: crmLocaleSchema.optional(),
     phone: optionalPhone.optional(),
@@ -132,6 +135,7 @@ export const userSchema = z.object({
   isActive: z.boolean(),
   allPlatforms: z.boolean(),
   platformIds: z.array(z.string()),
+  departmentIds: z.array(z.string()),
   access: accessMapSchema,
   locale: crmLocaleSchema,
   phone: z.string().nullable(),

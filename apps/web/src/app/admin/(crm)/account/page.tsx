@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Field, Input } from "@kouland/ui";
-import { MailboxCard } from "@/admin/email/mailbox-card";
 import { useSubmit } from "@/admin/hooks";
 import { useSession } from "@/admin/session";
 import { FormError, PageHeader, PlatformChip } from "@/admin/ui";
@@ -97,9 +96,6 @@ export default function AccountPage() {
             </button>
           </div>
         </form>
-        <div className="lg:col-span-2">
-          <MailboxCard />
-        </div>
       </div>
     </>
   );

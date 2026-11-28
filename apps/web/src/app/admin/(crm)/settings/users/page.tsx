@@ -32,6 +32,7 @@ interface Values {
   access: AccessMap;
   allPlatforms: boolean;
   platformIds: string[];
+  departmentIds: string[];
   isActive: boolean;
 }
 
@@ -43,6 +44,7 @@ const EMPTY: Values = {
   access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT" },
   allPlatforms: false,
   platformIds: [],
+  departmentIds: [],
   isActive: true,
 };
 
@@ -56,6 +58,7 @@ export default function UsersPage() {
   const { user: me } = useSession();
   const users = useLoad(() => api.users.list(), []);
   const platforms = useLoad(() => api.platforms.list(true), []);
+  const departments = useLoad(() => api.departments.list(true), []);
   const form = useSubmit();
   const linkAction = useSubmit();
   const [editing, setEditing] = useState<User | "new" | null>(null);
@@ -80,6 +83,7 @@ export default function UsersPage() {
             access: user.access,
             allPlatforms: user.allPlatforms,
             platformIds: user.platformIds,
+            departmentIds: user.departmentIds,
             isActive: user.isActive,
           },
     );
@@ -96,7 +100,7 @@ export default function UsersPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const shared = { name: values.name, role: values.role, locale: values.locale, access: values.access, allPlatforms: values.allPlatforms, platformIds: values.platformIds };
+    const shared = { name: values.name, role: values.role, locale: values.locale, access: values.access, allPlatforms: values.allPlatforms, platformIds: values.platformIds, departmentIds: values.departmentIds };
     if (editing === "new") {
       const created = await form.submit(() => api.users.create({ ...shared, email: values.email }));
       if (!created) return;
@@ -277,6 +281,27 @@ export default function UsersPage() {
                 </label>
                 <PlatformPicker id="user-platforms" platforms={platforms.data ?? []} value={values.platformIds} onChange={(ids) => set("platformIds", ids)} disabled={values.allPlatforms} />
                 {form.errorFor("platformIds") && <p className="field-error">{form.errorFor("platformIds")}</p>}
+              </fieldset>
+
+              <fieldset>
+                <legend className="field-label">{t("departments")}</legend>
+                {departments.data && departments.data.length === 0 ? (
+                  <p className="text-sm text-text-muted">{t("noDepartments")}</p>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(departments.data ?? []).map((department) => (
+                      <label key={department.id} className="checkbox-row text-sm">
+                        <input
+                          type="checkbox"
+                          checked={values.departmentIds.includes(department.id)}
+                          onChange={(e) => set("departmentIds", e.target.checked ? [...values.departmentIds, department.id] : values.departmentIds.filter((id) => id !== department.id))}
+                        />
+                        {department.name}
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <p className="field-hint">{t("departmentsHint")}</p>
               </fieldset>
             </>
           )}

@@ -34,12 +34,13 @@ const SELECT = {
   passwordHash: true,
   permissions: { select: { area: true, level: true } },
   platforms: { select: { platformId: true } },
+  departments: { select: { departmentId: true } },
 } satisfies Prisma.UserSelect;
 
 type Row = Prisma.UserGetPayload<{ select: typeof SELECT }>;
 
 /** The password hash never leaves this function: only whether one exists. */
-function toUser({ permissions, platforms, lastLoginAt, createdAt, locale, passwordHash, ...row }: Row): User {
+function toUser({ permissions, platforms, departments, lastLoginAt, createdAt, locale, passwordHash, ...row }: Row): User {
   const access: AccessMap = noAccess();
   for (const permission of permissions) access[permission.area] = permission.level;
   return {
@@ -47,6 +48,7 @@ function toUser({ permissions, platforms, lastLoginAt, createdAt, locale, passwo
     locale: locale === "fr" || locale === "es" ? locale : "en",
     access,
     platformIds: platforms.map((platform) => platform.platformId),
+    departmentIds: departments.map((department) => department.departmentId),
     lastLoginAt: lastLoginAt?.toISOString() ?? null,
     createdAt: createdAt.toISOString(),
     invitationPending: passwordHash === null,
@@ -90,6 +92,7 @@ export class UsersService {
   /** Creates the account without a password and emails the person an invitation to choose one. */
   async create(actor: AuthUser, input: z.output<typeof createUserSchema>): Promise<InvitedUser> {
     await this.checkPlatforms(input.platformIds);
+    await this.checkDepartments(input.departmentIds);
     const isAdmin = input.role === "ADMIN";
     try {
       const row = await this.prisma.user.create({
@@ -101,6 +104,7 @@ export class UsersService {
           allPlatforms: isAdmin || input.allPlatforms,
           permissions: { create: isAdmin ? [] : permissionRows(input.access) },
           platforms: { create: isAdmin ? [] : input.platformIds.map((platformId) => ({ platformId })) },
+          departments: { create: [...new Set(input.departmentIds)].map((departmentId) => ({ departmentId })) },
         },
         select: SELECT,
       });
@@ -132,6 +136,7 @@ export class UsersService {
       if (!parsed.success) throw badRequest("access", "invalid", "This role cannot have this access level.");
     }
     if (input.platformIds) await this.checkPlatforms(input.platformIds);
+    if (input.departmentIds) await this.checkDepartments(input.departmentIds);
 
     const isAdmin = role === "ADMIN";
     const row = await this.prisma.$transaction(async (tx) => {
@@ -144,6 +149,10 @@ export class UsersService {
         if (!isAdmin && input.platformIds) {
           await tx.userPlatform.createMany({ data: input.platformIds.map((platformId) => ({ userId: id, platformId })) });
         }
+      }
+      if (input.departmentIds) {
+        await tx.userDepartment.deleteMany({ where: { userId: id } });
+        await tx.userDepartment.createMany({ data: [...new Set(input.departmentIds)].map((departmentId) => ({ userId: id, departmentId })) });
       }
       return tx.user.update({
         where: { id },
@@ -178,6 +187,13 @@ export class UsersService {
     if (unique.length === 0) return;
     const found = await this.prisma.platform.count({ where: { id: { in: unique } } });
     if (found !== unique.length) throw badRequest("platformIds", "invalid", "One of the platforms does not exist.");
+  }
+
+  private async checkDepartments(ids: string[]): Promise<void> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return;
+    const found = await this.prisma.department.count({ where: { id: { in: unique } } });
+    if (found !== unique.length) throw badRequest("departmentIds", "invalid", "One of the departments does not exist.");
   }
 }
 
