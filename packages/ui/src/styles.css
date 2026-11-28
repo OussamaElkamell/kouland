@@ -197,11 +197,17 @@ h1, h2, h3, h4, .font-display {
 .step-line.done { background: rgb(var(--color-brand)); }
 
 .sidebar-link {
-  display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem 0.8rem; border-radius: var(--radius-md);
-  font-size: 0.86rem; font-weight: 600; color: rgb(var(--color-text-muted)); transition: all 0.15s ease;
+  position: relative; display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md); font-size: 0.86rem; font-weight: 600; color: rgb(var(--color-text-muted));
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 .sidebar-link:hover { background: rgb(var(--color-surface-2)); color: rgb(var(--color-text)); }
 .sidebar-link.active { background: rgb(var(--color-brand) / 0.1); color: rgb(var(--color-brand-text)); }
+/* The current page: a short brand bar on the left edge. */
+.sidebar-link.active::before {
+  content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 3px; border-radius: 999px;
+  background: rgb(var(--color-brand));
+}
 .sidebar-link.locked { opacity: 0.5; cursor: not-allowed; }
 
 .skeleton {

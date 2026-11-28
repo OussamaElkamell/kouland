@@ -71,9 +71,9 @@ export default function DashboardPage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             {d.tickets && (
-              <Panel title={t("urgentTickets")} href="/admin/tickets" link={t("allTickets")}>
+              <Panel icon="ticket" title={t("urgentTickets")} href="/admin/tickets" link={t("allTickets")}>
                 {d.tickets.urgentList.length === 0 ? (
-                  <p className="text-sm text-text-muted">{t("noUrgentTickets")}</p>
+                  <PanelEmpty icon="check" text={t("noUrgentTickets")} />
                 ) : (
                   <ul className="flex flex-col divide-y">
                     {d.tickets.urgentList.map((ticket) => (
@@ -94,9 +94,9 @@ export default function DashboardPage() {
               </Panel>
             )}
             {d.tasks && (
-              <Panel title={t("urgentTasks")} href="/admin/agenda" link={t("allTasks")}>
+              <Panel icon="clock" title={t("urgentTasks")} href="/admin/agenda" link={t("allTasks")}>
                 {d.tasks.urgentList.length === 0 ? (
-                  <p className="text-sm text-text-muted">{t("noUrgentTasks")}</p>
+                  <PanelEmpty icon="check" text={t("noUrgentTasks")} />
                 ) : (
                   <ul className="flex flex-col gap-3">
                     {d.tasks.urgentList.map((task) => (
@@ -109,9 +109,9 @@ export default function DashboardPage() {
               </Panel>
             )}
             {d.tasks && (
-              <Panel title={t("upcoming")} href="/admin/agenda?tab=appointments" link={t("allAppointments")}>
+              <Panel icon="calendar" title={t("upcoming")} href="/admin/agenda?tab=appointments" link={t("allAppointments")}>
                 {d.tasks.upcomingAppointments.length === 0 ? (
-                  <p className="text-sm text-text-muted">{t("noUpcoming")}</p>
+                  <PanelEmpty icon="calendar" text={t("noUpcoming")} />
                 ) : (
                   <ul className="flex flex-col gap-3">
                     {d.tasks.upcomingAppointments.map((appointment) => (
@@ -124,9 +124,9 @@ export default function DashboardPage() {
               </Panel>
             )}
             {d.recentActivity && (
-              <Panel title={t("recentActivity")}>
+              <Panel icon="bell" title={t("recentActivity")}>
                 {d.recentActivity.length === 0 ? (
-                  <p className="text-sm text-text-muted">{t("noActivity")}</p>
+                  <PanelEmpty icon="bell" text={t("noActivity")} />
                 ) : (
                   <ul className="flex flex-col divide-y">
                     {d.recentActivity.map((activity) => (
@@ -155,10 +155,18 @@ export default function DashboardPage() {
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {platforms.data.map((platform) => (
                   <li key={platform.id}>
-                    <Link href={`/admin/p/${platform.slug}`} className="card card-hover flex h-full items-center gap-3 p-4">
-                      <span className="h-3 w-3 flex-none rounded-full" style={{ background: platform.color }} aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate font-display font-bold">{platform.name}</span>
-                      <span className="text-xs text-text-muted">{t("platformCounts", { customers: platform.customerCount, opportunities: platform.opportunityCount })}</span>
+                    <Link href={`/admin/p/${platform.slug}`} className="card card-hover group flex h-full items-center gap-3 p-4">
+                      {/* The platform's colour, softly: a tinted circle around its dot. */}
+                      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full" style={{ background: `${platform.color}1f` }} aria-hidden="true">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: platform.color }} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-display font-bold">{platform.name}</span>
+                        <span className="block truncate text-xs tabular-nums text-text-muted">
+                          {t("platformCounts", { customers: platform.customerCount, opportunities: platform.opportunityCount })}
+                        </span>
+                      </span>
+                      <Icon name="arrow" className="h-4 w-4 flex-none text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-brand-text" />
                     </Link>
                   </li>
                 ))}
@@ -178,31 +186,50 @@ export default function DashboardPage() {
 
 function Stat({ icon, href, label, value, note, alert = false }: { icon: IconName; href: string; label: string; value: number; note: string; alert?: boolean }) {
   return (
-    <Link href={href} className="card card-hover flex items-start gap-4 p-5">
-      <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${alert ? "bg-[rgb(var(--color-error-bg))] text-error" : "bg-surface-2 text-text-muted"}`}>
+    <Link href={href} className="card card-hover group relative flex items-start gap-4 p-5">
+      <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${alert ? "bg-[rgb(var(--color-error-bg))] text-error" : "bg-brand/10 text-brand-text"}`}>
         <Icon name={icon} />
       </span>
       <span className="min-w-0">
-        <span className="block text-sm text-text-muted">{label}</span>
-        <span className="block font-display text-2xl font-extrabold">{value}</span>
-        <span className={`block truncate text-xs ${alert ? "font-semibold text-error" : "text-text-muted"}`}>{note}</span>
+        <span className="block text-sm font-medium text-text-muted">{label}</span>
+        <span className="mt-0.5 block font-display text-3xl font-extrabold leading-tight tracking-tight tabular-nums">{value}</span>
+        <span className={`mt-1 block truncate text-xs ${alert ? "font-semibold text-error" : "text-text-muted"}`}>{note}</span>
       </span>
+      <Icon name="arrow" className="absolute right-4 top-4 h-4 w-4 text-text-faint opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
     </Link>
   );
 }
 
-function Panel({ title, href, link, children }: { title: string; href?: string; link?: string; children: ReactNode }) {
+function Panel({ icon, title, href, link, children }: { icon: IconName; title: string; href?: string; link?: string; children: ReactNode }) {
   return (
-    <section className="card p-5 sm:p-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-bold">{title}</h2>
+    <section className="card flex flex-col p-5 sm:p-6">
+      <div className="mb-4 flex items-center justify-between gap-3 border-b pb-4">
+        <h2 className="flex items-center gap-2.5 font-display text-lg font-bold">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-2 text-text-muted" aria-hidden="true">
+            <Icon name={icon} className="h-4 w-4" />
+          </span>
+          {title}
+        </h2>
         {href && link && (
-          <Link href={href} className="text-sm font-semibold text-brand-text hover:underline">
+          <Link href={href} className="group inline-flex items-center gap-1 text-sm font-semibold text-brand-text">
             {link}
+            <Icon name="arrow" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </Link>
         )}
       </div>
       {children}
     </section>
+  );
+}
+
+/** A panel with nothing to show: a quiet icon and one line, centred. */
+function PanelEmpty({ icon, text }: { icon: IconName; text: string }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 py-4 text-center">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-text-faint" aria-hidden="true">
+        <Icon name={icon} className="h-5 w-5" />
+      </span>
+      <p className="text-sm text-text-muted">{text}</p>
+    </div>
   );
 }
