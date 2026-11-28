@@ -170,8 +170,9 @@ export class GoogleMail implements MailProvider {
       response_type: "code",
       scope: GoogleMail.SCOPES.join(" "),
       // offline + consent: Google then returns a refresh token, so the CRM keeps access after an hour.
+      // select_account: always ask which account, so a second inbox is not connected as the first one again.
       access_type: "offline",
-      prompt: "consent",
+      prompt: "consent select_account",
       include_granted_scopes: "true",
       state,
     });
