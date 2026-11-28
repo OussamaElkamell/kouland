@@ -832,7 +832,10 @@
       "mute": "Couper le micro",
       "unmute": "Réactiver le micro",
       "hangUp": "Raccrocher",
-      "callExplain": "{name} ({phone}) est appelé depuis ce navigateur, avec le numéro de l’entreprise. Votre micro et vos haut-parleurs sont utilisés."
+      "callExplain": "{name} ({phone}) est appelé depuis ce navigateur, avec le numéro de l’entreprise. Votre micro et vos haut-parleurs sont utilisés.",
+      "turnOn": "Activer",
+      "turnOff": "Désactiver",
+      "retry": "Réessayer"
     }
   },
   "email": {

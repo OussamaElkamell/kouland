@@ -304,24 +304,37 @@ function CallPanel({ call, actions }: { call: ActiveCall; actions: { current: Tw
   );
 }
 
-/** On/off switch for this browser, at the bottom of the menu. Hidden when calls in the browser are not set up. */
+/** Turns calls in this browser on or off, at the bottom of the menu. Hidden when calls in the browser are not set up. */
 export function BrowserPhoneSwitch() {
   const t = useTranslations("phone.browser");
   const { status, error, turnOn, turnOff } = useBrowserPhone();
   if (status === "unavailable") return null;
-  const on = status === "ready" || status === "starting";
+  const ready = status === "ready";
   return (
-    <div className="flex flex-col gap-1 rounded-lg border px-3 py-2">
+    <div className="flex flex-col gap-2 rounded-lg border px-3 py-3">
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-sm font-semibold">
-          <span className={`h-2 w-2 rounded-full ${status === "ready" ? "bg-success" : status === "error" ? "bg-error" : "bg-text-muted"}`} aria-hidden="true" />
+          <Icon name="phone" className="h-4 w-4" />
           {t("title")}
         </span>
-        <button type="button" role="switch" aria-checked={on} className="btn btn-ghost btn-sm !px-2 text-xs" onClick={() => (on ? turnOff() : void turnOn())} disabled={status === "starting"}>
-          {status === "starting" ? t("starting") : on ? t("on") : t("off")}
-        </button>
+        <span className={`flex items-center gap-1.5 text-xs font-semibold ${ready ? "text-success" : status === "error" ? "text-error" : "text-text-muted"}`}>
+          <span className={`h-2 w-2 rounded-full ${ready ? "bg-success" : status === "error" ? "bg-error" : "bg-text-muted"}`} aria-hidden="true" />
+          {ready ? t("on") : status === "starting" ? t("starting") : t("off")}
+        </span>
       </div>
-      <p className="text-xs text-text-muted">{status === "ready" ? t("ready") : status === "error" ? (error ?? t("failed")) : t("offHint")}</p>
+      <p className="text-xs text-text-muted" aria-live="polite">
+        {ready ? t("ready") : status === "error" ? (error ?? t("failed")) : t("offHint")}
+      </p>
+      {ready ? (
+        <button type="button" className="btn btn-outline btn-sm w-full" onClick={turnOff}>
+          {t("turnOff")}
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary btn-sm w-full" onClick={() => void turnOn()} disabled={status === "starting"}>
+          <Icon name="phone" className="h-4 w-4" />
+          {status === "starting" ? t("starting") : status === "error" ? t("retry") : t("turnOn")}
+        </button>
+      )}
     </div>
   );
 }

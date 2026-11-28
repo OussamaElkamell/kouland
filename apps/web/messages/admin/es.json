@@ -832,7 +832,10 @@
       "mute": "Silenciar",
       "unmute": "Activar micrófono",
       "hangUp": "Colgar",
-      "callExplain": "Se llama a {name} ({phone}) desde este navegador, mostrando el número de la empresa. Se usan tu micrófono y altavoces."
+      "callExplain": "Se llama a {name} ({phone}) desde este navegador, mostrando el número de la empresa. Se usan tu micrófono y altavoces.",
+      "turnOn": "Activar",
+      "turnOff": "Desactivar",
+      "retry": "Reintentar"
     }
   },
   "email": {
