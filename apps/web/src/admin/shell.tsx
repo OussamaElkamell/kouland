@@ -52,7 +52,8 @@ export function CrmShell({ children }: { children: ReactNode }) {
   const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname.startsWith(item.href));
 
   const sidebar = (
-    <nav aria-label={t("label")} className="flex h-full flex-col gap-6 overflow-y-auto px-4 py-5">
+    // `relative`: hidden labels (sr-only, position absolute) stay inside this scroll area instead of making the page taller.
+    <nav aria-label={t("label")} className="relative flex h-full flex-col gap-6 overflow-y-auto px-4 py-5">
       <div className="flex items-center justify-between gap-2">
         <Link href="/admin" className="flex items-center gap-2 px-2">
           <Image src="/brand/kouland-technology-logo.png" alt="Kouland Technology, Inc." width={828} height={261} className="h-8 w-auto" priority />
