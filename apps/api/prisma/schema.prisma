@@ -25,7 +25,7 @@ model ContactMessage {
 /// A job application sent through the website's "Join our team" form. The CV is stored here (not on disk),
 /// because the hosting disk is wiped on every deploy.
 model JobApplication {
-  id                String   @id @default(cuid())
+  id                String             @id @default(cuid())
   fullName          String
   email             String
   phone             String
@@ -52,11 +52,53 @@ model JobApplication {
   cvMimeType        String
   cvSize            Int
   cvData            Bytes
-  createdAt         DateTime @default(now())
+  /// Where the application is in hiring (Recruitment in the CRM).
+  status            ApplicationStatus  @default(NEW)
+  /// The recruiter who looks after it.
+  assigneeId        String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @default(now()) @updatedAt
+  assignee          User?              @relation("ApplicationAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  events            ApplicationEvent[]
 
   @@index([createdAt])
   @@index([email])
+  @@index([status])
   @@map("job_applications")
+}
+
+/// NEW: just received. HIRED and REJECTED close the application.
+enum ApplicationStatus {
+  NEW
+  REVIEWING
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
+enum ApplicationEventType {
+  NOTE
+  STATUS
+  ASSIGNED
+}
+
+/// The application's history in the CRM: notes written by recruiters, status and recruiter changes.
+model ApplicationEvent {
+  id            String               @id @default(cuid())
+  applicationId String
+  type          ApplicationEventType
+  /// The note (NOTE).
+  body          String?
+  /// STATUS: { from, to }. ASSIGNED: { to: name or null }.
+  data          Json?
+  userId        String?
+  createdAt     DateTime             @default(now())
+  application   JobApplication       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  user          User?                @relation("ApplicationEventUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@map("application_events")
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -79,6 +121,8 @@ enum PermissionArea {
   TASKS
   /// The shared inboxes given to the person: VIEW reads them, EDIT also sends and replies.
   EMAILS
+  /// Job applications from the website: VIEW reads them and their CVs, EDIT also moves and notes them, MANAGE deletes.
+  RECRUITMENT
 }
 
 /// VIEW: read. EDIT: also create and update. MANAGE: also delete.
@@ -111,22 +155,24 @@ model User {
   permissions        UserPermission[]
   platforms          UserPlatform[]
   sessions           Session[]
-  tokens             UserToken[]      @relation("TokenUser")
-  issuedTokens       UserToken[]      @relation("TokenIssuer")
+  tokens             UserToken[]        @relation("TokenUser")
+  issuedTokens       UserToken[]        @relation("TokenIssuer")
   activities         Activity[]
-  assignedTickets    Ticket[]         @relation("TicketAssignee")
-  createdTickets     Ticket[]         @relation("TicketCreatedBy")
+  assignedTickets    Ticket[]           @relation("TicketAssignee")
+  createdTickets     Ticket[]           @relation("TicketCreatedBy")
   ticketUpdates      TicketUpdate[]
-  assignedTasks      Task[]           @relation("TaskAssignee")
-  createdTasks       Task[]           @relation("TaskCreatedBy")
-  assignedAppts      Appointment[]    @relation("AppointmentAssignee")
-  createdAppts       Appointment[]    @relation("AppointmentCreatedBy")
+  assignedTasks      Task[]             @relation("TaskAssignee")
+  createdTasks       Task[]             @relation("TaskCreatedBy")
+  assignedAppts      Appointment[]      @relation("AppointmentAssignee")
+  createdAppts       Appointment[]      @relation("AppointmentCreatedBy")
   notifications      Notification[]
-  ownedOpportunities Opportunity[]    @relation("OpportunityOwner")
-  createdCustomers   Customer[]       @relation("CustomerCreatedBy")
-  createdProposals   Proposal[]       @relation("ProposalCreatedBy")
+  ownedOpportunities Opportunity[]      @relation("OpportunityOwner")
+  createdCustomers   Customer[]         @relation("CustomerCreatedBy")
+  createdProposals   Proposal[]         @relation("ProposalCreatedBy")
   departments        UserDepartment[]
   emailInboxes       EmailInboxUser[]
+  applications       JobApplication[]   @relation("ApplicationAssignee")
+  applicationEvents  ApplicationEvent[] @relation("ApplicationEventUser")
   calls              Call[]
   smsMessages        SmsMessage[]
 

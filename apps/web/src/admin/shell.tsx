@@ -37,6 +37,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
     ...(can("SALES", "VIEW") ? [{ href: "/admin/sales", label: t("sales"), icon: "chart" as const }] : []),
     ...(can("TICKETS", "VIEW") ? [{ href: "/admin/tickets", label: t("tickets"), icon: "ticket" as const }] : []),
     ...(can("TASKS", "VIEW") ? [{ href: "/admin/agenda", label: t("agenda"), icon: "calendar" as const }] : []),
+    ...(can("RECRUITMENT", "VIEW") ? [{ href: "/admin/recruitment", label: t("recruitment"), icon: "briefcase" as const }] : []),
     ...(can("EMAILS", "VIEW") ? [{ href: "/admin/emails", label: t("emails"), icon: "mail" as const }] : []),
     ...(can("CUSTOMERS", "VIEW") ? [{ href: "/admin/phone", label: t("phone"), icon: "phone" as const }] : []),
   ];

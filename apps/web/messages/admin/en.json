@@ -73,7 +73,8 @@
     "phone": "Phone",
     "phoneSettings": "Phone",
     "emails": "Emails",
-    "emailSettings": "Emails"
+    "emailSettings": "Emails",
+    "recruitment": "Recruitment"
   },
   "login": {
     "title": "Sign in to Kouland CRM",
@@ -406,7 +407,8 @@
       "SALES": "Sales",
       "TICKETS": "Tickets",
       "TASKS": "Tasks & appointments",
-      "EMAILS": "Emails"
+      "EMAILS": "Emails",
+      "RECRUITMENT": "Recruitment"
     },
     "level": {
       "NONE": "No access",
@@ -924,5 +926,98 @@
     "noDepartments": "No departments yet (Settings → Departments).",
     "accounts": "Accounts",
     "noAccounts": "No other accounts yet."
+  },
+  "recruitment": {
+    "title": "Recruitment",
+    "subtitle": "Job applications sent through the website's careers page.",
+    "noAccess": "You do not have access to recruitment.",
+    "views": {
+      "open": "In progress",
+      "mine": "Mine",
+      "unassigned": "Unassigned",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "status": {
+      "NEW": "New",
+      "REVIEWING": "Reviewing",
+      "INTERVIEW": "Interview",
+      "OFFER": "Offer",
+      "HIRED": "Hired",
+      "REJECTED": "Rejected"
+    },
+    "searchPlaceholder": "Search by name, email, position or skill",
+    "anyArea": "All teams",
+    "unassigned": "No recruiter",
+    "empty": "No applications yet",
+    "emptyBody": "Applications sent from the careers page appear here.",
+    "noResults": "No application matches these filters.",
+    "notFound": "This application does not exist or was deleted.",
+    "received": "received {date}",
+    "candidate": "Candidate",
+    "role": "Role and experience",
+    "history": "History",
+    "cv": "CV",
+    "openCv": "Open",
+    "downloadCv": "Download",
+    "hiring": "Hiring",
+    "notePlaceholder": "Interview feedback, next steps…",
+    "addNote": "Add note",
+    "delete": "Delete",
+    "deleteTitle": "Delete the application from {name}?",
+    "deleteBody": "The application, its CV and its history are deleted for good. Use this when the candidate asks for their data to be erased.",
+    "consent": "The candidate agreed to the processing of their data on {date}.",
+    "fields": {
+      "email": "Email",
+      "phone": "Phone",
+      "location": "Location",
+      "linkedin": "LinkedIn",
+      "portfolio": "Portfolio",
+      "position": "Position",
+      "area": "Team",
+      "employmentType": "Contract",
+      "workMode": "Work mode",
+      "experience": "Experience",
+      "availableFrom": "Available from",
+      "salary": "Salary expectation",
+      "skills": "Skills",
+      "motivation": "Motivation",
+      "status": "Status",
+      "assignee": "Recruiter"
+    },
+    "events": {
+      "received": "Application received",
+      "note": "Note",
+      "status": "Moved to {to}",
+      "assigned": "Given to {name}",
+      "unassigned": "Recruiter removed"
+    },
+    "options": {
+      "area": {
+        "host": "KoulandHost",
+        "route": "KoulandRoute",
+        "bot": "KoulandBot",
+        "event": "KoulandEvent",
+        "tech": "KoulandTech",
+        "company": "Company teams"
+      },
+      "employmentType": {
+        "fullTime": "Full-time",
+        "partTime": "Part-time",
+        "contract": "Contract / freelance",
+        "internship": "Internship"
+      },
+      "workMode": {
+        "onSite": "On-site",
+        "remote": "Remote",
+        "hybrid": "Hybrid"
+      },
+      "experienceLevel": {
+        "lessThan1": "Less than 1 year",
+        "1to3": "1 to 3 years",
+        "3to5": "3 to 5 years",
+        "moreThan5": "More than 5 years"
+      }
+    }
   }
 }

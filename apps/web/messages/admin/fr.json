@@ -73,7 +73,8 @@
     "phone": "Téléphone",
     "phoneSettings": "Téléphone",
     "emails": "E-mails",
-    "emailSettings": "E-mails"
+    "emailSettings": "E-mails",
+    "recruitment": "Recrutement"
   },
   "login": {
     "title": "Connexion à Kouland CRM",
@@ -406,7 +407,8 @@
       "SALES": "Ventes",
       "TICKETS": "Tickets",
       "TASKS": "Tâches et rendez-vous",
-      "EMAILS": "E-mails"
+      "EMAILS": "E-mails",
+      "RECRUITMENT": "Recrutement"
     },
     "level": {
       "NONE": "Aucun accès",
@@ -924,5 +926,98 @@
     "noDepartments": "Aucun département pour l’instant (Paramètres → Départements).",
     "accounts": "Comptes",
     "noAccounts": "Aucun autre compte pour l’instant."
+  },
+  "recruitment": {
+    "title": "Recrutement",
+    "subtitle": "Les candidatures envoyées depuis la page Carrières du site.",
+    "noAccess": "Vous n’avez pas accès au recrutement.",
+    "views": {
+      "open": "En cours",
+      "mine": "Les miennes",
+      "unassigned": "Sans recruteur",
+      "closed": "Clôturées",
+      "all": "Toutes"
+    },
+    "status": {
+      "NEW": "Nouvelle",
+      "REVIEWING": "En étude",
+      "INTERVIEW": "Entretien",
+      "OFFER": "Offre",
+      "HIRED": "Embauché",
+      "REJECTED": "Refusée"
+    },
+    "searchPlaceholder": "Rechercher par nom, e-mail, poste ou compétence",
+    "anyArea": "Toutes les équipes",
+    "unassigned": "Sans recruteur",
+    "empty": "Aucune candidature pour l’instant",
+    "emptyBody": "Les candidatures envoyées depuis la page Carrières apparaissent ici.",
+    "noResults": "Aucune candidature ne correspond à ces filtres.",
+    "notFound": "Cette candidature n’existe pas ou a été supprimée.",
+    "received": "reçue le {date}",
+    "candidate": "Candidat",
+    "role": "Poste et expérience",
+    "history": "Historique",
+    "cv": "CV",
+    "openCv": "Ouvrir",
+    "downloadCv": "Télécharger",
+    "hiring": "Recrutement",
+    "notePlaceholder": "Retour d’entretien, prochaines étapes…",
+    "addNote": "Ajouter une note",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer la candidature de {name} ?",
+    "deleteBody": "La candidature, son CV et son historique sont supprimés définitivement. À utiliser quand le candidat demande l’effacement de ses données.",
+    "consent": "Le candidat a accepté le traitement de ses données le {date}.",
+    "fields": {
+      "email": "E-mail",
+      "phone": "Téléphone",
+      "location": "Ville",
+      "linkedin": "LinkedIn",
+      "portfolio": "Portfolio",
+      "position": "Poste",
+      "area": "Équipe",
+      "employmentType": "Contrat",
+      "workMode": "Mode de travail",
+      "experience": "Expérience",
+      "availableFrom": "Disponible à partir du",
+      "salary": "Prétentions salariales",
+      "skills": "Compétences",
+      "motivation": "Motivation",
+      "status": "Statut",
+      "assignee": "Recruteur"
+    },
+    "events": {
+      "received": "Candidature reçue",
+      "note": "Note",
+      "status": "Passée à {to}",
+      "assigned": "Confiée à {name}",
+      "unassigned": "Recruteur retiré"
+    },
+    "options": {
+      "area": {
+        "host": "KoulandHost",
+        "route": "KoulandRoute",
+        "bot": "KoulandBot",
+        "event": "KoulandEvent",
+        "tech": "KoulandTech",
+        "company": "Équipes de l'entreprise"
+      },
+      "employmentType": {
+        "fullTime": "Temps plein",
+        "partTime": "Temps partiel",
+        "contract": "Contrat / freelance",
+        "internship": "Stage"
+      },
+      "workMode": {
+        "onSite": "Sur site",
+        "remote": "À distance",
+        "hybrid": "Hybride"
+      },
+      "experienceLevel": {
+        "lessThan1": "Moins d'un an",
+        "1to3": "1 à 3 ans",
+        "3to5": "3 à 5 ans",
+        "moreThan5": "Plus de 5 ans"
+      }
+    }
   }
 }

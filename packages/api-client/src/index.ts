@@ -2,6 +2,12 @@ import {
   activitySchema,
   callSchema,
   customerEmailsSchema,
+  applicationDetailSchema,
+  applicationEventSchema,
+  applicationListSchema,
+  type ApplicationListQuery,
+  type ApplicationNoteInput,
+  type UpdateApplicationInput,
   emailMessageSchema,
   emailSettingsSchema,
   inboxMessagesSchema,
@@ -271,6 +277,16 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       send: (inboxId: string, input: SendEmailInput) => request("POST", `/email/inboxes/${inboxId}/messages`, noContent, { json: input }),
       forCustomer: (customerId: string) => request("GET", `/customers/${customerId}/emails`, customerEmailsSchema),
       sendToCustomer: (customerId: string, input: SendCustomerEmailInput) => request("POST", `/customers/${customerId}/emails`, noContent, { json: input }),
+    },
+    /** Job applications from the website's careers form (Recruitment access). */
+    recruitment: {
+      list: (query?: ApplicationListQuery) => request("GET", `/recruitment/applications${queryString(query)}`, applicationListSchema),
+      get: (id: string) => request("GET", `/recruitment/applications/${id}`, applicationDetailSchema),
+      /** Address of the CV, to open in the browser (not fetched); `download` saves it instead of showing it. */
+      cvUrl: (id: string, download = false) => `${root}/recruitment/applications/${id}/cv${download ? "?download=1" : ""}`,
+      update: (id: string, input: UpdateApplicationInput) => request("PATCH", `/recruitment/applications/${id}`, applicationDetailSchema, { json: input }),
+      addNote: (id: string, input: ApplicationNoteInput) => request("POST", `/recruitment/applications/${id}/notes`, applicationEventSchema, { json: input }),
+      remove: (id: string) => request("DELETE", `/recruitment/applications/${id}`, noContent),
     },
     calls: {
       list: (query?: CallListQuery) => request("GET", `/calls${queryString(query)}`, pageOf(callSchema)),

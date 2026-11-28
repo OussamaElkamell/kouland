@@ -1,4 +1,4 @@
-import type { AppointmentStatus, CustomerStage, OpportunityStatus, ProposalStatus, TicketPriority, TicketStatus } from "@kouland/contracts";
+import type { ApplicationStatus, AppointmentStatus, CustomerStage, OpportunityStatus, ProposalStatus, TicketPriority, TicketStatus } from "@kouland/contracts";
 import type { Tone } from "./ui";
 
 /** Badge colour per status. The words come from the messages (`status.*`). */
@@ -32,3 +32,12 @@ export const TICKET_STATUS_TONE: Record<TicketStatus, Tone> = {
 export const TICKET_PRIORITY_TONE: Record<TicketPriority, Tone> = { LOW: "neutral", NORMAL: "info", HIGH: "warning", URGENT: "error" };
 
 export const APPOINTMENT_TONE: Record<AppointmentStatus, Tone> = { SCHEDULED: "info", COMPLETED: "success", CANCELLED: "neutral" };
+
+export const APPLICATION_STATUS_TONE: Record<ApplicationStatus, Tone> = {
+  NEW: "info",
+  REVIEWING: "brand",
+  INTERVIEW: "warning",
+  OFFER: "warning",
+  HIRED: "success",
+  REJECTED: "neutral",
+};

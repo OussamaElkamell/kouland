@@ -16,6 +16,7 @@ import { SalesModule } from "./sales/sales.module";
 import { SyncModule } from "./sync/sync.module";
 import { EmailModule } from "./email/email.module";
 import { PhoneModule } from "./phone/phone.module";
+import { RecruitmentModule } from "./recruitment/recruitment.module";
 import { TicketsModule } from "./tickets/tickets.module";
 import { UsersModule } from "./users/users.module";
 
@@ -42,6 +43,7 @@ import { UsersModule } from "./users/users.module";
     SyncModule,
     EmailModule,
     PhoneModule,
+    RecruitmentModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
