@@ -3,6 +3,29 @@ import {
   callSchema,
   customerEmailsSchema,
   applicationDetailSchema,
+  employeeDetailSchema,
+  employeeDocumentSchema,
+  employeeOptionsSchema,
+  employeeProfileSchema,
+  employeeSummarySchema,
+  leaveBalanceSchema,
+  leaveRequestSchema,
+  leaveTypeSchema,
+  myHrSchema,
+  payRunDetailSchema,
+  payRunSummarySchema,
+  payslipSchema,
+  type AllowanceInput,
+  type DocumentInput,
+  type EmployeeInput,
+  type EmployeeListQuery,
+  type LeaveDecisionInput,
+  type LeaveListQuery,
+  type LeaveRequestInput,
+  type LeaveTypeInput,
+  type PayRunInput,
+  type PayslipInput,
+  type SelfUpdateInput,
   applicationEventSchema,
   applicationListSchema,
   type ApplicationListQuery,
@@ -277,6 +300,48 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       send: (inboxId: string, input: SendEmailInput) => request("POST", `/email/inboxes/${inboxId}/messages`, noContent, { json: input }),
       forCustomer: (customerId: string) => request("GET", `/customers/${customerId}/emails`, customerEmailsSchema),
       sendToCustomer: (customerId: string, input: SendCustomerEmailInput) => request("POST", `/customers/${customerId}/emails`, noContent, { json: input }),
+    },
+    /** Kouland's employees: records, time off, payroll records (HR access), and My HR for everyone. */
+    hr: {
+      employees: (query?: EmployeeListQuery) => request("GET", `/hr/employees${queryString(query)}`, pageOf(employeeSummarySchema)),
+      employeeOptions: (except?: string) => request("GET", `/hr/employees/options${queryString({ except })}`, employeeOptionsSchema),
+      employee: (id: string) => request("GET", `/hr/employees/${id}`, employeeDetailSchema),
+      createEmployee: (input: EmployeeInput) => request("POST", "/hr/employees", employeeDetailSchema, { json: input }),
+      updateEmployee: (id: string, input: EmployeeInput) => request("PUT", `/hr/employees/${id}`, employeeDetailSchema, { json: input }),
+      removeEmployee: (id: string) => request("DELETE", `/hr/employees/${id}`, noContent),
+      employeeTimeOff: (id: string, year?: number) =>
+        request("GET", `/hr/employees/${id}/time-off${queryString({ year })}`, z.object({ balances: z.array(leaveBalanceSchema), requests: z.array(leaveRequestSchema) })),
+      setAllowance: (id: string, input: AllowanceInput) => request("PUT", `/hr/employees/${id}/allowances`, noContent, { json: input }),
+      employeePayslips: (id: string) => request("GET", `/hr/employees/${id}/payslips`, z.array(payslipSchema)),
+      addDocument: (id: string, input: DocumentInput, file: Blob, fileName: string) => {
+        const form = new FormData();
+        form.append("name", input.name);
+        form.append("category", input.category ?? "OTHER");
+        form.append("file", file, fileName);
+        return request("POST", `/hr/employees/${id}/documents`, employeeDocumentSchema, { form });
+      },
+      /** Address of a document, to open in the browser (not fetched). */
+      documentUrl: (id: string, documentId: string, download = false) => `${root}/hr/employees/${id}/documents/${documentId}${download ? "?download=1" : ""}`,
+      removeDocument: (id: string, documentId: string) => request("DELETE", `/hr/employees/${id}/documents/${documentId}`, noContent),
+      leaveTypes: (all = false) => request("GET", `/hr/leave/types${all ? "?all=1" : ""}`, z.array(leaveTypeSchema)),
+      createLeaveType: (input: LeaveTypeInput) => request("POST", "/hr/leave/types", leaveTypeSchema, { json: input }),
+      updateLeaveType: (id: string, input: LeaveTypeInput) => request("PUT", `/hr/leave/types/${id}`, leaveTypeSchema, { json: input }),
+      leaveRequests: (query?: LeaveListQuery) => request("GET", `/hr/leave${queryString(query)}`, pageOf(leaveRequestSchema)),
+      createLeave: (input: LeaveRequestInput) => request("POST", "/hr/leave", leaveRequestSchema, { json: input }),
+      decideLeave: (id: string, input: LeaveDecisionInput) => request("POST", `/hr/leave/${id}/decision`, leaveRequestSchema, { json: input }),
+      cancelLeave: (id: string) => request("POST", `/hr/leave/${id}/cancel`, leaveRequestSchema),
+      payRuns: () => request("GET", "/hr/pay-runs", z.array(payRunSummarySchema)),
+      payRun: (id: string) => request("GET", `/hr/pay-runs/${id}`, payRunDetailSchema),
+      createPayRun: (input: PayRunInput) => request("POST", "/hr/pay-runs", payRunDetailSchema, { json: input }),
+      finalizePayRun: (id: string) => request("POST", `/hr/pay-runs/${id}/finalize`, payRunDetailSchema),
+      removePayRun: (id: string) => request("DELETE", `/hr/pay-runs/${id}`, noContent),
+      /** Address of the pay run's CSV, to open in the browser (not fetched). */
+      payRunExportUrl: (id: string) => `${root}/hr/pay-runs/${id}/export`,
+      payslip: (id: string) => request("GET", `/hr/payslips/${id}`, payslipSchema),
+      updatePayslip: (id: string, input: PayslipInput) => request("PUT", `/hr/payslips/${id}`, payslipSchema, { json: input }),
+      me: () => request("GET", "/hr/me", myHrSchema),
+      updateMe: (input: SelfUpdateInput) => request("PATCH", "/hr/me", employeeProfileSchema, { json: input }),
+      requestTimeOff: (input: LeaveRequestInput) => request("POST", "/hr/me/time-off", leaveRequestSchema, { json: input }),
     },
     /** Job applications from the website's careers form (Recruitment access). */
     recruitment: {

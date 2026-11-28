@@ -1,0 +1,290 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import type { EmployeeProfile, LeaveRequest, MyHr } from "@kouland/contracts";
+import { Field, Icon, Input } from "@kouland/ui";
+import { Balances, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
+import { DecisionDialog, LeaveFields } from "@/admin/hr/leave-ui";
+import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
+import { DetailList, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader } from "@/admin/ui";
+import { api } from "@/lib/api";
+
+/** Self-service: the person's own record, time off and payslips, and their team's requests if they manage people. */
+export default function MyHrPage() {
+  const t = useTranslations("myHr");
+  const th = useTranslations("hr");
+  const format = useFormat();
+  const money = useMoney();
+  const me = useLoad(() => api.hr.me(), []);
+  const [requesting, setRequesting] = useState(false);
+  const [deciding, setDeciding] = useState<{ request: LeaveRequest; status: "APPROVED" | "REFUSED" } | null>(null);
+  const cancel = useSubmit();
+
+  if (me.error) return <ErrorNotice message={me.error.message} onRetry={me.reload} />;
+  if (!me.data) return <LoadingRows rows={8} />;
+  const d: MyHr = me.data;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const team = d.teamRequests.length > 0 && (
+    <Section title={t("teamRequests")}>
+      <ul className="divide-y">
+        {d.teamRequests.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-semibold">{r.employee.name}</p>
+              <p className="text-xs text-text-muted">
+                {r.leaveType.name} · <LeaveDates request={r} />
+                {r.reason ? ` · ${r.reason}` : ""}
+              </p>
+            </div>
+            <span className="flex gap-2">
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setDeciding({ request: r, status: "REFUSED" })}>
+                {th("refuse")}
+              </button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setDeciding({ request: r, status: "APPROVED" })}>
+                {th("approve")}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+
+  const decision = deciding && (
+    <DecisionDialog
+      request={deciding.request}
+      status={deciding.status}
+      onClose={() => setDeciding(null)}
+      onDone={() => {
+        setDeciding(null);
+        void me.reload();
+      }}
+    />
+  );
+
+  if (!d.employee) {
+    return (
+      <>
+        <PageHeader title={t("title")} subtitle={t("subtitle")} />
+        <div className="flex flex-col gap-6">
+          {team}
+          <div className="card">
+            <EmptyState icon="idcard" title={t("notLinked")} body={t("notLinkedBody")} />
+          </div>
+        </div>
+        {decision}
+      </>
+    );
+  }
+  const e = d.employee;
+
+  return (
+    <>
+      <PageHeader
+        title={t("title")}
+        subtitle={[e.name, e.jobTitle, e.department?.name].filter(Boolean).join(" · ")}
+        actions={
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setRequesting(true)} disabled={d.leaveTypes.length === 0}>
+            <Icon name="calendar" className="h-4 w-4" />
+            {t("requestTimeOff")}
+          </button>
+        }
+      />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex flex-col gap-6">
+          {team}
+          <Section title={t("timeOff", { year: new Date().getFullYear() })}>
+            <Balances balances={d.balances} />
+            <h3 className="mb-2 mt-6 text-sm font-semibold">{t("myRequests")}</h3>
+            <FormError message={cancel.formError} />
+            {d.requests.length === 0 ? (
+              <p className="text-sm text-text-muted">{t("noRequests")}</p>
+            ) : (
+              <ul className="divide-y">
+                {d.requests.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                    <span className="min-w-0">
+                      <span className="font-semibold">{r.leaveType.name}</span>
+                      <span className="block text-xs text-text-muted">
+                        <LeaveDates request={r} />
+                      </span>
+                      {r.decisionNote && <span className="block text-xs text-text-faint">{r.decisionNote}</span>}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <LeaveStatusBadge status={r.status} />
+                      {(r.status === "PENDING" || (r.status === "APPROVED" && r.startDate > today)) && (
+                        <button
+                          type="button"
+                          className="text-xs font-semibold text-brand-text hover:underline"
+                          disabled={cancel.pending}
+                          onClick={() =>
+                            void cancel
+                              .submit(async () => {
+                                await api.hr.cancelLeave(r.id);
+                                return true;
+                              })
+                              .then((ok) => {
+                                if (ok) void me.reload();
+                              })
+                          }
+                        >
+                          {t("cancel")}
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <MyDetails employee={e} onSaved={me.reload} />
+        </div>
+
+        <aside className="flex flex-col gap-6">
+          <Section title={t("myJob")}>
+            <DetailList
+              items={[
+                { label: th("fields.jobTitle"), value: e.jobTitle },
+                { label: th("fields.manager"), value: e.manager?.name },
+                { label: th("fields.startDate"), value: format.date(e.startDate) },
+                { label: th("fields.employmentType"), value: th(`employmentType.${e.employmentType}`) },
+                { label: e.payType === "HOURLY" ? th("fields.hourlyRate") : th("fields.annualSalary"), value: money(e.payRate, e.currency) },
+                { label: th("fields.payFrequency"), value: th(`payFrequency.${e.payFrequency}`) },
+              ]}
+            />
+          </Section>
+          <Section title={t("payslips")}>
+            {d.payslips.length === 0 ? (
+              <p className="text-sm text-text-muted">{t("noPayslips")}</p>
+            ) : (
+              <ul className="divide-y">
+                {d.payslips.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                    <Link href={`/admin/hr/payslips/${p.id}`} className="font-semibold hover:text-brand-text">
+                      {format.date(p.payRun.periodStart)} – {format.date(p.payRun.periodEnd)}
+                    </Link>
+                    <span className="tabular-nums">{money(p.net, p.currency)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </aside>
+      </div>
+
+      {requesting && (
+        <RequestTimeOff
+          types={d.leaveTypes}
+          onClose={() => setRequesting(false)}
+          onDone={() => {
+            setRequesting(false);
+            void me.reload();
+          }}
+        />
+      )}
+      {decision}
+    </>
+  );
+}
+
+function RequestTimeOff({ types, onClose, onDone }: { types: MyHr["leaveTypes"]; onClose: () => void; onDone: () => void }) {
+  const t = useTranslations("myHr");
+  const tc = useTranslations("common");
+  const [values, setValues] = useState({ leaveTypeId: "", startDate: "", endDate: "", reason: "" });
+  const form = useSubmit();
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const done = await form.submit(() => api.hr.requestTimeOff(values));
+    if (done) onDone();
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("requestTimeOff")}
+      footer={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            {tc("cancel")}
+          </button>
+          <button type="submit" form="request-leave-form" className="btn btn-primary" disabled={form.pending}>
+            {form.pending ? tc("working") : t("send")}
+          </button>
+        </>
+      }
+    >
+      <form id="request-leave-form" onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <FormError message={form.formError} />
+        <LeaveFields values={values} onChange={(next) => setValues({ ...values, ...next })} types={types} errorFor={form.errorFor} />
+        <p className="text-xs text-text-muted">{t("requestHint")}</p>
+      </form>
+    </Modal>
+  );
+}
+
+/** The details the employee keeps up to date themselves. */
+function MyDetails({ employee, onSaved }: { employee: EmployeeProfile; onSaved: () => void }) {
+  const t = useTranslations("myHr");
+  const th = useTranslations("hr");
+  const tc = useTranslations("common");
+  const [values, setValues] = useState({
+    personalEmail: employee.personalEmail ?? "",
+    phone: employee.phone ?? "",
+    addressLine: employee.addressLine ?? "",
+    city: employee.city ?? "",
+    state: employee.state ?? "",
+    postalCode: employee.postalCode ?? "",
+    country: employee.country ?? "",
+    emergencyName: employee.emergencyName ?? "",
+    emergencyPhone: employee.emergencyPhone ?? "",
+    emergencyRelation: employee.emergencyRelation ?? "",
+  });
+  const [saved, setSaved] = useState(false);
+  const form = useSubmit();
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaved(false);
+    const done = await form.submit(() => api.hr.updateMe(values));
+    if (done) {
+      setSaved(true);
+      onSaved();
+    }
+  }
+  const field = (key: keyof typeof values, label: string, type = "text") => (
+    <Field htmlFor={`me-${key}`} label={label} optionalLabel={tc("optional")} error={form.errorFor(key)}>
+      <Input id={`me-${key}`} type={type} value={values[key]} onChange={(e) => setValues({ ...values, [key]: e.target.value })} invalid={!!form.errorFor(key)} />
+    </Field>
+  );
+  return (
+    <Section title={t("myDetails")}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <p className="text-sm text-text-muted">{t("myDetailsHint")}</p>
+        <FormError message={form.formError} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("phone", th("fields.phone"), "tel")}
+          {field("personalEmail", th("fields.personalEmail"), "email")}
+          {field("addressLine", th("fields.addressLine"))}
+          {field("city", th("fields.city"))}
+          {field("state", th("fields.state"))}
+          {field("postalCode", th("fields.postalCode"))}
+          {field("country", th("fields.country"))}
+        </div>
+        <h3 className="text-sm font-semibold">{th("form.emergency")}</h3>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {field("emergencyName", th("fields.emergencyName"))}
+          {field("emergencyPhone", th("fields.emergencyPhone"), "tel")}
+          {field("emergencyRelation", th("fields.emergencyRelation"))}
+        </div>
+        <div className="flex items-center justify-end gap-3">
+          {saved && <span className="text-sm text-success">{tc("saved")}</span>}
+          <button type="submit" className="btn btn-primary btn-sm" disabled={form.pending}>
+            {form.pending ? tc("saving") : tc("save")}
+          </button>
+        </div>
+      </form>
+    </Section>
+  );
+}

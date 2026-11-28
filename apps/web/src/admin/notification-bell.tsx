@@ -63,6 +63,7 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
       preview: s("preview"),
     };
     if (item.type === "TICKET_STATUS") return t("TICKET_STATUS", { ...values, status: tStatus(`ticket.${s("status") || "OPEN"}`) });
+    if (item.type === "LEAVE_DECIDED") return t(s("status") === "APPROVED" ? "LEAVE_DECIDED_APPROVED" : "LEAVE_DECIDED_REFUSED", values);
     if (item.type === "OPPORTUNITY_STATUS") return t("OPPORTUNITY_STATUS", { ...values, status: tStatus(`opportunity.${s("status") || "WON"}`) });
     return t(item.type, values);
   }

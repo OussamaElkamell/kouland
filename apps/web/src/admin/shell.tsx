@@ -38,6 +38,8 @@ export function CrmShell({ children }: { children: ReactNode }) {
     ...(can("TICKETS", "VIEW") ? [{ href: "/admin/tickets", label: t("tickets"), icon: "ticket" as const }] : []),
     ...(can("TASKS", "VIEW") ? [{ href: "/admin/agenda", label: t("agenda"), icon: "calendar" as const }] : []),
     ...(can("RECRUITMENT", "VIEW") ? [{ href: "/admin/recruitment", label: t("recruitment"), icon: "briefcase" as const }] : []),
+    ...(can("HR", "VIEW") ? [{ href: "/admin/hr", label: t("hr"), icon: "idcard" as const }] : []),
+    ...(user.employeeId ? [{ href: "/admin/my-hr", label: t("myHr"), icon: "star" as const }] : []),
     ...(can("EMAILS", "VIEW") ? [{ href: "/admin/emails", label: t("emails"), icon: "mail" as const }] : []),
     ...(can("CUSTOMERS", "VIEW") ? [{ href: "/admin/phone", label: t("phone"), icon: "phone" as const }] : []),
   ];
@@ -119,11 +121,11 @@ export function CrmShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-screen border-r bg-bg-alt lg:block">{sidebar}</aside>
+    <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)] print:block print:bg-white">
+      <aside className="sticky top-0 hidden h-screen border-r bg-bg-alt lg:block print:!hidden">{sidebar}</aside>
 
       {/* Phone and tablet: top bar with a menu button, sidebar as a drawer. */}
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-bg-alt/95 px-4 py-3 backdrop-blur lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-bg-alt/95 px-4 py-3 backdrop-blur lg:hidden print:!hidden">
         <Link href="/admin" className="flex items-center gap-2">
           <Image src="/brand/kouland-technology-logo.png" alt="Kouland Technology, Inc." width={828} height={261} className="h-7 w-auto" />
         </Link>
@@ -141,7 +143,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8 print:p-0">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
     </div>

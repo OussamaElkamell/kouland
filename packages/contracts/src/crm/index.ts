@@ -10,3 +10,4 @@ export * from "./dashboard";
 export * from "./integrations";
 export * from "./communication";
 export * from "./recruitment";
+export * from "./hr";

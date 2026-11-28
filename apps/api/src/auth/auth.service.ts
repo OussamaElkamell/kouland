@@ -29,7 +29,7 @@ export class AuthService {
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, slug: true, color: true },
     });
-    const account = await this.prisma.user.findUnique({ where: { id: user.id }, select: { phone: true } });
+    const account = await this.prisma.user.findUnique({ where: { id: user.id }, select: { phone: true, employee: { select: { id: true } } } });
     return {
       id: user.id,
       email: user.email,
@@ -40,6 +40,7 @@ export class AuthService {
       access: user.access,
       allPlatforms: user.allPlatforms,
       platforms,
+      employeeId: account?.employee?.id ?? null,
     };
   }
 
