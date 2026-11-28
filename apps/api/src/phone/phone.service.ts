@@ -5,6 +5,7 @@ import {
   levelAllows,
   type Call,
   type callListQuerySchema,
+  type BrowserPhone,
   type PhoneSettings,
   type sendSmsSchema,
   type Sms,
@@ -21,10 +22,27 @@ import { notFound } from "../common/prisma-errors";
 import { publicApiUrl } from "../common/urls";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { createCall, requireTwilio, sendMessage, twilioConfig, twimlDial, twimlSay, TWIML_EMPTY, TWIML_HANGUP } from "./twilio";
+import {
+  browserVoiceConfig,
+  clientIdentity,
+  createCall,
+  requireTwilio,
+  sendMessage,
+  twilioConfig,
+  twimlDial,
+  twimlDialMany,
+  twimlSay,
+  userIdFromClient,
+  voiceAccessToken,
+  TWIML_EMPTY,
+  TWIML_HANGUP,
+} from "./twilio";
 
 const FALLBACK_KEY = "phone.fallbackNumber";
 const RING_KEY = "phone.ringSeconds";
+const TOKEN_TTL = 3600;
+/** A call started from the browser must reach Twilio within this time. */
+const BROWSER_CALL_WINDOW_MS = 2 * 60_000;
 const NOBODY = "Thank you for calling Kouland Technology. No one can take your call right now. Please try again later.";
 
 const CALL_SELECT = {
@@ -75,8 +93,11 @@ export type TwilioParams = Record<string, string>;
  * Incoming calls ring the phone of the employee who looks after the caller (the owner of their latest open
  * opportunity, else whoever last spoke with them), then the default number set by the administrator. Click-to-call
  * rings the employee's own phone first, then connects the customer with the company number shown. Every call and
- * SMS with a known customer goes into their history; employees add notes to calls. No recording, voicemail or
- * browser calling (outside the first version).
+ * SMS with a known customer goes into their history; employees add notes to calls. No recording or voicemail.
+ *
+ * When calls in the browser are set up (Twilio API key and TwiML App), the CRM open in a browser is a phone too:
+ * the employee's browser rings at the same time as their phone, the default number's step also rings the browsers of
+ * everyone who can edit customers, and employees call customers from the browser.
  */
 @Injectable()
 export class PhoneService {
@@ -109,6 +130,8 @@ export class PhoneService {
       voiceUrl: this.url("voice"),
       smsUrl: this.url("sms"),
       statusUrl: this.url("status"),
+      browserCalls: Boolean(browserVoiceConfig()),
+      browserVoiceUrl: this.url("client"),
     };
   }
 
@@ -122,20 +145,24 @@ export class PhoneService {
 
   // ---- Who looks after a customer ----
 
-  /** The employee who looks after this customer and can take a call: an active account with a phone. */
-  private async ownerOf(customerId: string): Promise<{ id: string; phone: string } | null> {
+  /**
+   * The employee who looks after this customer: an active account that can take a call (with a phone, or with
+   * calls in the browser set up).
+   */
+  private async ownerOf(customerId: string): Promise<{ id: string } | null> {
+    const reachable: Prisma.UserWhereInput = browserVoiceConfig() ? { isActive: true } : { isActive: true, phone: { not: null } };
     const opportunity = await this.prisma.opportunity.findFirst({
-      where: { customerId, status: { notIn: ["WON", "LOST"] }, owner: { isActive: true, phone: { not: null } } },
+      where: { customerId, status: { notIn: ["WON", "LOST"] }, owner: reachable },
       orderBy: { updatedAt: "desc" },
-      select: { owner: { select: { id: true, phone: true } } },
+      select: { ownerId: true },
     });
-    if (opportunity?.owner?.phone) return { id: opportunity.owner.id, phone: opportunity.owner.phone };
+    if (opportunity?.ownerId) return { id: opportunity.ownerId };
     const call = await this.prisma.call.findFirst({
-      where: { customerId, status: "COMPLETED", user: { isActive: true, phone: { not: null } } },
+      where: { customerId, status: "COMPLETED", user: reachable },
       orderBy: { startedAt: "desc" },
-      select: { user: { select: { id: true, phone: true } } },
+      select: { userId: true },
     });
-    return call?.user?.phone ? { id: call.user.id, phone: call.user.phone } : null;
+    return call?.userId ? { id: call.userId } : null;
   }
 
   /** People told about a missed call or a new SMS: the customer's employee, else those who can edit customers. */
@@ -145,16 +172,30 @@ export class PhoneService {
 
   // ---- Incoming calls (Twilio webhooks) ----
 
-  /** The phones to ring for an incoming call, in order. */
-  private async targets(ownerId: string | null): Promise<Array<{ phone: string; userId: string | null }>> {
+  /**
+   * What rings for an incoming call, step by step; everything in a step rings at once.
+   *   1. The customer's employee: their phone and their browser.
+   *   2. The default number, and the browsers of everyone who can edit customers.
+   */
+  private async steps(ownerId: string | null): Promise<RingStep[]> {
     const { fallbackNumber } = await this.settings();
-    const list: Array<{ phone: string; userId: string | null }> = [];
+    const browser = Boolean(browserVoiceConfig());
+    const steps: RingStep[] = [];
+    let ownerPhone: string | null = null;
     if (ownerId) {
       const owner = await this.prisma.user.findFirst({ where: { id: ownerId, isActive: true }, select: { phone: true } });
-      if (owner?.phone) list.push({ phone: owner.phone, userId: ownerId });
+      if (owner) {
+        ownerPhone = owner.phone;
+        steps.push({ numbers: owner.phone ? [{ number: owner.phone, userId: ownerId }] : [], clients: browser ? [ownerId] : [] });
+      }
     }
-    if (fallbackNumber && !list.some((t) => t.phone === fallbackNumber)) list.push({ phone: fallbackNumber, userId: null });
-    return list;
+    const team = browser ? (await this.notifications.peopleWithAccess("CUSTOMERS", "EDIT", null)).filter((id) => id !== ownerId) : [];
+    steps.push({
+      numbers: fallbackNumber && fallbackNumber !== ownerPhone ? [{ number: fallbackNumber, userId: null }] : [],
+      // <Dial> takes 10 phones and browsers at most.
+      clients: team.slice(0, fallbackNumber ? 9 : 10),
+    });
+    return steps.filter((step) => step.numbers.length + step.clients.length > 0);
   }
 
   /** A call to the company number starts. */
@@ -175,14 +216,34 @@ export class PhoneService {
   }
 
   private async ring(callId: string, ownerId: string | null, step: number, callerId: string): Promise<string> {
-    const targets = await this.targets(ownerId);
-    const target = targets[step];
+    const target = (await this.steps(ownerId))[step];
     if (!target) {
       await this.missed(callId);
       return twimlSay(NOBODY);
     }
     const { ringSeconds } = await this.settings();
-    return twimlDial({ number: target.phone, timeout: ringSeconds, callerId, action: this.url(`voice/dial?call=${encodeURIComponent(callId)}&step=${step}`) });
+    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { customer: { select: { id: true, displayName: true } } } });
+    const answered = (userId: string | null) => this.url(`voice/answered?call=${encodeURIComponent(callId)}&user=${encodeURIComponent(userId ?? "")}`);
+    return twimlDialMany({
+      numbers: target.numbers.map((n) => ({ number: n.number, url: answered(n.userId) })),
+      clients: target.clients.map((userId) => ({
+        identity: clientIdentity(userId),
+        url: answered(userId),
+        // Shown by the browser while it rings.
+        parameters: { callId, from: callerId, customerId: call?.customer?.id ?? "", customerName: call?.customer?.displayName ?? "" },
+      })),
+      timeout: ringSeconds,
+      callerId,
+      action: this.url(`voice/dial?call=${encodeURIComponent(callId)}&step=${step}`),
+    });
+  }
+
+  /** One of the phones or browsers answered: the call is theirs (nobody's for the default number). */
+  async incomingAnswered(callId: string, userId: string): Promise<string> {
+    const user = userId ? await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } }) : null;
+    await this.prisma.call.updateMany({ where: { id: callId }, data: { userId: user?.id ?? null } });
+    await this.prisma.activity.updateMany({ where: { callId }, data: { userId: user?.id ?? null } });
+    return TWIML_EMPTY;
   }
 
   /** The phone that was rung answered (or not): end the call or ring the next one. */
@@ -190,18 +251,8 @@ export class PhoneService {
     const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { id: true, userId: true, fromNumber: true } });
     if (!call) return TWIML_HANGUP;
     if (params.DialCallStatus === "completed") {
-      const targets = await this.targets(call.userId);
-      await this.prisma.call.update({
-        where: { id: callId },
-        data: {
-          status: "COMPLETED",
-          durationSec: Number(params.DialCallDuration) || 0,
-          endedAt: new Date(),
-          // The default number may belong to no account: then the call stays without an employee.
-          userId: targets[step]?.userId ?? null,
-        },
-      });
-      await this.prisma.activity.updateMany({ where: { callId }, data: { userId: targets[step]?.userId ?? null } });
+      // Who answered was recorded when they did (incomingAnswered).
+      await this.prisma.call.update({ where: { id: callId }, data: { status: "COMPLETED", durationSec: Number(params.DialCallDuration) || 0, endedAt: new Date() } });
       return TWIML_HANGUP;
     }
     // The caller hung up while it rang.
@@ -257,6 +308,57 @@ export class PhoneService {
     });
     await this.prisma.activity.create({ data: { customerId: input.customerId, type: "CALL", callId: id, userId: user.id } });
     return toCall(row);
+  }
+
+  // ---- Calls in the browser ----
+
+  /** The signed-in person's browser phone: a token for the Voice SDK, or disabled. */
+  browserPhone(user: AuthUser): BrowserPhone {
+    const config = browserVoiceConfig();
+    if (!config) return { enabled: false, identity: null, token: null, expiresAt: null };
+    const now = Math.floor(Date.now() / 1000);
+    const identity = clientIdentity(user.id);
+    return { enabled: true, identity, token: voiceAccessToken(config, identity, TOKEN_TTL, now), expiresAt: new Date((now + TOKEN_TTL) * 1000).toISOString() };
+  }
+
+  /** Step 1 of a call from the browser: the CRM records it, then the browser asks Twilio to place it (callFromBrowser). */
+  async startBrowserCall(user: AuthUser, input: z.output<typeof startCallSchema>): Promise<Call> {
+    const config = browserVoiceConfig();
+    if (!config) throw new BadRequestException("Calls in the browser are not set up on the server.");
+    await this.access.visibleCustomer(user, input.customerId);
+    const id = randomUUID();
+    const row = await this.prisma.call.create({
+      // Twilio's id is known once the browser's call reaches it.
+      data: { id, twilioSid: `pending:${id}`, direction: "OUTBOUND", fromNumber: config.phoneNumber, toNumber: input.to, customerId: input.customerId, userId: user.id },
+      select: CALL_SELECT,
+    });
+    await this.prisma.activity.create({ data: { customerId: input.customerId, type: "CALL", callId: id, userId: user.id } });
+    return toCall(row);
+  }
+
+  /**
+   * Step 2, the TwiML App's voice address: Twilio asks what to do with the browser's call. Only a call the same
+   * person recorded just before is placed, so a browser cannot dial any number it likes.
+   */
+  async callFromBrowser(params: TwilioParams): Promise<string> {
+    const config = requireTwilio();
+    const identity = userIdFromClient(params.From);
+    const call = params.callId
+      ? await this.prisma.call.findUnique({ where: { id: params.callId }, select: { id: true, userId: true, twilioSid: true, toNumber: true, startedAt: true } })
+      : null;
+    const valid =
+      call &&
+      identity &&
+      call.userId &&
+      clientIdentity(call.userId) === `crm_${identity}` &&
+      call.twilioSid === `pending:${call.id}` &&
+      Date.now() - call.startedAt.getTime() < BROWSER_CALL_WINDOW_MS;
+    if (!valid) {
+      this.logger.warn(`Refused a call from the browser (${params.From ?? "?"}, call ${params.callId ?? "?"}).`);
+      return twimlSay("This call cannot be placed.");
+    }
+    await this.prisma.call.update({ where: { id: call.id }, data: { twilioSid: params.CallSid || `pending:${call.id}` } });
+    return twimlDial({ number: call.toNumber, timeout: 30, callerId: config.phoneNumber, action: this.url(`outbound/dial?call=${encodeURIComponent(call.id)}`) });
   }
 
   /** The employee answered their phone: connect the customer. */
@@ -375,4 +477,10 @@ export class PhoneService {
     ]);
     return { items: rows.map(toSms), total, page: query.page, pageSize: query.pageSize };
   }
+}
+
+interface RingStep {
+  numbers: Array<{ number: string; userId: string | null }>;
+  /** CRM accounts whose browser rings. */
+  clients: string[];
 }

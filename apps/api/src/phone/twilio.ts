@@ -1,5 +1,5 @@
 import { BadGatewayException, ServiceUnavailableException } from "@nestjs/common";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { safeEqual } from "../common/secrets";
 
 /**
@@ -8,7 +8,9 @@ import { safeEqual } from "../common/secrets";
  *   Messages: https://www.twilio.com/docs/messaging/api/message-resource
  *   <Dial>:   https://www.twilio.com/docs/voice/twiml/dial
  *   Security: https://www.twilio.com/docs/usage/security
- * Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER (the company number, +1…).
+ *   Browser:  https://www.twilio.com/docs/voice/sdks/javascript and https://www.twilio.com/docs/iam/access-tokens
+ * Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER (the company number, +1…). Calls in the browser
+ * also need an API key (TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET) and a TwiML App (TWILIO_TWIML_APP_SID).
  */
 export interface TwilioConfig {
   accountSid: string;
@@ -21,6 +23,52 @@ export function twilioConfig(): TwilioConfig | null {
   const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
   const phoneNumber = process.env.TWILIO_PHONE_NUMBER?.trim();
   return accountSid && authToken && phoneNumber ? { accountSid, authToken, phoneNumber } : null;
+}
+
+export interface BrowserVoiceConfig extends TwilioConfig {
+  apiKeySid: string;
+  apiKeySecret: string;
+  twimlAppSid: string;
+}
+
+/** Null when calls in the browser are not set up. */
+export function browserVoiceConfig(): BrowserVoiceConfig | null {
+  const config = twilioConfig();
+  const apiKeySid = process.env.TWILIO_API_KEY_SID?.trim();
+  const apiKeySecret = process.env.TWILIO_API_KEY_SECRET?.trim();
+  const twimlAppSid = process.env.TWILIO_TWIML_APP_SID?.trim();
+  return config && apiKeySid && apiKeySecret && twimlAppSid ? { ...config, apiKeySid, apiKeySecret, twimlAppSid } : null;
+}
+
+/** The browser phone's name at Twilio for a CRM account ("client:<identity>"): letters, digits and "_" only. */
+export function clientIdentity(userId: string): string {
+  return `crm_${userId.replace(/[^A-Za-z0-9]/g, "_")}`;
+}
+
+/** "client:crm_abc" → "abc" (as clientIdentity wrote it); null for a phone number. */
+export function userIdFromClient(from: string | undefined): string | null {
+  const match = /^client:crm_([A-Za-z0-9_]+)$/.exec(from ?? "");
+  return match ? match[1]! : null;
+}
+
+const base64url = (value: string | Buffer) => Buffer.from(value).toString("base64url");
+
+/**
+ * Access token for the Voice JavaScript SDK: a JWT signed (HS256) with the API key secret, allowed to receive calls
+ * as `identity` and to place calls through the TwiML App.
+ */
+export function voiceAccessToken(config: BrowserVoiceConfig, identity: string, ttlSeconds: number, now = Math.floor(Date.now() / 1000)): string {
+  const header = { typ: "JWT", alg: "HS256", cty: "twilio-fpa;v=1" };
+  const payload = {
+    jti: `${config.apiKeySid}-${now}-${randomBytes(4).toString("hex")}`,
+    iss: config.apiKeySid,
+    sub: config.accountSid,
+    iat: now,
+    exp: now + ttlSeconds,
+    grants: { identity, voice: { incoming: { allow: true }, outgoing: { application_sid: config.twimlAppSid } } },
+  };
+  const unsigned = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(payload))}`;
+  return `${unsigned}.${createHmac("sha256", config.apiKeySecret).update(unsigned).digest("base64url")}`;
 }
 
 export function requireTwilio(): TwilioConfig {
@@ -91,6 +139,27 @@ const xml = (value: string) => value.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", 
 
 export function twimlDial(input: { number: string; action: string; timeout: number; callerId: string }): string {
   return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="${input.timeout}" action="${xml(input.action)}" method="POST" callerId="${xml(input.callerId)}"><Number>${xml(input.number)}</Number></Dial></Response>`;
+}
+
+/**
+ * Rings several phones and browsers at once: the first to answer takes the call and the others stop ringing (10 at
+ * most). Each target's `url` runs when it answers, so the CRM knows who did.
+ */
+export function twimlDialMany(input: {
+  numbers: Array<{ number: string; url: string }>;
+  clients: Array<{ identity: string; url: string; parameters: Record<string, string> }>;
+  action: string;
+  timeout: number;
+  callerId: string;
+}): string {
+  const numbers = input.numbers.map((n) => `<Number url="${xml(n.url)}" method="POST">${xml(n.number)}</Number>`);
+  const clients = input.clients.map(
+    (c) =>
+      `<Client url="${xml(c.url)}" method="POST"><Identity>${xml(c.identity)}</Identity>${Object.entries(c.parameters)
+        .map(([name, value]) => `<Parameter name="${xml(name)}" value="${xml(value)}"/>`)
+        .join("")}</Client>`,
+  );
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="${input.timeout}" action="${xml(input.action)}" method="POST" callerId="${xml(input.callerId)}">${[...numbers, ...clients].slice(0, 10).join("")}</Dial></Response>`;
 }
 
 export function twimlSay(message: string): string {

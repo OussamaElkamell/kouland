@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 import { LOCALE_NAMES, saveCrmLocale } from "./locale";
 import { NotificationBell } from "./notification-bell";
+import { BrowserPhoneSwitch } from "./phone/browser-phone";
 import { useCan, useSession } from "./session";
 
 interface NavItem {
@@ -168,6 +169,7 @@ function AccountBox() {
 
   return (
     <div className="mt-auto flex flex-col gap-3 border-t pt-4">
+      <BrowserPhoneSwitch />
       <Link href="/admin/account" className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2">
         <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-surface-2 text-sm font-bold">
           {user.name.slice(0, 1).toUpperCase()}

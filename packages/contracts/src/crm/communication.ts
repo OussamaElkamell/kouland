@@ -88,6 +88,10 @@ export const phoneSettingsSchema = z.object({
   smsUrl: z.string(),
   /** "Call status changes" address: tells the CRM when a caller hangs up before anyone answers. */
   statusUrl: z.string(),
+  /** Calls in the browser are set up (Twilio API key and TwiML App). */
+  browserCalls: z.boolean(),
+  /** The TwiML App's "Voice configuration" address. */
+  browserVoiceUrl: z.string(),
 });
 export type PhoneSettings = z.infer<typeof phoneSettingsSchema>;
 
@@ -130,6 +134,15 @@ export type CallListQuery = z.input<typeof callListQuerySchema>;
 /** POST /calls: rings the employee's own phone, then connects the customer. */
 export const startCallSchema = z.object({ customerId: idSchema, to: phoneSchema });
 export type StartCallInput = z.input<typeof startCallSchema>;
+
+/** GET /calls/browser: what the CRM needs to be a phone in the browser (Twilio Voice SDK). */
+export const browserPhoneSchema = z.object({
+  enabled: z.boolean(),
+  identity: z.string().nullable(),
+  token: z.string().nullable(),
+  expiresAt: z.string().nullable(),
+});
+export type BrowserPhone = z.infer<typeof browserPhoneSchema>;
 
 /** PATCH /calls/:id: notes, or the customer an unknown caller turned out to be. */
 export const updateCallSchema = z.object({

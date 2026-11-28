@@ -745,7 +745,13 @@
     "fallbackNumber": "Default number",
     "fallbackNumberHint": "The reception or manager's phone, in international format.",
     "ringSeconds": "Ring time (seconds)",
-    "ringSecondsHint": "How long each phone rings before the next is tried. Between 10 and 60."
+    "ringSecondsHint": "How long each phone rings before the next is tried. Between 10 and 60.",
+    "browserTitle": "Calls in the browser",
+    "browserOnHint": "Employees turn it on at the bottom of the menu. Their browser then rings with their phone, the default number's turn also rings the browsers of everyone who can edit customers, and the Call button calls from the browser.",
+    "browserOffHint": "Not set up. In Twilio, create an API key and a TwiML App whose voice address is the one below, then set TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_TWIML_APP_SID on the server.",
+    "browserVoiceUrl": "TwiML App: Voice configuration → Request URL (HTTP POST)",
+    "browserVoiceUrlHint": "Set the TwiML App's Status callback URL to the \"Call status changes\" address above.",
+    "routingBrowserHint": "Calls in the browser are on: each step also rings browsers. A known customer's call rings their employee's phone and browser together, then the default number with the browsers of everyone who can edit customers."
   },
   "phone": {
     "title": "Phone",
@@ -805,6 +811,28 @@
       "delivered": "Delivered",
       "undelivered": "Not delivered",
       "failed": "Failed"
+    },
+    "browser": {
+      "title": "Calls in this browser",
+      "on": "On",
+      "off": "Off",
+      "starting": "Connecting…",
+      "ready": "This browser rings for your calls while the CRM is open.",
+      "offHint": "Turn on to answer and make calls here, with your computer's microphone.",
+      "failed": "The browser phone could not connect.",
+      "micDenied": "Allow the microphone for this site in your browser, then turn it on again.",
+      "unsupported": "This browser cannot make calls. Use a recent Chrome, Edge, Firefox or Safari.",
+      "incoming": "Incoming call",
+      "calling": "Calling…",
+      "onCall": "On the call · {time}",
+      "unknownCaller": "Unknown number",
+      "openCustomer": "Open the customer",
+      "answer": "Answer",
+      "decline": "Decline",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "hangUp": "Hang up",
+      "callExplain": "{name} ({phone}) is called from this browser, showing the company number. Your microphone and speakers are used."
     }
   },
   "email": {

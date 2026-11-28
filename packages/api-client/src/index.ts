@@ -5,6 +5,7 @@ import {
   emailConnectionSchema,
   emailMessageSchema,
   phoneSettingsSchema,
+  browserPhoneSchema,
   platformIntegrationSchema,
   smsSchema,
   type CallListQuery,
@@ -262,6 +263,8 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
     calls: {
       list: (query?: CallListQuery) => request("GET", `/calls${queryString(query)}`, pageOf(callSchema)),
       start: (input: StartCallInput) => request("POST", "/calls", callSchema, { json: input }),
+      browserPhone: () => request("GET", "/calls/browser", browserPhoneSchema),
+      startBrowser: (input: StartCallInput) => request("POST", "/calls/browser", callSchema, { json: input }),
       update: (id: string, input: UpdateCallInput) => request("PATCH", `/calls/${id}`, callSchema, { json: input }),
     },
     sms: {
