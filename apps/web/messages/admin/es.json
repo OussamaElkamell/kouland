@@ -745,7 +745,13 @@
     "fallbackNumber": "Número predeterminado",
     "fallbackNumberHint": "El teléfono de recepción o de un responsable, en formato internacional.",
     "ringSeconds": "Tiempo de timbre (segundos)",
-    "ringSecondsHint": "Cuánto suena cada teléfono antes de pasar al siguiente. Entre 10 y 60."
+    "ringSecondsHint": "Cuánto suena cada teléfono antes de pasar al siguiente. Entre 10 y 60.",
+    "browserTitle": "Llamadas en el navegador",
+    "browserOnHint": "Cada empleado lo activa al final del menú. Su navegador suena junto con su teléfono, el turno del número predeterminado también hace sonar los navegadores de todos los que pueden editar clientes, y el botón Llamar llama desde el navegador.",
+    "browserOffHint": "No configurado. En Twilio, crea una clave API y una TwiML App cuya dirección de voz sea la de abajo, y define TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET y TWILIO_TWIML_APP_SID en el servidor.",
+    "browserVoiceUrl": "TwiML App: Voice configuration → Request URL (HTTP POST)",
+    "browserVoiceUrlHint": "Pon la dirección «Cambios de estado de la llamada» de arriba como Status callback URL de la TwiML App.",
+    "routingBrowserHint": "Las llamadas en el navegador están activas: cada paso también hace sonar navegadores. La llamada de un cliente conocido suena en el teléfono y el navegador de su empleado, luego en el número predeterminado con los navegadores de todos los que pueden editar clientes."
   },
   "phone": {
     "title": "Teléfono",
@@ -805,6 +811,28 @@
       "delivered": "Entregado",
       "undelivered": "No entregado",
       "failed": "Error"
+    },
+    "browser": {
+      "title": "Llamadas en este navegador",
+      "on": "Activado",
+      "off": "Desactivado",
+      "starting": "Conectando…",
+      "ready": "Este navegador suena con tus llamadas mientras el CRM está abierto.",
+      "offHint": "Actívalo para contestar y llamar desde aquí, con el micrófono de tu ordenador.",
+      "failed": "El teléfono del navegador no pudo conectarse.",
+      "micDenied": "Permite el micrófono para este sitio en tu navegador y vuelve a activarlo.",
+      "unsupported": "Este navegador no puede hacer llamadas. Usa una versión reciente de Chrome, Edge, Firefox o Safari.",
+      "incoming": "Llamada entrante",
+      "calling": "Llamando…",
+      "onCall": "En llamada · {time}",
+      "unknownCaller": "Número desconocido",
+      "openCustomer": "Abrir el cliente",
+      "answer": "Contestar",
+      "decline": "Rechazar",
+      "mute": "Silenciar",
+      "unmute": "Activar micrófono",
+      "hangUp": "Colgar",
+      "callExplain": "Se llama a {name} ({phone}) desde este navegador, mostrando el número de la empresa. Se usan tu micrófono y altavoces."
     }
   },
   "email": {

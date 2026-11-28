@@ -8,6 +8,7 @@ import {
   startCallSchema,
   updateCallSchema,
   updatePhoneSettingsSchema,
+  type BrowserPhone,
   type Call,
   type Page,
   type PhoneSettings,
@@ -58,6 +59,23 @@ export class TwilioWebhookController {
     return this.phone.incomingDialResult(call, Number(step) || 0, this.verified(req));
   }
 
+  /** One of the phones or browsers rung for an incoming call answered. */
+  @Post("voice/answered")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  voiceAnswered(@Req() req: Request, @Query("call") call: string, @Query("user") user: string): Promise<string> {
+    this.verified(req);
+    return this.phone.incomingAnswered(call, user ?? "");
+  }
+
+  /** The TwiML App's voice address: a call placed from the CRM in a browser. */
+  @Post("client")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  client(@Req() req: Request): Promise<string> {
+    return this.phone.callFromBrowser(this.verified(req));
+  }
+
   @Post("outbound")
   @HttpCode(200)
   @Header("Content-Type", "text/xml")
@@ -102,6 +120,20 @@ export class CallsController {
   @RequireAccess("CUSTOMERS", "VIEW")
   list(@CurrentUser() user: AuthUser, @Query(new ZodValidationPipe(callListQuerySchema)) query: z.output<typeof callListQuerySchema>): Promise<Page<Call>> {
     return this.phone.listCalls(user, query);
+  }
+
+  /** The browser phone: a Twilio Voice token for the signed-in person, or `enabled: false`. */
+  @Get("browser")
+  @RequireAccess("CUSTOMERS", "VIEW")
+  browserPhone(@CurrentUser() user: AuthUser): BrowserPhone {
+    return this.phone.browserPhone(user);
+  }
+
+  /** A call from the browser: recorded here first, then placed by the browser through Twilio. */
+  @Post("browser")
+  @RequireAccess("CUSTOMERS", "EDIT")
+  startBrowser(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(startCallSchema)) body: z.output<typeof startCallSchema>): Promise<Call> {
+    return this.phone.startBrowserCall(user, body);
   }
 
   /** Click-to-call: rings the employee's phone, then the customer. */

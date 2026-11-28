@@ -77,11 +77,28 @@ export default function PhoneSettingsPage() {
               </div>
             ))}
           </dl>
+
+          <div className="mt-6 border-t pt-5">
+            <div className="mb-2 flex flex-wrap items-center gap-3">
+              <h3 className="font-display font-bold">{t("browserTitle")}</h3>
+              <Badge tone={data.browserCalls ? "success" : "neutral"}>{data.browserCalls ? t("connected") : t("notConnected")}</Badge>
+            </div>
+            <p className="mb-3 text-sm text-text-muted">{data.browserCalls ? t("browserOnHint") : t("browserOffHint")}</p>
+            <dl>
+              <dt className="field-label">{t("browserVoiceUrl")}</dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                <code className="break-all rounded-md bg-surface-2 px-2 py-1 text-xs">{data.browserVoiceUrl}</code>
+                <CopyButton text={data.browserVoiceUrl} />
+              </dd>
+              <p className="field-hint">{t("browserVoiceUrlHint")}</p>
+            </dl>
+          </div>
         </section>
 
         <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5 sm:p-6" noValidate>
           <h2 className="font-display text-lg font-bold">{t("routing")}</h2>
           <p className="text-sm text-text-muted">{t("routingHint")}</p>
+          {data.browserCalls && <p className="text-sm text-text-muted">{t("routingBrowserHint")}</p>}
           <FormError message={form.formError} />
           <Field htmlFor="fallback-number" label={t("fallbackNumber")} optionalLabel={tc("optional")} hint={t("fallbackNumberHint")} error={form.errorFor("fallbackNumber")}>
             <Input id="fallback-number" type="tel" placeholder="+19185550123" value={fallbackNumber} onChange={(e) => setFallbackNumber(e.target.value)} invalid={!!form.errorFor("fallbackNumber")} />

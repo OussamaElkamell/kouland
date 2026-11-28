@@ -12,6 +12,7 @@
     "@kouland/api-client": "workspace:*",
     "@kouland/contracts": "workspace:*",
     "@kouland/ui": "workspace:*",
+    "@twilio/voice-sdk": "^2.19.0",
     "next": "^15.0.0",
     "next-intl": "^4.15.1",
     "react": "^18.3.1",

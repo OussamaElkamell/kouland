@@ -745,7 +745,13 @@
     "fallbackNumber": "Numéro par défaut",
     "fallbackNumberHint": "Le téléphone de l'accueil ou d'un responsable, au format international.",
     "ringSeconds": "Durée de sonnerie (secondes)",
-    "ringSecondsHint": "Durée pendant laquelle chaque téléphone sonne avant de passer au suivant. Entre 10 et 60."
+    "ringSecondsHint": "Durée pendant laquelle chaque téléphone sonne avant de passer au suivant. Entre 10 et 60.",
+    "browserTitle": "Appels dans le navigateur",
+    "browserOnHint": "Chaque employé l’active en bas du menu. Son navigateur sonne alors avec son téléphone, le tour du numéro par défaut fait aussi sonner les navigateurs de tous ceux qui peuvent modifier les clients, et le bouton Appeler appelle depuis le navigateur.",
+    "browserOffHint": "Non configuré. Dans Twilio, créez une clé API et une TwiML App dont l’adresse vocale est celle ci-dessous, puis définissez TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET et TWILIO_TWIML_APP_SID sur le serveur.",
+    "browserVoiceUrl": "TwiML App : Voice configuration → Request URL (HTTP POST)",
+    "browserVoiceUrlHint": "Mettez l’adresse « Changement d’état d’appel » ci-dessus comme Status callback URL de la TwiML App.",
+    "routingBrowserHint": "Les appels dans le navigateur sont actifs : chaque étape fait aussi sonner des navigateurs. L’appel d’un client connu sonne sur le téléphone et le navigateur de son employé, puis sur le numéro par défaut avec les navigateurs de tous ceux qui peuvent modifier les clients."
   },
   "phone": {
     "title": "Téléphone",
@@ -805,6 +811,28 @@
       "delivered": "Remis",
       "undelivered": "Non remis",
       "failed": "Échec"
+    },
+    "browser": {
+      "title": "Appels dans ce navigateur",
+      "on": "Activé",
+      "off": "Désactivé",
+      "starting": "Connexion…",
+      "ready": "Ce navigateur sonne pour vos appels tant que le CRM est ouvert.",
+      "offHint": "Activez pour répondre et appeler ici, avec le micro de votre ordinateur.",
+      "failed": "Le téléphone du navigateur n’a pas pu se connecter.",
+      "micDenied": "Autorisez le micro pour ce site dans votre navigateur, puis réactivez.",
+      "unsupported": "Ce navigateur ne peut pas passer d’appels. Utilisez une version récente de Chrome, Edge, Firefox ou Safari.",
+      "incoming": "Appel entrant",
+      "calling": "Appel en cours…",
+      "onCall": "En ligne · {time}",
+      "unknownCaller": "Numéro inconnu",
+      "openCustomer": "Ouvrir le client",
+      "answer": "Répondre",
+      "decline": "Refuser",
+      "mute": "Couper le micro",
+      "unmute": "Réactiver le micro",
+      "hangUp": "Raccrocher",
+      "callExplain": "{name} ({phone}) est appelé depuis ce navigateur, avec le numéro de l’entreprise. Votre micro et vos haut-parleurs sont utilisés."
     }
   },
   "email": {

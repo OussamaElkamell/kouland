@@ -1,9 +1,10 @@
 "use client";
 
+import { BrowserPhoneProvider } from "@/admin/phone/browser-phone";
 import { SessionProvider } from "@/admin/session";
 import { CrmShell } from "@/admin/shell";
 
-/** Every CRM screen except the login page: needs a session, shows the sidebar. */
+/** Every CRM screen except the login page: needs a session, shows the sidebar, and can be a phone (browser calls). */
 export default function CrmLayout({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider
@@ -13,7 +14,9 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
         </div>
       }
     >
-      <CrmShell>{children}</CrmShell>
+      <BrowserPhoneProvider>
+        <CrmShell>{children}</CrmShell>
+      </BrowserPhoneProvider>
     </SessionProvider>
   );
 }

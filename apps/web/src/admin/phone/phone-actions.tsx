@@ -9,15 +9,19 @@ import { useSubmit } from "@/admin/hooks";
 import { useSession } from "@/admin/session";
 import { FormError, Modal } from "@/admin/ui";
 import { api } from "@/lib/api";
+import { useBrowserPhone } from "./browser-phone";
 
 /**
- * "Call" and "Text" next to a customer's number. Calling rings the employee's own phone first, then connects the
- * customer showing the company number; nothing is dialled from the browser.
+ * "Call" and "Text" next to a customer's number. With the browser phone on, the call is made from the browser;
+ * otherwise the CRM rings the employee's own phone first, then connects the customer. The customer sees the
+ * company number either way.
  */
 export function PhoneActions({ customer, onDone }: { customer: { id: string; name: string; phone: string }; onDone: () => void }) {
   const t = useTranslations("phone");
   const tc = useTranslations("common");
   const { user } = useSession();
+  const browser = useBrowserPhone();
+  const inBrowser = browser.status === "ready";
   const [open, setOpen] = useState<"call" | "sms" | null>(null);
   const [started, setStarted] = useState(false);
   const [body, setBody] = useState("");
@@ -30,6 +34,17 @@ export function PhoneActions({ customer, onDone }: { customer: { id: string; nam
   }
 
   async function call() {
+    if (inBrowser) {
+      const done = await action.submit(async () => {
+        await browser.call(customer);
+        return true;
+      });
+      if (done) {
+        close();
+        onDone();
+      }
+      return;
+    }
     const done = await action.submit(() => api.calls.start({ customerId: customer.id, to: customer.phone }));
     if (done) {
       setStarted(true);
@@ -72,7 +87,7 @@ export function PhoneActions({ customer, onDone }: { customer: { id: string; nam
               <button type="button" className="btn btn-ghost" onClick={close}>
                 {tc("cancel")}
               </button>
-              <button type="button" className="btn btn-primary" onClick={() => void call()} disabled={action.pending || !user.phone}>
+              <button type="button" className="btn btn-primary" onClick={() => void call()} disabled={action.pending || browser.busy || (!inBrowser && !user.phone)}>
                 {action.pending ? tc("working") : t("callNow")}
               </button>
             </>
@@ -82,6 +97,8 @@ export function PhoneActions({ customer, onDone }: { customer: { id: string; nam
         <FormError message={action.formError} />
         {started ? (
           <p className="text-sm">{t("ringing", { phone: user.phone ?? "" })}</p>
+        ) : inBrowser ? (
+          <p className="text-sm">{t("browser.callExplain", { name: customer.name, phone: customer.phone })}</p>
         ) : user.phone ? (
           <p className="text-sm">{t("callExplain", { me: user.phone, name: customer.name, phone: customer.phone })}</p>
         ) : (

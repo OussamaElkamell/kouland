@@ -57,6 +57,7 @@ Both services listen on the port Railway gives them (`PORT`).
 | `INTEGRATIONS_KEY` | 64 hex characters (32 random bytes) that encrypt webhook secrets and mailbox tokens. Generate it once (`openssl rand -hex 32`) and keep it: changing it makes every stored secret unreadable (platforms need a new secret, people reconnect their mailbox) |
 | `PUBLIC_API_URL` | `https://api.kouland.com`: the API's address as platforms, Twilio, Google and Microsoft reach it (without `/api`) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | Twilio account and the company number (`+1…`). See "Phone (Twilio)" below |
+| `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID` | Optional: calls in the browser. See "Calls in the browser" below |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Workspace mailboxes. See "Email" below |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` | Microsoft 365 mailboxes. See "Email" below |
 
@@ -125,6 +126,28 @@ Each person connects their own mailbox on **My account**. The server needs an OA
 
 The addresses must match `PUBLIC_API_URL` exactly: Twilio signs each request with the address it called, and the CRM
 refuses requests whose signature does not match.
+
+Twilio only calls countries allowed under **Voice → Settings → Geo permissions** (and texts those under Messaging →
+Settings → Geo permissions): tick the countries of the default number and of the employees' phones. A trial account
+only calls and texts numbers listed under **Phone Numbers → Verified Caller IDs**.
+
+### Calls in the browser (optional)
+
+With these, the CRM open in a browser is a phone: it rings for incoming calls (Answer / Decline, Mute, Hang up) and
+**Call** on a customer's page calls from the browser, using the computer's microphone and speakers.
+
+1. Twilio console → **Account → API keys & tokens → Create API key** (type Standard). Put its SID (`SK…`) and secret in
+   `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET`. The secret is shown only once.
+2. Twilio console → **Voice → TwiML → TwiML Apps → Create**. **Voice configuration → Request URL** = the
+   "TwiML App" address shown on **Settings → Phone** (`<PUBLIC_API_URL>/api/twilio/client`, HTTP POST);
+   **Status callback URL** = the "Call status changes" address. Put the App's SID (`AP…`) in `TWILIO_TWIML_APP_SID`.
+3. Redeploy the API. **Settings → Phone** shows "Calls in the browser: Connected".
+4. Each employee turns on **Calls in this browser** at the bottom of the menu and allows the microphone. It stays on
+   in that browser and only rings while a CRM tab is open.
+
+Who rings: a known customer's call rings their employee's phone and browser together, then the default number with
+the browsers of everyone who can edit customers (10 phones and browsers at most). Unknown numbers go straight to that
+second step.
 
 ## Website variables (`kouland.com`), set **before** the build
 
