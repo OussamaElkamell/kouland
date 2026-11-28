@@ -87,22 +87,26 @@ export class InboxesController {
   constructor(private readonly email: EmailService) {}
 
   @Get()
+  @RequireAccess("EMAILS", "VIEW")
   mine(@CurrentUser() user: AuthUser): Promise<MyInboxes> {
     return this.email.myInboxes(user);
   }
 
   @Get(":id/messages")
+  @RequireAccess("EMAILS", "VIEW")
   messages(@CurrentUser() user: AuthUser, @Param("id") id: string, @Query(new ZodValidationPipe(inboxMessagesQuerySchema)) query: z.output<typeof inboxMessagesQuerySchema>): Promise<InboxMessages> {
     return this.email.messages(user, id, query);
   }
 
   @Get(":id/messages/:messageId")
+  @RequireAccess("EMAILS", "VIEW")
   message(@CurrentUser() user: AuthUser, @Param("id") id: string, @Param("messageId") messageId: string): Promise<EmailMessage> {
     return this.email.message(user, id, messageId);
   }
 
   @Post(":id/messages")
   @HttpCode(204)
+  @RequireAccess("EMAILS", "EDIT")
   send(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(sendEmailSchema)) body: z.output<typeof sendEmailSchema>): Promise<void> {
     return this.email.send(user, id, body);
   }
@@ -115,14 +119,14 @@ export class CustomerEmailsController {
   constructor(private readonly email: EmailService) {}
 
   @Get()
-  @RequireAccess("CUSTOMERS", "VIEW")
+  @RequireAccess("EMAILS", "VIEW")
   list(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<CustomerEmails> {
     return this.email.forCustomer(user, id);
   }
 
   @Post()
   @HttpCode(204)
-  @RequireAccess("CUSTOMERS", "EDIT")
+  @RequireAccess("EMAILS", "EDIT")
   send(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(sendCustomerEmailSchema)) body: z.output<typeof sendCustomerEmailSchema>): Promise<void> {
     const { inboxId, ...input } = body;
     return this.email.send(user, inboxId, input, id);

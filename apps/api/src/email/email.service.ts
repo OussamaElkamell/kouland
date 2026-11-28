@@ -329,7 +329,7 @@ export class EmailService {
 
   /** Sends (or replies) from the inbox, and notes it in the customer's history when the recipient is one. */
   async send(user: AuthUser, inboxId: string, input: z.output<typeof sendEmailSchema>, customerId?: string): Promise<void> {
-    if (user.role !== "ADMIN" && !levelAllows(user.access.CUSTOMERS, "EDIT")) throw new ForbiddenException("You do not have access to this.");
+    if (user.role !== "ADMIN" && !levelAllows(user.access.EMAILS, "EDIT")) throw new ForbiddenException("You do not have access to this.");
     const inbox = await this.inboxFor(user, inboxId);
     let customer: Ref | null = null;
     if (customerId) {

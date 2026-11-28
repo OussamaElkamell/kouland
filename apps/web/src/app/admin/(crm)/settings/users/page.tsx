@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
   ACCESS_LEVELS,
@@ -41,7 +42,7 @@ const EMPTY: Values = {
   email: "",
   role: "MANAGER",
   locale: "en",
-  access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT" },
+  access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT", EMAILS: "EDIT" },
   allPlatforms: false,
   platformIds: [],
   departmentIds: [],
@@ -271,6 +272,12 @@ export default function UsersPage() {
                   ))}
                 </div>
                 <p className="field-hint">{t("levelHint")}</p>
+                <p className="field-hint">
+                  {t("emailsAccessHint")}{" "}
+                  <Link href="/admin/settings/emails" className="font-semibold text-brand-text hover:underline">
+                    {t("emailsAccessLink")}
+                  </Link>
+                </p>
               </fieldset>
 
               <fieldset>

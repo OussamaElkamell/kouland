@@ -77,6 +77,8 @@ enum PermissionArea {
   SALES
   TICKETS
   TASKS
+  /// The shared inboxes given to the person: VIEW reads them, EDIT also sends and replies.
+  EMAILS
 }
 
 /// VIEW: read. EDIT: also create and update. MANAGE: also delete.

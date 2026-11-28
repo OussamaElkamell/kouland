@@ -172,7 +172,7 @@ export default function CustomerPage() {
             </section>
           )}
 
-          <CustomerEmails customerId={c.id} defaultTo={c.email} canSend={canEdit} onSent={() => void customer.reload()} />
+          {can("EMAILS", "VIEW") && <CustomerEmails customerId={c.id} defaultTo={c.email} canSend={can("EMAILS", "EDIT")} onSent={() => void customer.reload()} />}
 
           <section className="card p-5 sm:p-6">
             <h2 className="mb-4 font-display text-lg font-bold">{t("history")}</h2>

@@ -405,7 +405,8 @@
       "CUSTOMERS": "Clientes",
       "SALES": "Ventas",
       "TICKETS": "Tickets",
-      "TASKS": "Tareas y citas"
+      "TASKS": "Tareas y citas",
+      "EMAILS": "Correos"
     },
     "level": {
       "NONE": "Sin acceso",
@@ -442,7 +443,9 @@
     "sendInvite": "Enviar invitación",
     "departments": "Departamentos",
     "noDepartments": "Todavía no hay departamentos.",
-    "departmentsHint": "Da a la persona los buzones compartidos de estos departamentos."
+    "departmentsHint": "Da a la persona los buzones compartidos de estos departamentos.",
+    "emailsAccessHint": "Correos: los buzones que ve la persona se eligen en cada buzón, o mediante los departamentos de abajo.",
+    "emailsAccessLink": "Ajustes → Correos"
   },
   "account": {
     "title": "Mi cuenta",

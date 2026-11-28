@@ -405,7 +405,8 @@
       "CUSTOMERS": "Customers",
       "SALES": "Sales",
       "TICKETS": "Tickets",
-      "TASKS": "Tasks & appointments"
+      "TASKS": "Tasks & appointments",
+      "EMAILS": "Emails"
     },
     "level": {
       "NONE": "No access",
@@ -442,7 +443,9 @@
     "sendInvite": "Send invitation",
     "departments": "Departments",
     "noDepartments": "No departments yet.",
-    "departmentsHint": "Gives the person the shared inboxes of these departments."
+    "departmentsHint": "Gives the person the shared inboxes of these departments.",
+    "emailsAccessHint": "Emails: which inboxes the person sees is chosen on each inbox, or through the departments below.",
+    "emailsAccessLink": "Settings → Emails"
   },
   "account": {
     "title": "My account",

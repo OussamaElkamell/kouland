@@ -5,8 +5,11 @@ export const USER_ROLES = ["ADMIN", "MANAGER", "EMPLOYEE"] as const;
 export const userRoleSchema = z.enum(USER_ROLES);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
-/** Parts of the CRM that access is granted to. TASKS covers tasks and appointments. */
-export const PERMISSION_AREAS = ["CUSTOMERS", "SALES", "TICKETS", "TASKS"] as const;
+/**
+ * Parts of the CRM that access is granted to. TASKS covers tasks and appointments. EMAILS: the shared inboxes given to
+ * the person or their departments (VIEW reads them, EDIT also sends and replies).
+ */
+export const PERMISSION_AREAS = ["CUSTOMERS", "SALES", "TICKETS", "TASKS", "EMAILS"] as const;
 export const permissionAreaSchema = z.enum(PERMISSION_AREAS);
 export type PermissionArea = z.infer<typeof permissionAreaSchema>;
 
@@ -29,11 +32,12 @@ export const accessMapSchema = z.object({
   SALES: accessLevelSchema.nullable().default(null),
   TICKETS: accessLevelSchema.nullable().default(null),
   TASKS: accessLevelSchema.nullable().default(null),
+  EMAILS: accessLevelSchema.nullable().default(null),
 });
 export type AccessMap = z.output<typeof accessMapSchema>;
 
 /** An access map with no area granted. */
-export const noAccess = (): AccessMap => ({ CUSTOMERS: null, SALES: null, TICKETS: null, TASKS: null });
+export const noAccess = (): AccessMap => ({ CUSTOMERS: null, SALES: null, TICKETS: null, TASKS: null, EMAILS: null });
 
 export const PASSWORD_MIN = 10;
 export const passwordSchema = z

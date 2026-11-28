@@ -405,7 +405,8 @@
       "CUSTOMERS": "Clients",
       "SALES": "Ventes",
       "TICKETS": "Tickets",
-      "TASKS": "Tâches et rendez-vous"
+      "TASKS": "Tâches et rendez-vous",
+      "EMAILS": "E-mails"
     },
     "level": {
       "NONE": "Aucun accès",
@@ -442,7 +443,9 @@
     "sendInvite": "Envoyer l'invitation",
     "departments": "Départements",
     "noDepartments": "Aucun département pour l’instant.",
-    "departmentsHint": "Donne à la personne les boîtes partagées de ces départements."
+    "departmentsHint": "Donne à la personne les boîtes partagées de ces départements.",
+    "emailsAccessHint": "E-mails : les boîtes que la personne voit se choisissent sur chaque boîte, ou par les départements ci-dessous.",
+    "emailsAccessLink": "Paramètres → E-mails"
   },
   "account": {
     "title": "Mon compte",

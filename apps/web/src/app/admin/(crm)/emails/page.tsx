@@ -26,7 +26,7 @@ function Emails() {
   const router = useRouter();
   const params = useSearchParams();
   const { can, isAdmin } = useCan();
-  const canSend = can("CUSTOMERS", "EDIT");
+  const canSend = can("EMAILS", "EDIT");
   const inboxes = useLoad(() => api.email.inboxes(), []);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [sentNotice, setSentNotice] = useState(false);
