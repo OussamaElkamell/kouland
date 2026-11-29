@@ -32,6 +32,7 @@ Both services listen on the port Railway gives them (`PORT`).
 
 ## Before each deploy
 
+- Run `pnpm e2e` and follow [docs/RELEASE.md](docs/RELEASE.md).
 - Commit `pnpm-lock.yaml` whenever dependencies change. Build servers refuse to modify the lockfile.
 - The pnpm version is pinned in the root `package.json` (`packageManager`).
 - `.env` files are git-ignored. Put the values below in the host's variables instead.

@@ -16,6 +16,25 @@ const nextConfig = {
     return apiProxyTarget ? [{ source: "/backend/:path*", destination: `${apiProxyTarget}/:path*` }] : [];
   },
   reactStrictMode: true,
+  poweredByHeader: false,
+  /**
+   * Security headers on every page: no framing by other sites (protects the CRM from clickjacking), no MIME sniffing,
+   * a short referrer, HTTPS remembered by browsers, and only the microphone allowed (CRM calls in the browser).
+   */
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), microphone=(self)" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+        ],
+      },
+    ];
+  },
   // @kouland/ui ships TypeScript source, so Next compiles it with the app.
   transpilePackages: ["@kouland/ui"],
   // Website photos come from Unsplash's CDN (see src/content/images.ts).

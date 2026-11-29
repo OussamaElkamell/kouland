@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@12.10.1",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
@@ -14,9 +16,11 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "db:migrate": "pnpm --filter @kouland/api prisma:migrate",
-    "db:deploy": "pnpm --filter @kouland/api prisma:deploy"
+    "db:deploy": "pnpm --filter @kouland/api prisma:deploy",
+    "e2e": "pnpm --filter @kouland/api build && playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "turbo": "^2.3.3",
     "typescript": "^5.6.3"
   }

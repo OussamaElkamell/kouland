@@ -31,6 +31,13 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   const logger = new Logger("Bootstrap");
 
+  // Do not announce the server software; the API answers JSON only, never to be sniffed as something else.
+  app.disable("x-powered-by");
+  app.use((_req: unknown, res: { setHeader: (name: string, value: string) => void }, next: () => void) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    next();
+  });
+
   const hops = trustedProxyHops();
   if (hops > 0) app.set("trust proxy", hops);
 

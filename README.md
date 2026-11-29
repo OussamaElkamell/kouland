@@ -33,6 +33,15 @@ pnpm dev
 | Command | What it does |
 |---|---|
 | `pnpm build` | Builds every package and app |
-| `pnpm test` | Runs all tests |
+| `pnpm test` | Runs all unit tests |
+| `pnpm e2e` | End-to-end tests in Chrome (desktop and phone sizes) on a fresh `_e2e` copy of the database: about 6 minutes. Report in `e2e/report/index.html` |
 | `pnpm typecheck` | Type-checks every package and app |
 | `pnpm db:deploy` | Applies migrations in production |
+
+## Documents
+
+- [DEPLOY.md](DEPLOY.md): hosting, variables, outside services
+- [docs/RELEASE.md](docs/RELEASE.md): production release checklist
+- [docs/HANDOVER.md](docs/HANDOVER.md): running the CRM day to day
+- [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md): acceptance criteria and how each is checked
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design decisions
