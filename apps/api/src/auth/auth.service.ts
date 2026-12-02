@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { crmLocaleSchema, type ApiErrorBody, type ChangePassword, type SessionUser, type UpdateProfileInput } from "@kouland/contracts";
+import { PlatformsService } from "../platforms/platforms.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { platformScope, type AuthUser } from "./auth-user";
 import { dummyPasswordHash, hashPassword, verifyPassword } from "./password";
@@ -10,6 +11,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
+    private readonly platformsService: PlatformsService,
   ) {}
 
   /** The account for these credentials, or a 401 that does not say which part was wrong. */
@@ -24,11 +26,14 @@ export class AuthService {
   /** The signed-in account with the active platforms it may work in. */
   async me(user: AuthUser): Promise<SessionUser> {
     const scope = platformScope(user);
-    const platforms = await this.prisma.platform.findMany({
+    const rows = await this.prisma.platform.findMany({
       where: { isActive: true, ...(scope ? { id: { in: scope } } : {}) },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, slug: true, color: true, logoUrl: true },
+      select: { id: true, name: true, slug: true, color: true, logoUrl: true, websiteUrl: true, logoCheckedAt: true },
     });
+    // The sidebar shows these: start looking for missing logos now rather than when someone opens the settings.
+    this.platformsService.refreshStaleLogos(rows);
+    const platforms = rows.map(({ websiteUrl: _website, logoCheckedAt: _checked, ...platform }) => platform);
     const account = await this.prisma.user.findUnique({ where: { id: user.id }, select: { phone: true, employee: { select: { id: true } } } });
     return {
       id: user.id,

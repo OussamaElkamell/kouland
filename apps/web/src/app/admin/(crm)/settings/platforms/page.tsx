@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { slugify, type Platform } from "@kouland/contracts";
@@ -30,8 +30,20 @@ export default function PlatformSettingsPage() {
   const t = useTranslations("platformSettings");
   const tc = useTranslations("common");
   const { isAdmin } = useCan();
-  const { refresh } = useSession();
+  const { user, refresh } = useSession();
   const platforms = useLoad(() => api.platforms.list(true), []);
+  // A logo found since the CRM was opened: reload the session so the sidebar shows it too.
+  useEffect(() => {
+    const fresh = platforms.data;
+    if (!fresh) return;
+    const outdated = user.platforms.some((platform) => {
+      const listed = fresh.find((item) => item.id === platform.id);
+      return listed !== undefined && listed.logoUrl !== platform.logoUrl;
+    });
+    if (outdated) void refresh();
+    // Only when the list changes; refresh() itself updates `user`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platforms.data]);
   const form = useSubmit();
   const [editing, setEditing] = useState<Platform | "new" | null>(null);
   const [values, setValues] = useState<Values>(EMPTY);

@@ -54,11 +54,19 @@ export class PlatformsService {
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: SELECT,
     });
-    // Logos not looked for yet (or a week ago) are found in the background and show on the next page load.
+    this.refreshStaleLogos(rows);
+    return rows.map(toPlatform);
+  }
+
+  /**
+   * Logos not looked for yet (or a week ago) are found in the background and show on the next page load. Called
+   * when platforms are listed and when the session loads (the sidebar), so it does not wait for someone to open
+   * the platform settings.
+   */
+  refreshStaleLogos(rows: { id: string; websiteUrl: string | null; logoCheckedAt: Date | null }[]): void {
     for (const row of rows) {
       if (row.websiteUrl && (!row.logoCheckedAt || Date.now() - row.logoCheckedAt.getTime() > LOGO_REFRESH_MS)) void this.refreshLogo(row.id, row.websiteUrl);
     }
-    return rows.map(toPlatform);
   }
 
   async create(input: z.output<typeof createPlatformSchema>): Promise<Platform> {
