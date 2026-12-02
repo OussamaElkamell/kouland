@@ -271,13 +271,20 @@ export function Tour() {
           <p id="tour-body" className="mt-1.5 text-sm text-text-muted">
             {t(`steps.${step.id}.body`)}
           </p>
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <div className="flex gap-1" aria-hidden="true">
+          {/* Wraps when the dots and buttons do not fit side by side (long labels, larger text): the buttons then sit on
+              their own line, on the right, instead of spilling out of the card. */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
+            <div className="flex shrink-0 gap-1" aria-hidden="true">
               {steps.map((item, position) => (
-                <span key={item.id} className={`h-1.5 rounded-full transition-all ${position === index ? "w-4 bg-brand" : "w-1.5 bg-border"}`} />
+                <span
+                  key={item.id}
+                  className={`h-1.5 rounded-full transition-all ${
+                    position === index ? "w-4 bg-brand" : position < index ? "w-1.5 bg-brand/40" : "w-1.5 bg-text-faint/30"
+                  }`}
+                />
               ))}
             </div>
-            <div className="flex gap-2">
+            <div className="ml-auto flex shrink-0 gap-2">
               {index === 0 ? (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => stop(false)}>
                   {t("skip")}
