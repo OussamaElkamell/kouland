@@ -1,0 +1,5 @@
+# Files that run on Linux keep LF line endings even in a Windows checkout (bash breaks on CRLF).
+*.sh text eol=lf
+*.j2 text eol=lf
+infra/** text eol=lf
+Dockerfile text eol=lf
