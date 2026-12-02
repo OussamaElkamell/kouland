@@ -1,3 +1,4 @@
+# Also read by Railway (Railpack builds with Docker): exclude nothing either app needs to build.
 **/node_modules
 **/dist
 **/.next
@@ -15,6 +16,3 @@ e2e
 docs
 infra
 coverage
-apps/web/src
-apps/web/public
-apps/web/messages
