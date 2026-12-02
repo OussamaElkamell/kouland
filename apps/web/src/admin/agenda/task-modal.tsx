@@ -128,7 +128,7 @@ export function TaskModal({
           <Field htmlFor="task-remind" label={t("fields.remindAt")} optionalLabel={tc("optional")} hint={t("fields.remindHint")} error={errorFor("remindAt")}>
             <DateInput id="task-remind" withTime value={values.remindAt} onChange={(v) => set("remindAt", v)} invalid={!!errorFor("remindAt")} />
           </Field>
-          <Field htmlFor="task-assignee" label={t("fields.assignee")} error={errorFor("assigneeId")}>
+          <Field htmlFor="task-assignee" label={t("fields.assignee")} hint={t("fields.assigneeHint")} error={errorFor("assigneeId")}>
             <Select id="task-assignee" value={values.assigneeId} onChange={(value) => set("assigneeId", value)} invalid={!!errorFor("assigneeId")}>
               <option value="">{t("nobody")}</option>
               {!(people.data ?? []).some((person) => person.id === user.id) && <option value={user.id}>{user.name}</option>}
@@ -159,9 +159,10 @@ export function TaskModal({
         {can("CUSTOMERS", "VIEW") && (
           <div>
             <p className="field-label">
-              {t("fields.customer")} <span className="font-normal text-text-muted">{tc("optional")}</span>
+              {t("fields.taskCustomer")} <span className="font-normal text-text-muted">{tc("optional")}</span>
             </p>
             <CustomerPicker value={customer} onChange={setCustomer} />
+            <p className="field-hint">{t("fields.taskCustomerHint")}</p>
           </div>
         )}
         {(ticket || opportunity) && (
