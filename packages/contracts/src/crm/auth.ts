@@ -9,9 +9,10 @@ export type UserRole = z.infer<typeof userRoleSchema>;
  * Parts of the CRM that access is granted to. TASKS covers tasks and appointments. EMAILS: the shared inboxes given to
  * the person or their departments (VIEW reads them, EDIT also sends and replies). RECRUITMENT: job applications from
  * the website (VIEW reads them and their CVs, EDIT also moves, assigns and notes them, MANAGE deletes). HR: Kouland's
- * employees, time off and payroll records (VIEW reads, EDIT manages, MANAGE also deletes).
+ * employees, time off and payroll records (VIEW reads, EDIT manages, MANAGE also deletes). PHONE: calls and SMS on
+ * the company number (VIEW sees them, EDIT also calls, texts and rings for incoming calls).
  */
-export const PERMISSION_AREAS = ["CUSTOMERS", "SALES", "TICKETS", "TASKS", "EMAILS", "RECRUITMENT", "HR"] as const;
+export const PERMISSION_AREAS = ["CUSTOMERS", "SALES", "TICKETS", "TASKS", "EMAILS", "RECRUITMENT", "HR", "PHONE"] as const;
 export const permissionAreaSchema = z.enum(PERMISSION_AREAS);
 export type PermissionArea = z.infer<typeof permissionAreaSchema>;
 
@@ -37,11 +38,12 @@ export const accessMapSchema = z.object({
   EMAILS: accessLevelSchema.nullable().default(null),
   RECRUITMENT: accessLevelSchema.nullable().default(null),
   HR: accessLevelSchema.nullable().default(null),
+  PHONE: accessLevelSchema.nullable().default(null),
 });
 export type AccessMap = z.output<typeof accessMapSchema>;
 
 /** An access map with no area granted. */
-export const noAccess = (): AccessMap => ({ CUSTOMERS: null, SALES: null, TICKETS: null, TASKS: null, EMAILS: null, RECRUITMENT: null, HR: null });
+export const noAccess = (): AccessMap => ({ CUSTOMERS: null, SALES: null, TICKETS: null, TASKS: null, EMAILS: null, RECRUITMENT: null, HR: null, PHONE: null });
 
 export const PASSWORD_MIN = 10;
 export const passwordSchema = z

@@ -23,7 +23,7 @@ test("a limited employee only sees and does what they were given", async ({ page
   await form.getByLabel("Email", { exact: true }).fill(`ivy-${RUN}@example.com`);
   await form.getByLabel("Role").selectOption({ label: "Employee" });
   await form.locator("#access-CUSTOMERS").selectOption({ label: "View" });
-  for (const area of ["SALES", "TICKETS", "TASKS", "EMAILS"]) await form.locator(`#access-${area}`).selectOption({ label: "No access" });
+  for (const area of ["SALES", "TICKETS", "TASKS", "EMAILS", "PHONE"]) await form.locator(`#access-${area}`).selectOption({ label: "No access" });
   await form.getByLabel(`Scoped ${RUN}`).check();
   await form.getByRole("button", { name: "Send invitation" }).click();
   const link = await page.getByRole("textbox", { name: "Link" }).inputValue();
@@ -42,7 +42,7 @@ test("a limited employee only sees and does what they were given", async ({ page
   // Menu: customers only.
   const menu = me.getByRole("navigation").first();
   await expect(menu.getByRole("link", { name: "Customers" })).toBeVisible();
-  for (const item of ["Sales", "Tickets", "Tasks & appointments", "Recruitment", "HR", "Emails", "Accounts", "Platform settings"]) {
+  for (const item of ["Sales", "Tickets", "Tasks & appointments", "Recruitment", "HR", "Emails", "Phone", "Accounts", "Platform settings"]) {
     await expect(menu.getByRole("link", { name: item, exact: true }), item).toHaveCount(0);
   }
 
@@ -61,7 +61,7 @@ test("a limited employee only sees and does what they were given", async ({ page
   const api = me.request;
   expect((await api.post(`${API_URL}/customers`, { data: { customer: { type: "INDIVIDUAL", firstName: "X" }, platformIds: [platform.id] } })).status()).toBe(403);
   expect((await api.get(`${API_URL}/customers/${hiddenId}`)).status()).toBe(404);
-  for (const path of ["/opportunities", "/tickets", "/users", "/recruitment/applications", "/hr/employees", "/email/inboxes"]) {
+  for (const path of ["/opportunities", "/tickets", "/users", "/recruitment/applications", "/hr/employees", "/email/inboxes", "/calls", "/sms"]) {
     expect((await api.get(`${API_URL}${path}`)).status(), path).toBe(403);
   }
   await employee.close();

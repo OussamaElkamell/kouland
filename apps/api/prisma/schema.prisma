@@ -125,6 +125,9 @@ enum PermissionArea {
   RECRUITMENT
   /// Kouland's employees: VIEW reads records, time off and payroll; EDIT manages them; MANAGE also deletes.
   HR
+  /// Calls and SMS on the company number: VIEW sees them; EDIT also calls, texts, links calls to customers and
+  /// rings for incoming calls.
+  PHONE
 }
 
 /// VIEW: read. EDIT: also create and update. MANAGE: also delete.

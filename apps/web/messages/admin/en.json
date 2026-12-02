@@ -412,7 +412,8 @@
       "TASKS": "Tasks & appointments",
       "EMAILS": "Emails",
       "RECRUITMENT": "Recruitment",
-      "HR": "HR"
+      "HR": "HR",
+      "PHONE": "Phone"
     },
     "level": {
       "NONE": "No access",

@@ -46,7 +46,7 @@ export default function PhoneLogPage() {
         title={t("title")}
         subtitle={t("subtitle")}
         actions={
-          can("CUSTOMERS", "EDIT") && (
+          can("PHONE", "EDIT") && (
             <>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => openDialer("call")}>
                 <Icon name="phone" className="h-4 w-4" />
@@ -120,7 +120,7 @@ function CallList({ filter, page, onPage }: { filter: (typeof CALL_FILTERS)[numb
                   {call.durationSec !== null && call.status === "COMPLETED" ? ` · ${duration(call.durationSec)}` : ""}
                   {call.user ? ` · ${call.user.name}` : ""}
                 </p>
-                {!call.customer && can("CUSTOMERS", "EDIT") && (
+                {!call.customer && can("PHONE", "EDIT") && (
                   <button type="button" className="mt-1 text-xs font-semibold text-brand-text hover:underline" onClick={() => setLinking(call)}>
                     {t("linkCustomer")}
                   </button>

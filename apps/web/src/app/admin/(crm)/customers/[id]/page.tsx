@@ -126,7 +126,7 @@ export default function CustomerPage() {
                   value: c.phone && (
                     <span className="flex flex-wrap items-center gap-2">
                       <a href={`tel:${c.phone}`}>{c.phone}</a>
-                      {canEdit && <PhoneActions customer={{ id: c.id, name: c.displayName, phone: c.phone }} onDone={() => void customer.reload()} />}
+                      {can("PHONE", "EDIT") && <PhoneActions customer={{ id: c.id, name: c.displayName, phone: c.phone }} onDone={() => void customer.reload()} />}
                     </span>
                   ),
                 },

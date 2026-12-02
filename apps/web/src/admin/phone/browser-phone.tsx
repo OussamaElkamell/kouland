@@ -79,7 +79,7 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
   const tRef = useRef(t);
   tRef.current = t;
   const { can } = useCan();
-  const allowed = can("CUSTOMERS", "VIEW");
+  const allowed = can("PHONE", "VIEW");
   const [status, setStatus] = useState<BrowserPhoneStatus>("unavailable");
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<ActiveCall | null>(null);

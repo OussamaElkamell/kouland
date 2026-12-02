@@ -165,9 +165,9 @@ export class PhoneService {
     return call?.userId ? { id: call.userId } : null;
   }
 
-  /** People told about a missed call or a new SMS: the customer's employee, else those who can edit customers. */
+  /** People told about a missed call or a new SMS: the customer's employee, else those who can use the phone (EDIT). */
   private async recipients(ownerId: string | null): Promise<string[]> {
-    return ownerId ? [ownerId] : this.notifications.peopleWithAccess("CUSTOMERS", "EDIT", null);
+    return ownerId ? [ownerId] : this.notifications.peopleWithAccess("PHONE", "EDIT", null);
   }
 
   // ---- Incoming calls (Twilio webhooks) ----
@@ -175,7 +175,7 @@ export class PhoneService {
   /**
    * What rings for an incoming call, step by step; everything in a step rings at once.
    *   1. The customer's employee: their phone and their browser.
-   *   2. The default number, and the browsers of everyone who can edit customers.
+   *   2. The default number, and the browsers of everyone who can use the phone (EDIT).
    */
   private async steps(ownerId: string | null): Promise<RingStep[]> {
     const { fallbackNumber } = await this.settings();
@@ -189,7 +189,7 @@ export class PhoneService {
         steps.push({ numbers: owner.phone ? [{ number: owner.phone, userId: ownerId }] : [], clients: browser ? [ownerId] : [] });
       }
     }
-    const team = browser ? (await this.notifications.peopleWithAccess("CUSTOMERS", "EDIT", null)).filter((id) => id !== ownerId) : [];
+    const team = browser ? (await this.notifications.peopleWithAccess("PHONE", "EDIT", null)).filter((id) => id !== ownerId) : [];
     steps.push({
       numbers: fallbackNumber && fallbackNumber !== ownerPhone ? [{ number: fallbackNumber, userId: null }] : [],
       // <Dial> takes 10 phones and browsers at most.
@@ -392,7 +392,7 @@ export class PhoneService {
 
   private visibleCalls(user: AuthUser): Prisma.CallWhereInput {
     const scope = customerScopeWhere(user);
-    // Calls from unknown numbers are shown to everyone with customer access, so someone can say who it was.
+    // Calls from unknown numbers are shown to everyone with phone access, so someone can say who it was.
     return Object.keys(scope).length ? { OR: [{ customerId: null }, { customer: scope }] } : {};
   }
 
@@ -415,7 +415,7 @@ export class PhoneService {
   async updateCall(user: AuthUser, id: string, input: z.output<typeof updateCallSchema>): Promise<Call> {
     const call = await this.prisma.call.findFirst({ where: { id, ...this.visibleCalls(user) }, select: { id: true, userId: true, customerId: true } });
     if (!call) throw notFound("Call");
-    const canEdit = levelAllows(user.access.CUSTOMERS, "EDIT");
+    const canEdit = levelAllows(user.access.PHONE, "EDIT");
     if (input.notes !== undefined && call.userId !== user.id && !canEdit) throw new ForbiddenException("Only the person on the call can write its notes.");
     if (input.customerId !== undefined) {
       if (!canEdit) throw new ForbiddenException("You do not have access to this.");

@@ -412,7 +412,8 @@
       "TASKS": "Tareas y citas",
       "EMAILS": "Correos",
       "RECRUITMENT": "Selección",
-      "HR": "RR. HH."
+      "HR": "RR. HH.",
+      "PHONE": "Teléfono"
     },
     "level": {
       "NONE": "Sin acceso",

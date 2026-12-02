@@ -117,34 +117,34 @@ export class CallsController {
   constructor(private readonly phone: PhoneService) {}
 
   @Get()
-  @RequireAccess("CUSTOMERS", "VIEW")
+  @RequireAccess("PHONE", "VIEW")
   list(@CurrentUser() user: AuthUser, @Query(new ZodValidationPipe(callListQuerySchema)) query: z.output<typeof callListQuerySchema>): Promise<Page<Call>> {
     return this.phone.listCalls(user, query);
   }
 
   /** The browser phone: a Twilio Voice token for the signed-in person, or `enabled: false`. */
   @Get("browser")
-  @RequireAccess("CUSTOMERS", "VIEW")
+  @RequireAccess("PHONE", "VIEW")
   browserPhone(@CurrentUser() user: AuthUser): BrowserPhone {
     return this.phone.browserPhone(user);
   }
 
   /** A call from the browser: recorded here first, then placed by the browser through Twilio. */
   @Post("browser")
-  @RequireAccess("CUSTOMERS", "EDIT")
+  @RequireAccess("PHONE", "EDIT")
   startBrowser(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(startCallSchema)) body: z.output<typeof startCallSchema>): Promise<Call> {
     return this.phone.startBrowserCall(user, body);
   }
 
   /** Click-to-call: rings the employee's phone, then the customer. */
   @Post()
-  @RequireAccess("CUSTOMERS", "EDIT")
+  @RequireAccess("PHONE", "EDIT")
   start(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(startCallSchema)) body: z.output<typeof startCallSchema>): Promise<Call> {
     return this.phone.startCall(user, body);
   }
 
   @Patch(":id")
-  @RequireAccess("CUSTOMERS", "VIEW")
+  @RequireAccess("PHONE", "VIEW")
   update(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(updateCallSchema)) body: z.output<typeof updateCallSchema>): Promise<Call> {
     return this.phone.updateCall(user, id, body);
   }
@@ -156,13 +156,13 @@ export class SmsController {
   constructor(private readonly phone: PhoneService) {}
 
   @Get()
-  @RequireAccess("CUSTOMERS", "VIEW")
+  @RequireAccess("PHONE", "VIEW")
   list(@CurrentUser() user: AuthUser, @Query(new ZodValidationPipe(smsListQuerySchema)) query: z.output<typeof smsListQuerySchema>): Promise<Page<Sms>> {
     return this.phone.listSms(user, query);
   }
 
   @Post()
-  @RequireAccess("CUSTOMERS", "EDIT")
+  @RequireAccess("PHONE", "EDIT")
   send(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(sendSmsSchema)) body: z.output<typeof sendSmsSchema>): Promise<Sms> {
     return this.phone.sendSms(user, body);
   }
