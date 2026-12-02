@@ -11,8 +11,11 @@ import { api } from "@/lib/api";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 import { LOCALE_NAMES, saveCrmLocale } from "./locale";
 import { NotificationBell } from "./notification-bell";
+import { QuickSearch, QuickSearchShortcut, openQuickSearch } from "./quick-search";
+import { Tour, startTour } from "./tour";
 import { BrowserPhoneSwitch } from "./phone/browser-phone";
 import { useCan, useSession } from "./session";
+import { PlatformMark } from "./ui";
 
 interface NavItem {
   href: string;
@@ -29,7 +32,17 @@ export function CrmShell({ children }: { children: ReactNode }) {
   const { can, isAdmin } = useCan();
   const [open, setOpen] = useState(false);
 
+  const tq = useTranslations("quickSearch");
   useEffect(() => setOpen(false), [pathname]);
+  // Esc closes the phone menu.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   const main: NavItem[] = [
     { href: "/admin", label: t("dashboard"), icon: "home", exact: true },
@@ -62,14 +75,30 @@ export function CrmShell({ children }: { children: ReactNode }) {
           <Image src="/brand/kouland-technology-logo.png" alt="Kouland Technology, Inc." width={828} height={261} className="h-8 w-auto" priority />
           <span className="rounded-md border px-1.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-text-muted">CRM</span>
         </Link>
-        <span className="hidden lg:block">
+        <span className="hidden lg:block" data-tour="notifications">
           <NotificationBell placement="right" />
         </span>
       </div>
 
-      <ul className="flex flex-col gap-1">
+      <button
+        type="button"
+        data-tour="search"
+        onClick={() => {
+          setOpen(false);
+          openQuickSearch();
+        }}
+        className="-mt-2 flex items-center gap-2 rounded-lg border bg-surface px-3 py-2 text-left text-sm text-text-faint hover:border-brand/40 hover:text-text-muted"
+      >
+        <Icon name="search" className="h-4 w-4 flex-none" />
+        <span className="flex-1 truncate">{tq("button")}</span>
+        <span className="hidden lg:inline">
+          <QuickSearchShortcut />
+        </span>
+      </button>
+
+      <ul className="flex flex-col gap-1" data-tour="menu">
         {main.map((item) => (
-          <li key={item.href}>
+          <li key={item.href} data-tour={`nav-${item.href.split("/")[2] ?? "dashboard"}`}>
             <Link href={item.href} className={`sidebar-link ${isActive(item) ? "active" : ""}`} aria-current={isActive(item) ? "page" : undefined}>
               <Icon name={item.icon} className="h-[1.125rem] w-[1.125rem]" />
               {item.label}
@@ -79,7 +108,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
       </ul>
 
       {user.platforms.length > 0 && (
-        <div>
+        <div data-tour="platforms">
           <p className="eyebrow mb-2 px-2">{t("platforms")}</p>
           <ul className="flex flex-col gap-1">
             {user.platforms.map((platform) => {
@@ -89,7 +118,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
                 <li key={platform.id}>
                   <Link href={href} className={`sidebar-link ${active ? "active" : ""}`} aria-current={active ? "page" : undefined}>
                     <span className="flex h-[1.125rem] w-[1.125rem] items-center justify-center" aria-hidden="true">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: platform.color }} />
+                      <PlatformMark platform={platform} size={18} dot={10} />
                     </span>
                     <span className="truncate">{platform.name}</span>
                   </Link>
@@ -130,6 +159,9 @@ export function CrmShell({ children }: { children: ReactNode }) {
           <Image src="/brand/kouland-technology-logo.png" alt="Kouland Technology, Inc." width={828} height={261} className="h-7 w-auto" />
         </Link>
         <div className="flex items-center gap-1">
+          <button type="button" className="btn btn-ghost btn-sm !px-2" onClick={openQuickSearch} aria-label={tq("button")}>
+            <Icon name="search" className="h-5 w-5" />
+          </button>
           <NotificationBell />
           <button type="button" className="btn btn-ghost btn-sm !px-2" onClick={() => setOpen(true)} aria-label={t("open")} aria-expanded={open}>
             <Icon name="menu" className="h-5 w-5" />
@@ -142,6 +174,15 @@ export function CrmShell({ children }: { children: ReactNode }) {
           <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r bg-bg-alt shadow-lift">{sidebar}</div>
         </div>
       )}
+
+      <Tour />
+      <QuickSearch
+        pages={[
+          ...main.map(({ href, label, icon }) => ({ href, label, icon })),
+          ...user.platforms.map((platform) => ({ href: `/admin/p/${platform.slug}`, label: platform.name, icon: "globe" as const })),
+          ...settings.map(({ href, label, icon }) => ({ href, label: `${t("settings")} · ${label}`, icon })),
+        ]}
+      />
 
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8 print:p-0">
         <div className="mx-auto max-w-6xl">{children}</div>
@@ -174,7 +215,7 @@ function AccountBox() {
   }
 
   return (
-    <div className="mt-auto flex flex-col gap-3 border-t pt-4">
+    <div className="mt-auto flex flex-col gap-3 border-t pt-4" data-tour="account">
       <BrowserPhoneSwitch />
       <Link href="/admin/account" className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2">
         <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-surface-2 text-sm font-bold">
@@ -201,6 +242,10 @@ function AccountBox() {
           <Icon name="moon" className="h-[1.125rem] w-[1.125rem] dark:hidden" />
         </button>
       </div>
+      <button type="button" onClick={startTour} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-text-muted hover:bg-surface-2 hover:text-text">
+        <Icon name="bulb" className="h-[1.125rem] w-[1.125rem]" />
+        {t("tour")}
+      </button>
       <button type="button" className="btn btn-outline btn-sm w-full" onClick={() => void signOut()}>
         {t("signOut")}
       </button>

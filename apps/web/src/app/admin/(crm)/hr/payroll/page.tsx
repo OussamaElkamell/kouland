@@ -10,7 +10,7 @@ import { DateInput } from "@/components/date-input";
 import { HrTabs, useMoney } from "@/admin/hr/hr-ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 /** HR: pay runs, newest first. */
@@ -47,9 +47,9 @@ export default function PayrollPage() {
         ) : (
           <ul className="divide-y">
             {runs.data.map((run) => (
-              <li key={run.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-surface-2/40">
+              <li key={run.id} {...rowLink} className="group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-surface-2/40">
                 <div className="min-w-0 flex-1">
-                  <Link href={`/admin/hr/payroll/${run.id}`} className="font-semibold hover:text-brand-text">
+                  <Link href={`/admin/hr/payroll/${run.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                     {format.date(run.periodStart)} – {format.date(run.periodEnd)}
                   </Link>
                   <p className="mt-0.5 text-xs text-text-muted">

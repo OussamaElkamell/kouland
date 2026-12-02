@@ -33,7 +33,7 @@ export const TICKET_SUMMARY_SELECT = {
   createdAt: true,
   updatedAt: true,
   customer: { select: { id: true, displayName: true } },
-  platform: { select: { id: true, name: true, slug: true, color: true } },
+  platform: { select: { id: true, name: true, slug: true, color: true, logoUrl: true } },
   department: { select: { id: true, name: true } },
   assignee: { select: { id: true, name: true } },
 } satisfies Prisma.TicketSelect;

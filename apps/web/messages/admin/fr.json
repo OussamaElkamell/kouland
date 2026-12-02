@@ -76,7 +76,8 @@
     "emailSettings": "E-mails",
     "recruitment": "Recrutement",
     "hr": "RH",
-    "myHr": "Mes RH"
+    "myHr": "Mes RH",
+    "tour": "Faire la visite"
   },
   "login": {
     "title": "Connexion à Kouland CRM",
@@ -857,6 +858,33 @@
       "turnOn": "Activer",
       "turnOff": "Désactiver",
       "retry": "Réessayer"
+    },
+    "dialer": {
+      "newCall": "Nouvel appel",
+      "newSms": "Nouveau SMS",
+      "callTitle": "Appeler un numéro",
+      "smsTitle": "Envoyer un SMS à un numéro",
+      "mode": "Appel ou SMS",
+      "country": "Indicatif du pays",
+      "recentCountries": "Utilisés récemment",
+      "allCountries": "Tous les pays",
+      "number": "Numéro",
+      "placeholder": "Numéro, ou nom d’un client",
+      "typeHint": "Tapez ou composez le numéro sans l’indicatif, ou collez-le avec +.",
+      "searchHint": "Recherche de clients par nom : choisissez-en un ci-dessous.",
+      "valid": "Prêt : {number} ({country})",
+      "invalid": "Pas encore un numéro valide pour {country}.",
+      "linked": "Lié à",
+      "suggestions": "Clients correspondants",
+      "recentNumbers": "Numéros récents",
+      "viaBrowser": "L’appel est passé depuis ce navigateur.",
+      "viaPhone": "Le CRM appelle d’abord votre téléphone ({me}), puis relie le numéro.",
+      "keypad": "Clavier",
+      "plus": "Ajouter + pour un numéro international",
+      "delete": "Effacer le dernier chiffre",
+      "incomplete": "Numéro pas encore complet.",
+      "fromNumber": "+{code}, d’après le numéro",
+      "fromNumberAny": "D’après le numéro"
     }
   },
   "email": {
@@ -1270,5 +1298,88 @@
     "requestHint": "Les jours ouvrés sont comptés. Votre responsable (ou les RH) est prévenu et décide.",
     "myDetails": "Mes coordonnées",
     "myDetailsHint": "Tenez à jour vos coordonnées et votre contact d’urgence. Les RH modifient le reste."
+  },
+  "quickSearch": {
+    "button": "Rechercher ou aller à…",
+    "label": "Recherche rapide",
+    "placeholder": "Rechercher des clients, opportunités, tickets ou écrans…",
+    "hint": "↑ ↓ pour se déplacer · Entrée pour ouvrir · Échap pour fermer · tapez / ou Ctrl K partout",
+    "searching": "Recherche…",
+    "noResults": "Aucun résultat pour « {query} »",
+    "newCustomer": "Nouveau client",
+    "newOpportunity": "Nouvelle opportunité",
+    "newTicket": "Nouveau ticket",
+    "groups": {
+      "customers": "Clients",
+      "opportunities": "Opportunités",
+      "tickets": "Tickets",
+      "pages": "Aller à",
+      "create": "Créer"
+    }
+  },
+  "tour": {
+    "progress": "Étape {step} sur {total}",
+    "close": "Terminer la visite",
+    "skip": "Plus tard",
+    "start": "Faire la visite",
+    "back": "Retour",
+    "next": "Suivant",
+    "finish": "Compris",
+    "steps": {
+      "welcome": {
+        "title": "Bienvenue dans Kouland CRM",
+        "body": "Une visite d’une minute pour savoir où tout se trouve : clients, ventes, tickets et agenda, au même endroit."
+      },
+      "search": {
+        "title": "Tout trouver rapidement",
+        "body": "Recherchez des clients, opportunités et tickets, allez à n’importe quel écran ou créez une fiche. Tapez Ctrl K ou / depuis n’importe où."
+      },
+      "menu": {
+        "title": "Votre menu",
+        "body": "Tout ce que votre compte peut utiliser est ici. Vous ne voyez que les espaces auxquels vous avez accès."
+      },
+      "customers": {
+        "title": "Clients",
+        "body": "Toutes les personnes et entreprises avec qui la société travaille. Cliquez sur une ligne pour ouvrir sa fiche, son historique, ses e-mails et appels."
+      },
+      "sales": {
+        "title": "Ventes",
+        "body": "Les opportunités, du premier contact jusqu’à gagnée ou perdue. Créez-en une depuis la fiche d’un client ou ici."
+      },
+      "tickets": {
+        "title": "Tickets",
+        "body": "Les demandes d’assistance, y compris celles envoyées depuis le site. Utilisez les vues en haut pour voir les vôtres, les urgentes ou celles non attribuées."
+      },
+      "agenda": {
+        "title": "Tâches et rendez-vous",
+        "body": "Vos tâches et réunions. Les tâches en retard et les prochains rendez-vous apparaissent aussi sur le tableau de bord."
+      },
+      "platforms": {
+        "title": "Plateformes",
+        "body": "Chaque plateforme Kouland a sa propre section avec ses clients, opportunités et tickets."
+      },
+      "notifications": {
+        "title": "Notifications",
+        "body": "Les nouveaux tickets, attributions et rappels arrivent ici."
+      },
+      "account": {
+        "title": "Votre compte",
+        "body": "Changez de langue, passez en mode clair ou sombre, ouvrez les réglages de votre compte ou refaites cette visite."
+      },
+      "done": {
+        "title": "Vous êtes prêt",
+        "body": "Vous pouvez refaire cette visite à tout moment avec « Faire la visite », en bas du menu."
+      }
+    },
+    "launcher": {
+      "title": "Bien démarrer",
+      "count": "{done} étapes sur {total} faites",
+      "close": "Fermer la liste",
+      "start": "Commencer la visite",
+      "continue": "Reprendre la visite",
+      "hide": "Masquer le guide",
+      "seen": "(fait)",
+      "notSeen": "(à faire)"
+    }
   }
 }

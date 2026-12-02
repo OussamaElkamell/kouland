@@ -1,6 +1,8 @@
 "use client";
 
-/** Checkbox list of platforms, each with its configured colour. */
+import { PlatformMark } from "./ui";
+
+/** Checkbox list of platforms, each with its logo or configured colour. */
 export function PlatformPicker({
   id,
   platforms,
@@ -9,7 +11,7 @@ export function PlatformPicker({
   disabled,
 }: {
   id: string;
-  platforms: Array<{ id: string; name: string; color: string; isActive?: boolean }>;
+  platforms: Array<{ id: string; name: string; color: string; logoUrl?: string | null; isActive?: boolean }>;
   value: string[];
   onChange: (value: string[]) => void;
   disabled?: boolean;
@@ -32,7 +34,7 @@ export function PlatformPicker({
               onChange={() => toggle(platform.id)}
               className="h-4 w-4 accent-[rgb(var(--color-brand))]"
             />
-            <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: platform.color }} aria-hidden="true" />
+            <PlatformMark platform={{ color: platform.color, logoUrl: platform.logoUrl ?? null }} size={18} dot={10} />
             <span className="truncate">{platform.name}</span>
           </label>
         );

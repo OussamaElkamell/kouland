@@ -9,7 +9,7 @@ import { HrTabs, LeaveDates, LeaveStatusBadge, Section } from "@/admin/hr/hr-ui"
 import { DecisionDialog, LeaveFields } from "@/admin/hr/leave-ui";
 import { useLoad, useSubmit } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Pagination, Select } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Pagination, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 /** HR: every time-off request (pending first), adding time off for someone, and the types of time off. */
@@ -88,9 +88,9 @@ export default function TimeOffPage() {
             <>
               <ul className="divide-y">
                 {list.data.items.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                  <li key={r.id} {...rowLink} className="group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-surface-2/40">
                     <div className="min-w-0 flex-1">
-                      <Link href={`/admin/hr/employees/${r.employee.id}`} className="font-semibold hover:text-brand-text">
+                      <Link href={`/admin/hr/employees/${r.employee.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                         {r.employee.name}
                       </Link>
                       <p className="mt-0.5 text-xs text-text-muted">

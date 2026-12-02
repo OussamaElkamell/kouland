@@ -7,10 +7,11 @@ import { useTranslations } from "next-intl";
 import { CALL_FILTERS, type Call, type Sms } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
+import { Dialer, type DialMode } from "@/admin/phone/dialer";
 import { CallNotes, duration } from "@/admin/phone/phone-actions";
 import { CustomerPicker } from "@/admin/sales/customer-picker";
 import { useCan } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, LoadingRows, Modal, PageHeader, Pagination, type Tone } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, LoadingRows, Modal, PageHeader, Pagination, rowLink, type Tone } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 const CALL_TONE: Record<Call["status"], Tone> = { RINGING: "info", COMPLETED: "success", MISSED: "error", FAILED: "neutral" };
@@ -23,6 +24,15 @@ export default function PhoneLogPage() {
   const tab = params.get("tab") === "sms" ? "sms" : "calls";
   const filter = (CALL_FILTERS as readonly string[]).includes(params.get("filter") ?? "") ? (params.get("filter") as (typeof CALL_FILTERS)[number]) : "all";
   const [page, setPage] = useState(1);
+  const { can } = useCan();
+  const [dialer, setDialer] = useState<DialMode | null>(null);
+  const [lastMode, setLastMode] = useState<DialMode>("call");
+  // Bumped after a call or SMS so the list shows it.
+  const [refresh, setRefresh] = useState(0);
+  const openDialer = (mode: DialMode) => {
+    setLastMode(mode);
+    setDialer(mode);
+  };
 
   const go = (next: Record<string, string>) => {
     setPage(1);
@@ -32,7 +42,25 @@ export default function PhoneLogPage() {
 
   return (
     <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          can("CUSTOMERS", "EDIT") && (
+            <>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => openDialer("call")}>
+                <Icon name="phone" className="h-4 w-4" />
+                {t("dialer.newCall")}
+              </button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => openDialer("sms")}>
+                <Icon name="message" className="h-4 w-4" />
+                {t("dialer.newSms")}
+              </button>
+            </>
+          )
+        }
+      />
+      <Dialer open={dialer !== null} mode={dialer ?? lastMode} onClose={() => setDialer(null)} onDone={() => setRefresh((value) => value + 1)} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex gap-1" role="tablist">
           {(["calls", "sms"] as const).map((id) => (
@@ -52,7 +80,7 @@ export default function PhoneLogPage() {
           </div>
         )}
       </div>
-      {tab === "calls" ? <CallList filter={filter} page={page} onPage={setPage} /> : <SmsList page={page} onPage={setPage} />}
+      {tab === "calls" ? <CallList key={refresh} filter={filter} page={page} onPage={setPage} /> : <SmsList key={refresh} page={page} onPage={setPage} />}
     </>
   );
 }
@@ -76,13 +104,13 @@ function CallList({ filter, page, onPage }: { filter: (typeof CALL_FILTERS)[numb
         {list.data.items.map((call) => {
           const other = call.direction === "INBOUND" ? call.fromNumber : call.toNumber;
           return (
-            <li key={call.id} className="flex gap-4 px-5 py-4">
+            <li key={call.id} {...(call.customer ? rowLink : {})} className={`group flex gap-4 px-5 py-4 ${call.customer ? "cursor-pointer hover:bg-surface-2/40" : ""}`}>
               <span className={`mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-full border ${call.status === "MISSED" ? "text-error" : "text-text-muted"}`}>
                 <Icon name="phone" className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-semibold">{call.customer ? <Link href={`/admin/customers/${call.customer.id}`} className="hover:text-brand-text">{call.customer.name}</Link> : other}</span>
+                  <span className="font-semibold">{call.customer ? <Link href={`/admin/customers/${call.customer.id}`} data-row-link className="group-hover:text-brand-text">{call.customer.name}</Link> : other}</span>
                   {call.customer && <span className="text-text-muted">{other}</span>}
                   <Badge tone={CALL_TONE[call.status]}>{t(`status.${call.status}`)}</Badge>
                   <span className="text-xs text-text-muted">{t(`direction.${call.direction}`)}</span>
@@ -161,9 +189,9 @@ function SmsList({ page, onPage }: { page: number; onPage: (page: number) => voi
         {list.data.items.map((sms: Sms) => {
           const other = sms.direction === "INBOUND" ? sms.fromNumber : sms.toNumber;
           return (
-            <li key={sms.id} className="px-5 py-4">
+            <li key={sms.id} {...(sms.customer ? rowLink : {})} className={`group px-5 py-4 ${sms.customer ? "cursor-pointer hover:bg-surface-2/40" : ""}`}>
               <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-semibold">{sms.customer ? <Link href={`/admin/customers/${sms.customer.id}`} className="hover:text-brand-text">{sms.customer.name}</Link> : other}</span>
+                <span className="font-semibold">{sms.customer ? <Link href={`/admin/customers/${sms.customer.id}`} data-row-link className="group-hover:text-brand-text">{sms.customer.name}</Link> : other}</span>
                 {sms.customer && <span className="text-text-muted">{other}</span>}
                 <span className="text-xs text-text-muted">{t(`smsDirection.${sms.direction}`)}</span>
                 {sms.direction === "OUTBOUND" && <Badge tone={sms.status === "failed" || sms.status === "undelivered" ? "error" : sms.status === "delivered" ? "success" : "neutral"}>{t.has(`smsStatus.${sms.status}`) ? t(`smsStatus.${sms.status}`) : sms.status}</Badge>}

@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { TICKET_PRIORITIES, TICKET_STATUSES, type TicketPriority, type TicketStatus } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
-import { useFormat, useLoad } from "@/admin/hooks";
+import { useFormat, useLoad, useUrlState } from "@/admin/hooks";
 import { TICKET_PRIORITY_TONE, TICKET_STATUS_TONE } from "@/admin/labels";
 import { useSession } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, LoadingRows, Pagination, PlatformChip, Select } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, LoadingRows, Pagination, PlatformChip, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 const PAGE_SIZE = 25;
@@ -22,20 +22,31 @@ export function TicketTable({ platformId, customerId, compact = false, emptyActi
   const format = useFormat();
   const { user } = useSession();
   const departments = useLoad(() => api.departments.list(), []);
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
-  const [view, setView] = useState<View>(compact ? "all" : "active");
-  const [status, setStatus] = useState<TicketStatus | "">("");
-  const [priority, setPriority] = useState<TicketPriority | "">("");
-  const [department, setDepartment] = useState("");
-  const [platform, setPlatform] = useState(platformId ?? "");
-  const [page, setPage] = useState(1);
+  // Kept in the address bar on the main list, so going back to it shows the same results.
+  const [filters, setFilters] = useUrlState(
+    { q: "", view: compact ? "all" : "active", status: "", priority: "", department: "", platform: platformId ?? "", page: "1" },
+    !platformId && !customerId && !compact,
+  );
+  const q = filters.q;
+  const view = filters.view as View;
+  const status = filters.status as TicketStatus | "";
+  const priority = filters.priority as TicketPriority | "";
+  const department = filters.department;
+  const platform = filters.platform;
+  const page = Math.max(1, Number(filters.page) || 1);
+  const [search, setSearch] = useState(q);
 
   useEffect(() => {
-    const timer = setTimeout(() => setQ(search.trim()), 300);
+    const timer = setTimeout(() => {
+      if (search.trim() !== q) setFilters({ q: search.trim(), page: "1" });
+    }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
-  useEffect(() => setPage(1), [q, view, status, priority, department, platform]);
+  }, [search, q, setFilters]);
+  const setStatus = (value: TicketStatus | "") => setFilters({ status: value, page: "1" });
+  const setPriority = (value: TicketPriority | "") => setFilters({ priority: value, page: "1" });
+  const setDepartment = (value: string) => setFilters({ department: value, page: "1" });
+  const setPlatform = (value: string) => setFilters({ platform: value, page: "1" });
+  const setPage = (value: number) => setFilters({ page: String(value) });
 
   const list = useLoad(
     () =>
@@ -68,10 +79,7 @@ export function TicketTable({ platformId, customerId, compact = false, emptyActi
                 type="button"
                 role="tab"
                 aria-selected={view === item}
-                onClick={() => {
-                  setView(item);
-                  setStatus("");
-                }}
+                onClick={() => setFilters({ view: item, status: "", page: "1" })}
                 className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${view === item ? "border-brand text-text" : "border-transparent text-text-muted hover:text-text"}`}
               >
                 {t(`views.${item}`)}
@@ -140,10 +148,10 @@ export function TicketTable({ platformId, customerId, compact = false, emptyActi
         <>
           <ul className={compact ? "divide-y" : "divide-y"}>
             {items.map((ticket) => (
-              <li key={ticket.id} className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${compact ? "py-3" : "px-5 py-3.5"} hover:bg-surface-2/40`}>
+              <li key={ticket.id} {...rowLink} className={`group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 ${compact ? "py-3" : "px-5 py-3.5"} hover:bg-surface-2/40`}>
                 <span className="w-14 flex-none font-mono text-xs text-text-faint">#{ticket.number}</span>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/admin/tickets/${ticket.id}`} className="font-semibold hover:text-brand-text">
+                  <Link href={`/admin/tickets/${ticket.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                     {ticket.subject}
                   </Link>
                   <p className="mt-0.5 truncate text-xs text-text-muted">

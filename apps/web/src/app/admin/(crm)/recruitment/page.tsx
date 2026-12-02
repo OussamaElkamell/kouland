@@ -8,7 +8,7 @@ import { Icon } from "@kouland/ui";
 import { useFormat, useLoad } from "@/admin/hooks";
 import { APPLICATION_STATUS_TONE } from "@/admin/labels";
 import { useCan } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, LoadingRows, PageHeader, Pagination, Select } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, LoadingRows, PageHeader, Pagination, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 const PAGE_SIZE = 25;
@@ -110,12 +110,12 @@ export default function RecruitmentPage() {
           <>
             <ul className="divide-y">
               {list.data.items.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-surface-2/40">
+                <li key={item.id} {...rowLink} className="group flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-surface-2/40">
                   <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-brand/10 text-sm font-bold text-brand-text" aria-hidden="true">
                     {item.fullName.slice(0, 1).toUpperCase()}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <Link href={`/admin/recruitment/${item.id}`} className="font-semibold hover:text-brand-text">
+                    <Link href={`/admin/recruitment/${item.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                       {item.fullName}
                     </Link>
                     <p className="mt-0.5 truncate text-xs text-text-muted">

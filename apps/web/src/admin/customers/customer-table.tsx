@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { CUSTOMER_STAGES, CUSTOMER_TYPES, type CustomerStage, type CustomerType } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
-import { useFormat, useLoad } from "@/admin/hooks";
+import { useFormat, useLoad, useUrlState } from "@/admin/hooks";
 import { STAGE_TONE } from "@/admin/labels";
 import { useSession } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, LoadingRows, Pagination, PlatformChip, Select } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, LoadingRows, Pagination, PlatformChip, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 const PAGE_SIZE = 25;
@@ -19,19 +19,26 @@ export function CustomerTable({ platformId, emptyAction }: { platformId?: string
   const tc = useTranslations("common");
   const format = useFormat();
   const { user } = useSession();
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
-  const [stage, setStage] = useState<CustomerStage | "">("");
-  const [type, setType] = useState<CustomerType | "">("");
-  const [platform, setPlatform] = useState(platformId ?? "");
-  const [page, setPage] = useState(1);
+  // Kept in the address bar on the main list, so going back to it shows the same results.
+  const [filters, setFilters] = useUrlState({ q: "", stage: "", type: "", platform: platformId ?? "", page: "1" }, !platformId);
+  const q = filters.q;
+  const stage = filters.stage as CustomerStage | "";
+  const type = filters.type as CustomerType | "";
+  const platform = filters.platform;
+  const page = Math.max(1, Number(filters.page) || 1);
+  const [search, setSearch] = useState(q);
 
   // Search after the user stops typing for a moment.
   useEffect(() => {
-    const timer = setTimeout(() => setQ(search.trim()), 300);
+    const timer = setTimeout(() => {
+      if (search.trim() !== q) setFilters({ q: search.trim(), page: "1" });
+    }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
-  useEffect(() => setPage(1), [q, stage, type, platform]);
+  }, [search, q, setFilters]);
+  const setStage = (value: CustomerStage | "") => setFilters({ stage: value, page: "1" });
+  const setType = (value: CustomerType | "") => setFilters({ type: value, page: "1" });
+  const setPlatform = (value: string) => setFilters({ platform: value, page: "1" });
+  const setPage = (value: number) => setFilters({ page: String(value) });
 
   const list = useLoad(
     () =>
@@ -121,9 +128,9 @@ export function CustomerTable({ platformId, emptyAction }: { platformId?: string
               </thead>
               <tbody className={list.loading ? "opacity-60" : ""}>
                 {list.data.items.map((customer) => (
-                  <tr key={customer.id} className="border-b last:border-0 hover:bg-surface-2/40">
+                  <tr key={customer.id} {...rowLink} className="group cursor-pointer border-b last:border-0 hover:bg-surface-2/40">
                     <td className="px-5 py-3">
-                      <Link href={`/admin/customers/${customer.id}`} className="font-semibold hover:text-brand-text">
+                      <Link href={`/admin/customers/${customer.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                         {customer.displayName}
                       </Link>
                       <span className="block text-xs text-text-muted">
@@ -135,8 +142,9 @@ export function CustomerTable({ platformId, emptyAction }: { platformId?: string
                       <Badge tone={STAGE_TONE[customer.stage]}>{t(`stage.${customer.stage}`)}</Badge>
                     </td>
                     <td className="hidden px-5 py-3 text-text-muted md:table-cell">
-                      <span className="block truncate">{customer.email ?? "—"}</span>
-                      {customer.phone && <span className="block text-xs">{customer.phone}</span>}
+                      {customer.email && <span className="block truncate">{customer.email}</span>}
+                      {customer.phone && <span className={`block ${customer.email ? "text-xs" : ""}`}>{customer.phone}</span>}
+                      {!customer.email && !customer.phone && "—"}
                     </td>
                     <td className="hidden px-5 py-3 lg:table-cell">
                       <span className="flex flex-wrap gap-1">

@@ -286,11 +286,23 @@ export class PhoneService {
     await this.prisma.call.update({ where: { id: call.id }, data: { status: "FAILED", endedAt: new Date() } });
   }
 
+  /**
+   * The customer a call or SMS belongs to: the one chosen (which the account must be able to see), else the customer
+   * with that number among those the account can see, else none (a number typed on the keypad).
+   */
+  private async customerFor(user: AuthUser, customerId: string | null | undefined, to: string): Promise<string | null> {
+    if (customerId) return (await this.access.visibleCustomer(user, customerId)).id;
+    const match = await findCustomerByPhone(this.prisma, to);
+    if (!match) return null;
+    const visible = await this.prisma.customer.findFirst({ where: { id: match.id, ...customerScopeWhere(user) }, select: { id: true } });
+    return visible?.id ?? null;
+  }
+
   // ---- Click-to-call ----
 
   async startCall(user: AuthUser, input: z.output<typeof startCallSchema>): Promise<Call> {
     const config = requireTwilio();
-    await this.access.visibleCustomer(user, input.customerId);
+    const customerId = await this.customerFor(user, input.customerId, input.to);
     const me = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { phone: true } });
     if (!me.phone) throw new BadRequestException({ statusCode: 400, message: "Add your phone number on your account page first: the CRM rings it, then connects the customer.", fieldErrors: { phone: ["myPhoneMissing"] } });
 
@@ -303,10 +315,10 @@ export class PhoneService {
       statusCallback: this.url("status"),
     });
     const row = await this.prisma.call.create({
-      data: { id, twilioSid: twilio.sid, direction: "OUTBOUND", fromNumber: config.phoneNumber, toNumber: input.to, customerId: input.customerId, userId: user.id },
+      data: { id, twilioSid: twilio.sid, direction: "OUTBOUND", fromNumber: config.phoneNumber, toNumber: input.to, customerId, userId: user.id },
       select: CALL_SELECT,
     });
-    await this.prisma.activity.create({ data: { customerId: input.customerId, type: "CALL", callId: id, userId: user.id } });
+    if (customerId) await this.prisma.activity.create({ data: { customerId, type: "CALL", callId: id, userId: user.id } });
     return toCall(row);
   }
 
@@ -325,14 +337,14 @@ export class PhoneService {
   async startBrowserCall(user: AuthUser, input: z.output<typeof startCallSchema>): Promise<Call> {
     const config = browserVoiceConfig();
     if (!config) throw new BadRequestException("Calls in the browser are not set up on the server.");
-    await this.access.visibleCustomer(user, input.customerId);
+    const customerId = await this.customerFor(user, input.customerId, input.to);
     const id = randomUUID();
     const row = await this.prisma.call.create({
       // Twilio's id is known once the browser's call reaches it.
-      data: { id, twilioSid: `pending:${id}`, direction: "OUTBOUND", fromNumber: config.phoneNumber, toNumber: input.to, customerId: input.customerId, userId: user.id },
+      data: { id, twilioSid: `pending:${id}`, direction: "OUTBOUND", fromNumber: config.phoneNumber, toNumber: input.to, customerId, userId: user.id },
       select: CALL_SELECT,
     });
-    await this.prisma.activity.create({ data: { customerId: input.customerId, type: "CALL", callId: id, userId: user.id } });
+    if (customerId) await this.prisma.activity.create({ data: { customerId, type: "CALL", callId: id, userId: user.id } });
     return toCall(row);
   }
 
@@ -423,14 +435,14 @@ export class PhoneService {
 
   async sendSms(user: AuthUser, input: z.output<typeof sendSmsSchema>): Promise<Sms> {
     const config = requireTwilio();
-    await this.access.visibleCustomer(user, input.customerId);
+    const customerId = await this.customerFor(user, input.customerId, input.to);
     const twilio = await sendMessage(config, { to: input.to, body: input.body, statusCallback: this.url("sms/status") });
     const row = await this.prisma.$transaction(async (tx) => {
       const sms = await tx.smsMessage.create({
-        data: { twilioSid: twilio.sid, direction: "OUTBOUND", fromNumber: config.phoneNumber, toNumber: input.to, body: input.body, status: twilio.status, customerId: input.customerId, userId: user.id },
+        data: { twilioSid: twilio.sid, direction: "OUTBOUND", fromNumber: config.phoneNumber, toNumber: input.to, body: input.body, status: twilio.status, customerId, userId: user.id },
         select: SMS_SELECT,
       });
-      await tx.activity.create({ data: { customerId: input.customerId, type: "SMS_SENT", body: input.body, userId: user.id, data: { to: input.to } } });
+      if (customerId) await tx.activity.create({ data: { customerId, type: "SMS_SENT", body: input.body, userId: user.id, data: { to: input.to } } });
       return sms;
     });
     return toSms(row);

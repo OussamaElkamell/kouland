@@ -135,5 +135,6 @@ export type Page<T> = { items: T[]; total: number; page: number; pageSize: numbe
 export const refSchema = z.object({ id: z.string(), name: z.string() });
 export type Ref = z.infer<typeof refSchema>;
 
-export const platformRefSchema = z.object({ id: z.string(), name: z.string(), slug: z.string(), color: z.string() });
+/** A platform as other records show it: its chip has the website's logo when one was found, else the colour dot. */
+export const platformRefSchema = z.object({ id: z.string(), name: z.string(), slug: z.string(), color: z.string(), logoUrl: z.string().nullable() });
 export type PlatformRef = z.infer<typeof platformRefSchema>;

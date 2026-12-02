@@ -21,7 +21,7 @@ import { PrismaService } from "../prisma/prisma.service";
 type TaskInput = z.output<typeof taskInputSchema>;
 type AppointmentInput = z.output<typeof appointmentInputSchema>;
 
-const PLATFORM = { select: { id: true, name: true, slug: true, color: true } } as const;
+const PLATFORM = { select: { id: true, name: true, slug: true, color: true, logoUrl: true } } as const;
 const PERSON = { select: { id: true, name: true } } as const;
 
 export const TASK_SELECT = {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { crmLocaleSchema, ERROR_CODES, idSchema, optionalPhone, refSchema, text } from "./common";
+import { crmLocaleSchema, ERROR_CODES, idSchema, optionalPhone, platformRefSchema, refSchema, text } from "./common";
 
 export const USER_ROLES = ["ADMIN", "MANAGER", "EMPLOYEE"] as const;
 export const userRoleSchema = z.enum(USER_ROLES);
@@ -69,7 +69,7 @@ export const sessionUserSchema = z.object({
   /** True for administrators and for accounts given every platform. */
   allPlatforms: z.boolean(),
   /** The active platforms this account may work in, in display order. */
-  platforms: z.array(z.object({ id: z.string(), name: z.string(), slug: z.string(), color: z.string() })),
+  platforms: z.array(platformRefSchema),
   /** The person's employee record (My HR), when HR linked one to this account. */
   employeeId: z.string().nullable().default(null),
 });

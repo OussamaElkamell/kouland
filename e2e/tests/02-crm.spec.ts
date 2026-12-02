@@ -141,14 +141,74 @@ test("a platform's webhook creates a customer once and adds events to the histor
   await page.goto("/admin/customers");
   await page.getByPlaceholder(/Search/).fill(`Platform ${RUN}`);
   await expect(page.getByRole("link", { name: new RegExp(`Erin Platform ${RUN}`) })).toHaveCount(1);
-  await page.getByRole("link", { name: new RegExp(`Erin Platform ${RUN}`) }).click();
+  // The whole row opens the customer, not only the name: click the stage cell.
+  await page.getByRole("row", { name: new RegExp(`Erin Platform ${RUN}`) }).getByRole("cell").nth(1).click();
   await expect(page.getByText(new RegExp(`Booking #812 ${RUN}`))).toBeVisible();
+});
+
+test("quick search opens a customer, and the list keeps its search on the way back", async ({ page }) => {
+  await page.goto("/admin");
+  // The shortcut works once the CRM has loaded (after the session check).
+  await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
+  await page.keyboard.press("Control+K");
+  const search = page.getByRole("combobox", { name: "Quick search" });
+  await search.fill(`Erin Platform ${RUN}`);
+  await expect(page.getByRole("option", { name: new RegExp(`Erin Platform ${RUN}`) })).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByText(new RegExp(`Booking #812 ${RUN}`))).toBeVisible();
+
+  await page.goto("/admin/customers");
+  await page.getByPlaceholder(/Search/).fill(`Platform ${RUN}`);
+  await expect(page).toHaveURL(/[?&]q=Platform/);
+  await page.getByRole("link", { name: new RegExp(`Erin Platform ${RUN}`) }).click();
+  await page.getByRole("main").getByRole("link", { name: "Customers" }).click();
+  await expect(page.getByPlaceholder(/Search/)).toHaveValue(`Platform ${RUN}`);
+});
+
+test("the guided tour can be taken again from the menu", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Take the tour" }).click();
+  await page.getByRole("dialog", { name: "Welcome to Kouland CRM" }).getByRole("button", { name: "Show me around" }).click();
+  await expect(page.getByRole("dialog", { name: "Find anything fast" })).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("dialog", { name: "Your menu" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Your menu" })).toBeHidden();
+
+  // Paused: the checklist shows the three steps seen, and continues from the next one.
+  await page.getByRole("button", { name: /Getting started/ }).click();
+  await expect(page.getByText(/3 of \d+ steps done/)).toBeVisible();
+  await page.getByRole("button", { name: "Continue the tour" }).click();
+  await expect(page.getByRole("dialog", { name: "Customers" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Getting started/ }).click();
+  await page.getByRole("button", { name: "Hide guide" }).click();
+  await expect(page.getByRole("button", { name: /Getting started/ })).toBeHidden();
+});
+
+test("the phone keypad checks a number for its country and suggests customers", async ({ page }) => {
+  await page.goto("/admin/phone");
+  await page.getByRole("button", { name: "New call" }).click();
+  const dialer = await dialog(page);
+  await expect(dialer.getByRole("heading", { name: "Call a number" })).toBeVisible();
+  await dialer.getByLabel("Country code").selectOption("TN");
+  for (const key of "95522160") await dialer.getByRole("button", { name: key, exact: true }).click();
+  await expect(dialer.getByLabel("Number", { exact: true })).toHaveValue("95 522 160");
+  await expect(dialer.getByText(/Ready: \+216 95 522 160 \(Tunisia\)/)).toBeVisible();
+
+  // A number typed with + picks its country; a name finds the customer, whose number fills in.
+  await dialer.getByLabel("Number", { exact: true }).fill("+44 20 7123 4567");
+  await expect(dialer.getByLabel("Country code")).toHaveValue("GB");
+  await dialer.getByLabel("Number", { exact: true }).fill(CUSTOMER.last);
+  await dialer.getByRole("button", { name: new RegExp(`Dana Rivers ${RUN}`) }).click();
+  await expect(dialer.getByText(new RegExp(`Linked to Dana Rivers ${RUN}`))).toBeVisible();
 });
 
 test("the website application reaches Recruitment", async ({ page }) => {
   await page.goto("/admin/recruitment");
   await page.getByPlaceholder(/Search/).fill(RUN);
-  await page.getByRole("link", { name: `Cleo ${RUN}` }).click();
+  // The whole card opens the application, not only the name: click its padding.
+  await page.getByRole("listitem").filter({ has: page.getByRole("link", { name: `Cleo ${RUN}` }) }).click({ position: { x: 6, y: 6 } });
   await expect(page.getByText("Support engineer").first()).toBeVisible();
   await page.getByLabel("Status").selectOption({ label: "Interview" });
   await expect(page.getByText("Moved to Interview")).toBeVisible();

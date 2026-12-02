@@ -76,7 +76,8 @@
     "emailSettings": "Emails",
     "recruitment": "Recruitment",
     "hr": "HR",
-    "myHr": "My HR"
+    "myHr": "My HR",
+    "tour": "Take the tour"
   },
   "login": {
     "title": "Sign in to Kouland CRM",
@@ -857,6 +858,33 @@
       "turnOn": "Turn on",
       "turnOff": "Turn off",
       "retry": "Try again"
+    },
+    "dialer": {
+      "newCall": "New call",
+      "newSms": "New SMS",
+      "callTitle": "Call a number",
+      "smsTitle": "Text a number",
+      "mode": "Call or SMS",
+      "country": "Country code",
+      "recentCountries": "Recently used",
+      "allCountries": "All countries",
+      "number": "Number",
+      "placeholder": "Number, or a customer name",
+      "typeHint": "Type or tap the number without the country code, or paste it with +.",
+      "searchHint": "Searching customers by name: pick one below.",
+      "valid": "Ready: {number} ({country})",
+      "invalid": "Not a valid number for {country} yet.",
+      "linked": "Linked to",
+      "suggestions": "Matching customers",
+      "recentNumbers": "Recent numbers",
+      "viaBrowser": "The call is made from this browser.",
+      "viaPhone": "The CRM rings your phone ({me}) first, then connects the number.",
+      "keypad": "Keypad",
+      "plus": "Add + for an international number",
+      "delete": "Delete the last digit",
+      "incomplete": "Not a complete number yet.",
+      "fromNumber": "+{code}, from the number",
+      "fromNumberAny": "From the number"
     }
   },
   "email": {
@@ -1270,5 +1298,88 @@
     "requestHint": "Weekdays are counted. Your manager (or HR) is notified and decides.",
     "myDetails": "My details",
     "myDetailsHint": "Keep your contact details and emergency contact up to date. HR changes the rest."
+  },
+  "quickSearch": {
+    "button": "Search or jump to…",
+    "label": "Quick search",
+    "placeholder": "Search customers, opportunities, tickets or screens…",
+    "hint": "↑ ↓ to move · Enter to open · Esc to close · press / or Ctrl K anywhere",
+    "searching": "Searching…",
+    "noResults": "Nothing found for “{query}”",
+    "newCustomer": "New customer",
+    "newOpportunity": "New opportunity",
+    "newTicket": "New ticket",
+    "groups": {
+      "customers": "Customers",
+      "opportunities": "Opportunities",
+      "tickets": "Tickets",
+      "pages": "Go to",
+      "create": "Create"
+    }
+  },
+  "tour": {
+    "progress": "Step {step} of {total}",
+    "close": "End the tour",
+    "skip": "Not now",
+    "start": "Show me around",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Got it",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to Kouland CRM",
+        "body": "A one-minute tour of where things are: your customers, sales, tickets and agenda, all in one place."
+      },
+      "search": {
+        "title": "Find anything fast",
+        "body": "Search customers, opportunities and tickets, jump to any screen or start a new record. Press Ctrl K or / from anywhere."
+      },
+      "menu": {
+        "title": "Your menu",
+        "body": "Everything your account can use is here. You only see the areas you have access to."
+      },
+      "customers": {
+        "title": "Customers",
+        "body": "Everyone the company works with, people and companies. Click any row to open their details, history, emails and calls."
+      },
+      "sales": {
+        "title": "Sales",
+        "body": "Opportunities from first contact to won or lost. Add one from a customer page or here."
+      },
+      "tickets": {
+        "title": "Tickets",
+        "body": "Support requests, including the ones sent from the website. Use the views at the top to see yours, urgent or unassigned ones."
+      },
+      "agenda": {
+        "title": "Tasks & appointments",
+        "body": "Your to-dos and meetings. Overdue tasks and upcoming appointments also show on the dashboard."
+      },
+      "platforms": {
+        "title": "Platforms",
+        "body": "Each Kouland platform has its own section with its customers, opportunities and tickets."
+      },
+      "notifications": {
+        "title": "Notifications",
+        "body": "New tickets, assignments and reminders arrive here."
+      },
+      "account": {
+        "title": "Your account",
+        "body": "Change the language, switch light or dark mode, open your account settings, or take this tour again."
+      },
+      "done": {
+        "title": "You are all set",
+        "body": "You can take this tour again any time from \"Take the tour\" at the bottom of the menu."
+      }
+    },
+    "launcher": {
+      "title": "Getting started",
+      "count": "{done} of {total} steps done",
+      "close": "Close the checklist",
+      "start": "Start the tour",
+      "continue": "Continue the tour",
+      "hide": "Hide guide",
+      "seen": "(done)",
+      "notSeen": "(not done yet)"
+    }
   }
 }

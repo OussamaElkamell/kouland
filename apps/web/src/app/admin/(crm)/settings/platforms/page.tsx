@@ -7,7 +7,7 @@ import { slugify, type Platform } from "@kouland/contracts";
 import { Field, Icon, Input, Textarea } from "@kouland/ui";
 import { useLoad, useSubmit } from "@/admin/hooks";
 import { useCan, useSession } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, PlatformMark } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 interface Values {
@@ -104,7 +104,9 @@ export default function PlatformSettingsPage() {
           <ul className="divide-y">
             {platforms.data.map((platform) => (
               <li key={platform.id} className={`flex flex-wrap items-center gap-4 px-5 py-4 ${platform.isActive ? "" : "opacity-60"}`}>
-                <span className="h-4 w-4 flex-none rounded-full" style={{ background: platform.color }} aria-hidden="true" />
+                <span className="flex h-8 w-8 flex-none items-center justify-center">
+                  <PlatformMark platform={platform} size={32} dot={16} />
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-semibold">
                     {platform.name}

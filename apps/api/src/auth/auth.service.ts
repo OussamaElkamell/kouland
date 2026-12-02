@@ -27,7 +27,7 @@ export class AuthService {
     const platforms = await this.prisma.platform.findMany({
       where: { isActive: true, ...(scope ? { id: { in: scope } } : {}) },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, slug: true, color: true },
+      select: { id: true, name: true, slug: true, color: true, logoUrl: true },
     });
     const account = await this.prisma.user.findUnique({ where: { id: user.id }, select: { phone: true, employee: { select: { id: true } } } });
     return {

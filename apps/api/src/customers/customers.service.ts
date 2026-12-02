@@ -14,6 +14,7 @@ import {
   customerListQuerySchema,
   noteInputSchema,
   OPEN_STATUSES,
+  type PlatformRef,
 } from "@kouland/contracts";
 import type { z } from "zod";
 import { platformScope, type AuthUser } from "../auth/auth-user";
@@ -22,7 +23,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ACTIVITY_SELECT, ActivityService, toActivity } from "./activity.service";
 import { CustomerAccess, customerScopeWhere } from "./customer-access";
 
-const PLATFORM_REF = { select: { platform: { select: { id: true, name: true, slug: true, color: true } } } } as const;
+const PLATFORM_REF = { select: { platform: { select: { id: true, name: true, slug: true, color: true, logoUrl: true } } } } as const;
 const CONTACT_SELECT = { id: true, firstName: true, lastName: true, jobTitle: true, email: true, phone: true, isPrimary: true } as const;
 const HISTORY_LIMIT = 200;
 
@@ -284,7 +285,7 @@ export class CustomersService {
 
 /** A manager or employee only sees the platforms they work in on each customer. */
 function visiblePlatforms(
-  links: Array<{ platform: { id: string; name: string; slug: string; color: string } }>,
+  links: Array<{ platform: PlatformRef }>,
   scope: string[] | null,
 ) {
   return links.map((link) => link.platform).filter((platform) => !scope || scope.includes(platform.id));

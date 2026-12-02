@@ -209,7 +209,8 @@ export const callListQuerySchema = z.object({
 export type CallListQuery = z.input<typeof callListQuerySchema>;
 
 /** POST /calls: rings the employee's own phone, then connects the customer. */
-export const startCallSchema = z.object({ customerId: idSchema, to: phoneSchema });
+/** A call to a customer, or to any number typed on the keypad (linked to the customer with that number, if any). */
+export const startCallSchema = z.object({ customerId: idSchema.nullish(), to: phoneSchema });
 export type StartCallInput = z.input<typeof startCallSchema>;
 
 /** GET /calls/browser: what the CRM needs to be a phone in the browser (Twilio Voice SDK). */
@@ -245,5 +246,6 @@ export const smsListQuerySchema = z.object({ ...pageQuery, customerId: idSchema.
 export type SmsListQuery = z.input<typeof smsListQuerySchema>;
 
 /** POST /sms */
-export const sendSmsSchema = z.object({ customerId: idSchema, to: phoneSchema, body: text(1600) });
+/** An SMS to a customer, or to any number typed on the keypad (linked to the customer with that number, if any). */
+export const sendSmsSchema = z.object({ customerId: idSchema.nullish(), to: phoneSchema, body: text(1600) });
 export type SendSmsInput = z.input<typeof sendSmsSchema>;

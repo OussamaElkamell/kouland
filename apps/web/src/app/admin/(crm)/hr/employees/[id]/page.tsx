@@ -9,7 +9,7 @@ import { Field, Icon, Input } from "@kouland/ui";
 import { Balances, EMPLOYEE_STATUS_TONE, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
-import { Badge, ConfirmDialog, DetailList, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select } from "@/admin/ui";
+import { Badge, ConfirmDialog, DetailList, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 export default function EmployeePage() {
@@ -163,8 +163,8 @@ export default function EmployeePage() {
             ) : (
               <ul className="divide-y">
                 {payslips.data.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                    <Link href={`/admin/hr/payslips/${p.id}`} className="font-semibold hover:text-brand-text">
+                  <li key={p.id} {...rowLink} className="group flex cursor-pointer items-center justify-between gap-2 py-2.5 text-sm">
+                    <Link href={`/admin/hr/payslips/${p.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                       {format.date(p.payRun.periodStart)} – {format.date(p.payRun.periodEnd)}
                       {p.payRun.status === "DRAFT" && <span className="ml-2 text-xs font-normal text-text-muted">{t("draft")}</span>}
                     </Link>

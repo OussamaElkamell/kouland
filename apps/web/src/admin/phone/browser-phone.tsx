@@ -35,8 +35,8 @@ interface BrowserPhoneContext {
   busy: boolean;
   turnOn: () => Promise<void>;
   turnOff: () => void;
-  /** Calls a customer from this browser. */
-  call: (customer: { id: string; name: string; phone: string }) => Promise<void>;
+  /** Calls a customer, or a number typed on the keypad (`id` and `name` null), from this browser. */
+  call: (customer: { id: string | null; name: string | null; phone: string }) => Promise<void>;
 }
 
 const Context = createContext<BrowserPhoneContext | null>(null);
@@ -205,10 +205,11 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
   }, [stop]);
 
   const call = useCallback(
-    async (customer: { id: string; name: string; phone: string }) => {
+    async (customer: { id: string | null; name: string | null; phone: string }) => {
       if (!device.current || current.current) return;
       const row = await api.calls.startBrowser({ customerId: customer.id, to: customer.phone });
-      setActive({ direction: "out", state: "connecting", name: customer.name, number: row.toNumber, customerId: customer.id, since: null, muted: false });
+      // A typed number may turn out to be a customer's: the CRM links it.
+      setActive({ direction: "out", state: "connecting", name: row.customer?.name ?? customer.name, number: row.toNumber, customerId: row.customer?.id ?? customer.id, since: null, muted: false });
       try {
         follow(await device.current.connect({ params: { callId: row.id } }));
       } catch (e) {

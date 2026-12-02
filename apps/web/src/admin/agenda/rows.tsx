@@ -6,15 +6,16 @@ import type { Appointment, Task } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
 import { useFormat } from "@/admin/hooks";
 import { APPOINTMENT_TONE } from "@/admin/labels";
-import { Badge, PlatformChip } from "@/admin/ui";
+import { Badge, PlatformChip, rowLink } from "@/admin/ui";
 
 /** One task: a checkbox to mark it done, its due date (red when overdue) and what it is about. */
 export function TaskRow({ task, onToggle, onOpen, href, disabled }: { task: Task; onToggle?: () => void; onOpen?: () => void; href?: string; disabled?: boolean }) {
   const t = useTranslations("agenda");
   const format = useFormat();
   const done = task.status === "COMPLETED";
+  const clickable = Boolean(href || onOpen);
   return (
-    <div className="flex items-start gap-3">
+    <div {...(clickable ? rowLink : {})} className={`group flex items-start gap-3 ${clickable ? "cursor-pointer" : ""}`}>
       <input
         type="checkbox"
         checked={done}
@@ -25,11 +26,11 @@ export function TaskRow({ task, onToggle, onOpen, href, disabled }: { task: Task
       />
       <div className="min-w-0 flex-1">
         {href ? (
-          <Link href={href} className={`text-sm font-semibold ${done ? "text-text-muted line-through" : "hover:text-brand-text"}`}>
+          <Link href={href} data-row-link className={`text-sm font-semibold ${done ? "text-text-muted line-through" : "group-hover:text-brand-text"}`}>
             {task.title}
           </Link>
         ) : (
-          <button type="button" onClick={onOpen} disabled={!onOpen} className={`text-left text-sm font-semibold ${done ? "text-text-muted line-through" : "hover:text-brand-text"}`}>
+          <button type="button" onClick={onOpen} disabled={!onOpen} data-row-link className={`text-left text-sm font-semibold ${done ? "text-text-muted line-through" : "group-hover:text-brand-text"}`}>
             {task.title}
           </button>
         )}
@@ -69,19 +70,20 @@ export function AppointmentRow({ appointment, onOpen, href }: { appointment: App
   const t = useTranslations("agenda");
   const format = useFormat();
   const start = new Date(appointment.startsAt);
+  const clickable = Boolean(href || onOpen);
   return (
-    <div className="flex items-start gap-3">
+    <div {...(clickable ? rowLink : {})} className={`group flex items-start gap-3 ${clickable ? "cursor-pointer" : ""}`}>
       <span className="flex w-14 flex-none flex-col items-center rounded-lg border bg-surface-2 py-1 text-center leading-tight">
         <span className="text-[0.65rem] font-bold uppercase text-text-muted">{format.month(appointment.startsAt)}</span>
         <span className="font-display text-lg font-extrabold">{start.getDate()}</span>
       </span>
       <div className="min-w-0 flex-1">
         {href ? (
-          <Link href={href} className="text-sm font-semibold hover:text-brand-text">
+          <Link href={href} data-row-link className="text-sm font-semibold group-hover:text-brand-text">
             {appointment.title}
           </Link>
         ) : (
-          <button type="button" onClick={onOpen} disabled={!onOpen} className="text-left text-sm font-semibold hover:text-brand-text">
+          <button type="button" onClick={onOpen} disabled={!onOpen} data-row-link className="text-left text-sm font-semibold group-hover:text-brand-text">
             {appointment.title}
           </button>
         )}

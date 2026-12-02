@@ -8,7 +8,7 @@ import { AppointmentRow, TaskRow } from "@/admin/agenda/rows";
 import { useFormat, useLoad } from "@/admin/hooks";
 import { TICKET_PRIORITY_TONE, TICKET_STATUS_TONE } from "@/admin/labels";
 import { useCan, useSession } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, LoadingRows, PageHeader, Select } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, LoadingRows, PageHeader, PlatformMark, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 /**
@@ -77,8 +77,8 @@ export default function DashboardPage() {
                 ) : (
                   <ul className="flex flex-col divide-y">
                     {d.tickets.urgentList.map((ticket) => (
-                      <li key={ticket.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                        <Link href={`/admin/tickets/${ticket.id}`} className="min-w-0 text-sm font-semibold hover:text-brand-text">
+                      <li key={ticket.id} {...rowLink} className="group flex cursor-pointer items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                        <Link href={`/admin/tickets/${ticket.id}`} data-row-link className="min-w-0 text-sm font-semibold group-hover:text-brand-text">
                           <span className="mr-1.5 font-mono text-xs text-text-faint">#{ticket.number}</span>
                           {ticket.subject}
                           <span className="block truncate text-xs font-normal text-text-muted">{ticket.assignee?.name ?? t("unassigned")}</span>
@@ -156,10 +156,14 @@ export default function DashboardPage() {
                 {platforms.data.map((platform) => (
                   <li key={platform.id}>
                     <Link href={`/admin/p/${platform.slug}`} className="card card-hover group flex h-full items-center gap-3 p-4">
-                      {/* The platform's colour, softly: a tinted circle around its dot. */}
-                      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full" style={{ background: `${platform.color}1f` }} aria-hidden="true">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: platform.color }} />
-                      </span>
+                      {/* The platform's logo, or its colour softly: a tinted circle around its dot. */}
+                      {platform.logoUrl ? (
+                        <PlatformMark platform={platform} size={36} dot={10} />
+                      ) : (
+                        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full" style={{ background: `${platform.color}1f` }} aria-hidden="true">
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ background: platform.color }} />
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-display font-bold">{platform.name}</span>
                         <span className="block truncate text-xs tabular-nums text-text-muted">

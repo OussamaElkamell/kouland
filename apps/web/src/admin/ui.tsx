@@ -1,12 +1,38 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Icon, type IconName } from "@kouland/ui";
 import type { PlatformRef } from "@kouland/contracts";
+import { LIST_RETURN_KEY } from "./hooks";
 
-/** Title row of a CRM screen, with an optional back link and actions on the right. */
+/**
+ * Makes a whole list row or card open its main link: spread on the row element (add `cursor-pointer` to it) and mark
+ * the row's main link (or button) with `data-row-link`. Clicks on other links, buttons and form fields keep their own action, selecting text
+ * does not navigate, and Ctrl/Cmd/Shift-click and middle-click still open a new tab or window.
+ */
+export const rowLink = {
+  onClick: (event: MouseEvent<HTMLElement>) => openRowLink(event),
+  onAuxClick: (event: MouseEvent<HTMLElement>) => {
+    if (event.button === 1) openRowLink(event);
+  },
+};
+
+function openRowLink(event: MouseEvent<HTMLElement>) {
+  const target = event.target as HTMLElement;
+  if (target.closest("a, button, input, select, textarea, label, summary, form, audio, video, [role='button'], [data-no-row-link]")) return;
+  if (window.getSelection()?.toString()) return;
+  const link = event.currentTarget.querySelector<HTMLElement>("[data-row-link]");
+  if (!link || (link as HTMLButtonElement).disabled) return;
+  const ctrlKey = event.ctrlKey || event.button === 1;
+  link.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, view: window, ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey }));
+}
+
+/**
+ * Title row of a CRM screen, with an optional back link and actions on the right. A text title also names the browser
+ * tab, and the back link returns to the list with the filters it had.
+ */
 export function PageHeader({
   title,
   subtitle,
@@ -18,10 +44,31 @@ export function PageHeader({
   back?: { href: string; label: string };
   actions?: ReactNode;
 }) {
+  const [backHref, setBackHref] = useState(back?.href);
+  useEffect(() => {
+    if (!back) return;
+    let saved: string | null = null;
+    try {
+      saved = window.sessionStorage.getItem(LIST_RETURN_KEY + back.href);
+    } catch {
+      /* private mode */
+    }
+    setBackHref(saved ?? back.href);
+  }, [back?.href]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (typeof title !== "string" || !title) return;
+    const previous = document.title;
+    document.title = `${title} — Kouland CRM`;
+    return () => {
+      document.title = previous;
+    };
+  }, [title]);
+
   return (
     <div className="mb-6">
       {back && (
-        <Link href={back.href} className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-text-muted hover:text-text">
+        <Link href={backHref ?? back.href} className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-text-muted hover:text-text">
           <Icon name="arrow" className="h-4 w-4 rotate-180" />
           {back.label}
         </Link>
@@ -41,14 +88,51 @@ export function PageHeader({
  * A platform's name with its configured colour. The colour comes from the platform record, so a platform added
  * in the settings shows up the same way without any code change.
  */
-export function PlatformChip({ platform, size = "md" }: { platform: Pick<PlatformRef, "name" | "color">; size?: "sm" | "md" }) {
+export function PlatformChip({ platform, size = "md" }: { platform: Pick<PlatformRef, "name" | "color" | "logoUrl">; size?: "sm" | "md" }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border bg-surface-2 font-semibold text-text ${size === "sm" ? "px-2 py-0.5 text-[0.7rem]" : "px-2.5 py-1 text-xs"}`}
     >
-      <span className="h-2 w-2 flex-none rounded-full" style={{ background: platform.color }} aria-hidden="true" />
+      <PlatformMark platform={platform} size={size === "sm" ? 14 : 16} dot={8} />
       {platform.name}
     </span>
+  );
+}
+
+/** Logos that failed to load in this browser tab, so they are not tried again on every screen. */
+const brokenLogos = new Set<string>();
+
+/**
+ * A platform's mark: the logo found on its website, on a small white tile so it reads in light and dark mode, or its
+ * colour dot when it has no website, no logo was found, or the logo does not load. `size` is the logo's size and
+ * `dot` the dot's, in pixels.
+ */
+export function PlatformMark({ platform, size, dot }: { platform: Pick<PlatformRef, "color" | "logoUrl">; size: number; dot: number }) {
+  const [broken, setBroken] = useState(() => !platform.logoUrl || brokenLogos.has(platform.logoUrl));
+  useEffect(() => setBroken(!platform.logoUrl || brokenLogos.has(platform.logoUrl)), [platform.logoUrl]);
+  if (broken || !platform.logoUrl) {
+    return <span className="flex-none rounded-full" style={{ background: platform.color, width: dot, height: dot }} aria-hidden="true" />;
+  }
+  const logoUrl = platform.logoUrl;
+  return (
+    // A plain <img>: the logo comes from the platform's own website, which next/image would have to allow one by one.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={logoUrl}
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => {
+        brokenLogos.add(logoUrl);
+        setBroken(true);
+      }}
+      className="flex-none rounded-[22%] bg-white object-contain ring-1 ring-black/10"
+      style={{ width: size, height: size, padding: Math.max(1, Math.round(size / 10)) }}
+    />
   );
 }
 

@@ -37,6 +37,7 @@ test("a limited employee only sees and does what they were given", async ({ page
   await me.getByLabel("Repeat the password").fill("Ivy-password-2026");
   await me.getByRole("button", { name: "Save and sign in" }).click();
   await expect(me.getByRole("heading", { name: /Welcome, Ivy/ })).toBeVisible();
+  await me.getByRole("dialog", { name: "Welcome to Kouland CRM" }).getByRole("button", { name: "Not now" }).click();
 
   // Menu: customers only.
   const menu = me.getByRole("navigation").first();

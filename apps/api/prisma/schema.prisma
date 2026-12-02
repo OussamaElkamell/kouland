@@ -255,6 +255,10 @@ model Platform {
   slug             String    @unique
   description      String?
   websiteUrl       String?
+  /// Icon declared by the website's home page (or its favicon), shown instead of the colour dot. Found by the API.
+  logoUrl          String?
+  /// When the website was last looked at for its logo.
+  logoCheckedAt    DateTime?
   /// Accent colour of the platform's chips, as #RRGGBB.
   color            String    @default("#64748B")
   isActive         Boolean   @default(true)

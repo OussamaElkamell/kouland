@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { OPPORTUNITY_STATUSES, type OpportunityStatus } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
-import { useFormat, useLoad } from "@/admin/hooks";
+import { useFormat, useLoad, useUrlState } from "@/admin/hooks";
 import { OPPORTUNITY_TONE } from "@/admin/labels";
 import { useSession } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, LoadingRows, Pagination, PlatformChip, Select } from "@/admin/ui";
+import { Badge, EmptyState, ErrorNotice, LoadingRows, Pagination, PlatformChip, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 const PAGE_SIZE = 25;
@@ -34,18 +34,28 @@ export function OpportunityTable({
   const tStatus = useTranslations("status");
   const format = useFormat();
   const { user } = useSession();
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
-  const [state, setState] = useState<StateFilter>(compact ? "" : "open");
-  const [status, setStatus] = useState<OpportunityStatus | "">("");
-  const [platform, setPlatform] = useState(platformId ?? "");
-  const [page, setPage] = useState(1);
+  // Kept in the address bar on the main list, so going back to it shows the same results.
+  const [filters, setFilters] = useUrlState(
+    { q: "", state: compact ? "" : "open", status: "", platform: platformId ?? "", page: "1" },
+    !platformId && !customerId && !compact,
+  );
+  const q = filters.q;
+  const state = filters.state as StateFilter;
+  const status = filters.status as OpportunityStatus | "";
+  const platform = filters.platform;
+  const page = Math.max(1, Number(filters.page) || 1);
+  const [search, setSearch] = useState(q);
 
   useEffect(() => {
-    const timer = setTimeout(() => setQ(search.trim()), 300);
+    const timer = setTimeout(() => {
+      if (search.trim() !== q) setFilters({ q: search.trim(), page: "1" });
+    }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
-  useEffect(() => setPage(1), [q, state, status, platform]);
+  }, [search, q, setFilters]);
+  const setState = (value: StateFilter) => setFilters({ state: value, page: "1" });
+  const setStatus = (value: OpportunityStatus | "") => setFilters({ status: value, page: "1" });
+  const setPlatform = (value: string) => setFilters({ platform: value, page: "1" });
+  const setPage = (value: number) => setFilters({ page: String(value) });
 
   const list = useLoad(
     () =>
@@ -80,7 +90,7 @@ export function OpportunityTable({
             />
             <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-faint" />
           </div>
-          <Select id="opportunity-state" value={status ? "" : state} onChange={(value) => { setStatus(""); setState(value as StateFilter); }} className="!w-auto">
+          <Select id="opportunity-state" value={status ? "" : state} onChange={(value) => setFilters({ status: "", state: value, page: "1" })} className="!w-auto">
             <option value="open">{t("open")}</option>
             <option value="closed">{t("closed")}</option>
             <option value="">{t("allStates")}</option>
@@ -139,9 +149,9 @@ export function OpportunityTable({
               </thead>
               <tbody className={list.loading ? "opacity-60" : ""}>
                 {list.data.items.map((opportunity) => (
-                  <tr key={opportunity.id} className="border-b last:border-0 hover:bg-surface-2/40">
+                  <tr key={opportunity.id} {...rowLink} className="group cursor-pointer border-b last:border-0 hover:bg-surface-2/40">
                     <td className={compact ? "py-3 pr-4" : "px-5 py-3"}>
-                      <Link href={`/admin/sales/${opportunity.id}`} className="font-semibold hover:text-brand-text">
+                      <Link href={`/admin/sales/${opportunity.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                         {opportunity.title}
                       </Link>
                       {!customerId && <span className="block text-xs text-text-muted">{opportunity.customer.name}</span>}

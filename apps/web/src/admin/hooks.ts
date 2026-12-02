@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ApiError } from "@kouland/api-client";
 import { DATE_LOCALE, INTL_LOCALE, toCrmLocale } from "./locale";
@@ -65,7 +66,8 @@ export function useSubmit() {
                   ? t("tooMany")
                   : Object.keys(error.fieldErrors).length > 0
                     ? t("checkFields")
-                    : error.status >= 500
+                    : // 503: a service is not set up on the server; the API says which, in words meant for people.
+                      error.status >= 500 && error.status !== 503
                       ? t("generic")
                       : error.message,
           );
@@ -109,4 +111,50 @@ export function useFormat() {
         ? "—"
         : new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: value % 1 === 0 ? 0 : 2 }).format(value),
   };
+}
+
+/** Where a list screen last was (its address with filters), so a detail screen's back link can return to it. */
+export const LIST_RETURN_KEY = "kouland-crm:list:";
+
+/**
+ * List filters, search and page kept in the address bar: going back to a list, reloading it or sharing its link
+ * shows the same results. Values equal to their default are left out of the address. `enabled: false` keeps the
+ * state in memory only (lists embedded in another screen).
+ */
+export function useUrlState<T extends Record<string, string>>(defaults: T, enabled = true) {
+  const defaultsRef = useRef(defaults);
+  // From the router, not window.location: during a client navigation the address bar changes after the first render.
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const [state, setState] = useState<T>(() => {
+    if (!enabled) return defaults;
+    const params = new URLSearchParams(searchParams.toString());
+    const restored: Record<string, string> = { ...defaults };
+    for (const key of Object.keys(defaults)) {
+      const value = params.get(key);
+      if (value !== null) restored[key] = value;
+    }
+    return restored as T;
+  });
+
+  useEffect(() => {
+    // Only the list's own address is changed (never the previous screen's while navigating).
+    if (!enabled || window.location.pathname !== pathname) return;
+    const params = new URLSearchParams(window.location.search);
+    for (const [key, value] of Object.entries(state)) {
+      if (value === defaultsRef.current[key]) params.delete(key);
+      else params.set(key, value);
+    }
+    const query = params.toString();
+    const url = `${window.location.pathname}${query ? `?${query}` : ""}`;
+    if (url !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(null, "", url);
+    try {
+      window.sessionStorage.setItem(LIST_RETURN_KEY + window.location.pathname, url);
+    } catch {
+      /* private mode */
+    }
+  }, [state, enabled, pathname]);
+
+  const update = useCallback((patch: Partial<T>) => setState((previous) => ({ ...previous, ...patch })), []);
+  return [state, update] as const;
 }

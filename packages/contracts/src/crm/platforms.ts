@@ -60,6 +60,7 @@ export const platformSchema = z.object({
   slug: z.string(),
   description: z.string().nullable(),
   websiteUrl: z.string().nullable(),
+  logoUrl: z.string().nullable(),
   color: z.string(),
   isActive: z.boolean(),
   sortOrder: z.number().int(),

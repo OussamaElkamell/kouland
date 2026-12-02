@@ -8,7 +8,7 @@ import { Field, Icon, Input } from "@kouland/ui";
 import { Balances, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
 import { DecisionDialog, LeaveFields } from "@/admin/hr/leave-ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
-import { DetailList, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader } from "@/admin/ui";
+import { DetailList, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 /** Self-service: the person's own record, time off and payslips, and their team's requests if they manage people. */
@@ -162,8 +162,8 @@ export default function MyHrPage() {
             ) : (
               <ul className="divide-y">
                 {d.payslips.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                    <Link href={`/admin/hr/payslips/${p.id}`} className="font-semibold hover:text-brand-text">
+                  <li key={p.id} {...rowLink} className="group flex cursor-pointer items-center justify-between gap-2 py-2.5 text-sm">
+                    <Link href={`/admin/hr/payslips/${p.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                       {format.date(p.payRun.periodStart)} – {format.date(p.payRun.periodEnd)}
                     </Link>
                     <span className="tabular-nums">{money(p.net, p.currency)}</span>

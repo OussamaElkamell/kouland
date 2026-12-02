@@ -9,7 +9,7 @@ import { CustomerTable } from "@/admin/customers/customer-table";
 import { OpportunityTable } from "@/admin/sales/opportunity-table";
 import { TicketTable } from "@/admin/tickets/ticket-table";
 import { useCan, useSession } from "@/admin/session";
-import { ErrorNotice, PageHeader } from "@/admin/ui";
+import { ErrorNotice, PageHeader, PlatformMark } from "@/admin/ui";
 
 /**
  * A platform section: the platform's customers, prospects and opportunities. The section exists because the
@@ -43,7 +43,7 @@ export default function PlatformSectionPage() {
         back={{ href: "/admin", label: t("back") }}
         title={
           <span className="flex items-center gap-3">
-            <span className="h-3.5 w-3.5 rounded-full" style={{ background: platform.color }} aria-hidden="true" />
+            <PlatformMark platform={platform} size={30} dot={14} />
             {platform.name}
           </span>
         }

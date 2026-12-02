@@ -34,7 +34,7 @@ const SUMMARY_SELECT = {
   createdAt: true,
   updatedAt: true,
   customer: { select: { id: true, displayName: true, stage: true } },
-  platform: { select: { id: true, name: true, slug: true, color: true } },
+  platform: { select: { id: true, name: true, slug: true, color: true, logoUrl: true } },
   owner: { select: { id: true, name: true } },
   _count: { select: { proposals: true } },
 } satisfies Prisma.OpportunitySelect;
