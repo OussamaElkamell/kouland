@@ -716,6 +716,7 @@ enum NotificationType {
   APPOINTMENT_REMINDER
   OPPORTUNITY_STATUS
   MISSED_CALL
+  VOICEMAIL
   NEW_SMS
   LEAVE_REQUEST
   LEAVE_DECIDED
@@ -860,23 +861,27 @@ enum CallStatus {
 /// A phone call through the company's Twilio number. Linked to the customer when the number is known; the employee
 /// who took or made it writes notes. No recording, voicemail or browser calling (not in the first version).
 model Call {
-  id          String        @id @default(cuid())
+  id           String        @id @default(cuid())
   /// Twilio's id of the call.
-  twilioSid   String        @unique
-  direction   CallDirection
-  status      CallStatus    @default(RINGING)
-  fromNumber  String
-  toNumber    String
-  durationSec Int?
-  customerId  String?
+  twilioSid    String        @unique
+  direction    CallDirection
+  status       CallStatus    @default(RINGING)
+  fromNumber   String
+  toNumber     String
+  durationSec  Int?
+  customerId   String?
   /// The employee who answered or made the call.
-  userId      String?
-  notes       String?
-  startedAt   DateTime      @default(now())
-  endedAt     DateTime?
-  customer    Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  user        User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  activity    Activity?
+  userId       String?
+  notes        String?
+  startedAt    DateTime      @default(now())
+  endedAt      DateTime?
+  /// A voicemail the caller left when nobody answered: Twilio's recording (played through GET /calls/:id/voicemail).
+  voicemailSid String?
+  voicemailUrl String?
+  voicemailSec Int?
+  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  activity     Activity?
 
   @@index([startedAt])
   @@index([customerId])

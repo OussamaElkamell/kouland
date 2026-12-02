@@ -621,6 +621,7 @@
     "APPOINTMENT_REMINDER": "Rappel : {title} le {when}",
     "OPPORTUNITY_STATUS": "{title} : {status}",
     "MISSED_CALL": "Appel manqué de {who}",
+    "VOICEMAIL": "Message vocal de {who}",
     "NEW_SMS": "SMS de {who} : {preview}",
     "LEAVE_REQUEST": "{by} demande un congé ({title})",
     "LEAVE_DECIDED_APPROVED": "Votre congé ({title}) est accepté",
@@ -773,11 +774,46 @@
     "ringSeconds": "Durée de sonnerie (secondes)",
     "ringSecondsHint": "Durée pendant laquelle chaque téléphone sonne avant de passer au suivant. Entre 10 et 60.",
     "browserTitle": "Appels dans le navigateur",
-    "browserOnHint": "Chaque employé l’active en bas du menu. Son navigateur sonne alors avec son téléphone, le tour du numéro par défaut fait aussi sonner les navigateurs de tous ceux qui peuvent modifier les clients, et le bouton Appeler appelle depuis le navigateur.",
+    "browserOnHint": "Chaque employé l’active en bas du menu. Son navigateur sonne alors avec son téléphone, le tour du numéro par défaut fait aussi sonner les navigateurs de tous ceux qui ont accès au téléphone (Voir et modifier), et le bouton Appeler appelle depuis le navigateur.",
     "browserOffHint": "Non configuré. Dans Twilio, créez une clé API et une TwiML App dont l’adresse vocale est celle ci-dessous, puis définissez TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET et TWILIO_TWIML_APP_SID sur le serveur.",
     "browserVoiceUrl": "TwiML App : Voice configuration → Request URL (HTTP POST)",
     "browserVoiceUrlHint": "Mettez l’adresse « Changement d’état d’appel » ci-dessus comme Status callback URL de la TwiML App.",
-    "routingBrowserHint": "Les appels dans le navigateur sont actifs : chaque étape fait aussi sonner des navigateurs. L’appel d’un client connu sonne sur le téléphone et le navigateur de son employé, puis sur le numéro par défaut avec les navigateurs de tous ceux qui peuvent modifier les clients."
+    "routingBrowserHint": "Les appels dans le navigateur sont actifs : chaque étape fait aussi sonner des navigateurs. L’appel d’un client connu sonne sur le téléphone et le navigateur de son employé, puis sur le numéro par défaut avec les navigateurs de tous ceux qui ont accès au téléphone (Voir et modifier).",
+    "menu": {
+      "title": "Menu téléphonique",
+      "hint": "Ce que les appelants entendent d'abord : un message d'accueil, puis les choix (« Pour les ventes, tapez 1 »). Chaque touche fait sonner un département : les téléphones et navigateurs CRM de ses membres ayant accès au téléphone (Voir et modifier). Si personne ne répond, le numéro par défaut sonne ensuite. Sans touche, le menu est relu une fois, puis l'appel sonne comme sans menu.",
+      "enabled": "Les appelants entendent le menu",
+      "language": "Langue",
+      "languageHint": "La voix et les mots lus aux appelants.",
+      "languages": {
+        "en": "English",
+        "fr": "Français",
+        "es": "Español"
+      },
+      "greeting": "Message d'accueil",
+      "greetingHint": "Lu avant les choix. Écrivez-le dans la langue du menu.",
+      "greetingPlaceholder": "Merci d'avoir appelé Kouland Technology.",
+      "options": "Choix",
+      "optionsHint": "Jusqu'à 9 touches. Les départements se créent dans Paramètres → Départements.",
+      "noOptions": "Aucun choix pour l'instant. Ajoutez-en un pour chaque département que les appelants peuvent demander.",
+      "optionsRequired": "Ajoutez au moins un choix pour activer le menu.",
+      "optionsInvalid": "Chaque touche ne peut servir qu'une fois, et chaque département doit encore exister.",
+      "key": "Touche",
+      "sendTo": "Fait sonner",
+      "aNumber": "Un numéro de téléphone…",
+      "number": "Numéro de téléphone",
+      "targetRequired": "Choisissez un département ou saisissez un numéro.",
+      "label": "Lu comme",
+      "labelHint": "« Pour … , tapez 1 »",
+      "remove": "Retirer le choix de la touche {key}",
+      "addOption": "Ajouter un choix",
+      "noDepartments": "Aucun département pour l'instant : créez-les dans Paramètres → Départements, ou utilisez des numéros.",
+      "preview": "Les appelants entendent",
+      "voicemail": "Messagerie vocale quand personne ne répond",
+      "voicemailHint": "L'appelant peut laisser un message de 2 minutes maximum. Il apparaît sur l'appel dans le CRM, avec une notification aux personnes qui auraient répondu. Les appels ne sont pas enregistrés autrement.",
+      "voicemailPrompt": "Message de la messagerie",
+      "voicemailPromptHint": "Laissez vide pour le message standard (« Personne ne peut prendre votre appel pour le moment. Laissez un message après le bip… »)."
+    }
   },
   "phone": {
     "title": "Téléphone",
@@ -889,7 +925,9 @@
       "incomplete": "Numéro pas encore complet.",
       "fromNumber": "+{code}, d’après le numéro",
       "fromNumberAny": "D’après le numéro"
-    }
+    },
+    "voicemail": "Message vocal ({duration})",
+    "voicemailDownload": "Télécharger le message vocal"
   },
   "email": {
     "title": "E-mails",

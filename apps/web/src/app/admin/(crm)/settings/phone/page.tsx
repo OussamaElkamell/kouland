@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Field, Input } from "@kouland/ui";
 import { CopyButton } from "@/admin/code-block";
+import { PhoneMenuSettings } from "@/admin/phone/menu-settings";
 import { useLoad, useSubmit } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
 import { Badge, ErrorNotice, FormError, LoadingRows, PageHeader } from "@/admin/ui";
@@ -113,6 +114,7 @@ export default function PhoneSettingsPage() {
             </button>
           </div>
         </form>
+        <PhoneMenuSettings settings={data} onSaved={settings.setData} />
       </div>
     </>
   );

@@ -154,7 +154,15 @@ export const activitySchema = z.object({
   ticket: z.object({ id: z.string(), number: z.number().int(), subject: z.string() }).nullable(),
   /** For CALL events: the call, with the notes written about it. */
   call: z
-    .object({ id: z.string(), direction: z.enum(["INBOUND", "OUTBOUND"]), status: z.string(), durationSec: z.number().int().nullable(), notes: z.string().nullable() })
+    .object({
+      id: z.string(),
+      direction: z.enum(["INBOUND", "OUTBOUND"]),
+      status: z.string(),
+      durationSec: z.number().int().nullable(),
+      notes: z.string().nullable(),
+      /** Seconds of the caller's voicemail (GET /calls/:id/voicemail), null when none. */
+      voicemailSec: z.number().int().nullable(),
+    })
     .nullable(),
   createdAt: z.string(),
 });

@@ -1,6 +1,7 @@
-import { Body, Controller, ForbiddenException, Get, Header, HttpCode, Logger, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Header, HttpCode, Logger, Module, Param, Patch, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Readable } from "node:stream";
 import { SkipThrottle } from "@nestjs/throttler";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import {
   callListQuerySchema,
   sendSmsSchema,
@@ -55,8 +56,32 @@ export class TwilioWebhookController {
   @Post("voice/dial")
   @HttpCode(200)
   @Header("Content-Type", "text/xml")
-  voiceDial(@Req() req: Request, @Query("call") call: string, @Query("step") step: string): Promise<string> {
-    return this.phone.incomingDialResult(call, Number(step) || 0, this.verified(req));
+  voiceDial(@Req() req: Request, @Query("call") call: string, @Query("step") step: string, @Query("route") route: string | undefined): Promise<string> {
+    return this.phone.incomingDialResult(call, Number(step) || 0, route ?? "", this.verified(req));
+  }
+
+  /** The phone menu: the key the caller pressed (or none). */
+  @Post("voice/menu")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  voiceMenu(@Req() req: Request, @Query("call") call: string, @Query("try") attempt: string): Promise<string> {
+    return this.phone.menuChoice(call, Number(attempt) || 0, this.verified(req));
+  }
+
+  /** The caller finished their voicemail and is still on the line. */
+  @Post("voice/voicemail/done")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  voicemailDone(@Req() req: Request): Promise<string> {
+    this.verified(req);
+    return this.phone.voicemailDone();
+  }
+
+  /** Twilio saved a voicemail recording. */
+  @Post("voice/voicemail")
+  @HttpCode(204)
+  async voicemail(@Req() req: Request, @Query("call") call: string): Promise<void> {
+    await this.phone.voicemailSaved(call, this.verified(req));
   }
 
   /** One of the phones or browsers rung for an incoming call answered. */
@@ -141,6 +166,18 @@ export class CallsController {
   @RequireAccess("PHONE", "EDIT")
   start(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(startCallSchema)) body: z.output<typeof startCallSchema>): Promise<Call> {
     return this.phone.startCall(user, body);
+  }
+
+  /** The voicemail left on a missed call, as MP3 (streamed from Twilio, never stored by the CRM). */
+  @Get(":id/voicemail")
+  @RequireAccess("PHONE", "VIEW")
+  async voicemail(@CurrentUser() user: AuthUser, @Param("id") id: string, @Res() res: Response): Promise<void> {
+    const audio = await this.phone.voicemailAudio(user, id);
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    const length = audio.headers.get("content-length");
+    if (length) res.setHeader("Content-Length", length);
+    Readable.fromWeb(audio.body as unknown as import("node:stream/web").ReadableStream).pipe(res);
   }
 
   @Patch(":id")

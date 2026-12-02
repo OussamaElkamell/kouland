@@ -359,6 +359,8 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       browserPhone: () => request("GET", "/calls/browser", browserPhoneSchema),
       startBrowser: (input: StartCallInput) => request("POST", "/calls/browser", callSchema, { json: input }),
       update: (id: string, input: UpdateCallInput) => request("PATCH", `/calls/${id}`, callSchema, { json: input }),
+      /** Address of a call's voicemail (MP3), for an <audio> player (not fetched). */
+      voicemailUrl: (id: string) => `${root}/calls/${id}/voicemail`,
     },
     sms: {
       list: (query?: SmsListQuery) => request("GET", `/sms${queryString(query)}`, pageOf(smsSchema)),

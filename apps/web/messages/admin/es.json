@@ -621,6 +621,7 @@
     "APPOINTMENT_REMINDER": "Recordatorio: {title} el {when}",
     "OPPORTUNITY_STATUS": "{title}: {status}",
     "MISSED_CALL": "Llamada perdida de {who}",
+    "VOICEMAIL": "Mensaje de voz de {who}",
     "NEW_SMS": "SMS de {who}: {preview}",
     "LEAVE_REQUEST": "{by} solicitó una ausencia ({title})",
     "LEAVE_DECIDED_APPROVED": "Tu ausencia ({title}) fue aprobada",
@@ -773,11 +774,46 @@
     "ringSeconds": "Tiempo de timbre (segundos)",
     "ringSecondsHint": "Cuánto suena cada teléfono antes de pasar al siguiente. Entre 10 y 60.",
     "browserTitle": "Llamadas en el navegador",
-    "browserOnHint": "Cada empleado lo activa al final del menú. Su navegador suena junto con su teléfono, el turno del número predeterminado también hace sonar los navegadores de todos los que pueden editar clientes, y el botón Llamar llama desde el navegador.",
+    "browserOnHint": "Cada empleado lo activa al final del menú. Su navegador suena junto con su teléfono, el turno del número predeterminado también hace sonar los navegadores de todos los que tienen acceso al teléfono (Ver y editar), y el botón Llamar llama desde el navegador.",
     "browserOffHint": "No configurado. En Twilio, crea una clave API y una TwiML App cuya dirección de voz sea la de abajo, y define TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET y TWILIO_TWIML_APP_SID en el servidor.",
     "browserVoiceUrl": "TwiML App: Voice configuration → Request URL (HTTP POST)",
     "browserVoiceUrlHint": "Pon la dirección «Cambios de estado de la llamada» de arriba como Status callback URL de la TwiML App.",
-    "routingBrowserHint": "Las llamadas en el navegador están activas: cada paso también hace sonar navegadores. La llamada de un cliente conocido suena en el teléfono y el navegador de su empleado, luego en el número predeterminado con los navegadores de todos los que pueden editar clientes."
+    "routingBrowserHint": "Las llamadas en el navegador están activas: cada paso también hace sonar navegadores. La llamada de un cliente conocido suena en el teléfono y el navegador de su empleado, luego en el número predeterminado con los navegadores de todos los que tienen acceso al teléfono (Ver y editar).",
+    "menu": {
+      "title": "Menú telefónico",
+      "hint": "Lo que oyen primero quienes llaman: un saludo y luego las opciones («Para ventas, marque 1»). Cada tecla hace sonar un departamento: los teléfonos y navegadores CRM de sus miembros con acceso al teléfono (Ver y editar). Si nadie contesta, suena después el número predeterminado. Sin tecla, el menú se repite una vez y luego la llamada suena como sin menú.",
+      "enabled": "Quienes llaman oyen el menú",
+      "language": "Idioma",
+      "languageHint": "La voz y las palabras que se leen a quien llama.",
+      "languages": {
+        "en": "English",
+        "fr": "Français",
+        "es": "Español"
+      },
+      "greeting": "Saludo",
+      "greetingHint": "Se lee antes de las opciones. Escríbalo en el idioma del menú.",
+      "greetingPlaceholder": "Gracias por llamar a Kouland Technology.",
+      "options": "Opciones",
+      "optionsHint": "Hasta 9 teclas. Los departamentos se crean en Configuración → Departamentos.",
+      "noOptions": "Aún no hay opciones. Añada una por cada departamento que puedan pedir.",
+      "optionsRequired": "Añada al menos una opción para activar el menú.",
+      "optionsInvalid": "Cada tecla solo puede usarse una vez y cada departamento debe seguir existiendo.",
+      "key": "Tecla",
+      "sendTo": "Hace sonar",
+      "aNumber": "Un número de teléfono…",
+      "number": "Número de teléfono",
+      "targetRequired": "Elija un departamento o escriba un número.",
+      "label": "Se lee como",
+      "labelHint": "«Para … , marque 1»",
+      "remove": "Quitar la opción de la tecla {key}",
+      "addOption": "Añadir una opción",
+      "noDepartments": "Aún no hay departamentos: créelos en Configuración → Departamentos, o use números.",
+      "preview": "Quien llama oye",
+      "voicemail": "Buzón de voz cuando nadie contesta",
+      "voicemailHint": "Quien llama puede dejar un mensaje de hasta 2 minutos. Aparece en la llamada en el CRM, con una notificación a quienes habrían contestado. Las llamadas no se graban en ningún otro caso.",
+      "voicemailPrompt": "Mensaje del buzón",
+      "voicemailPromptHint": "Déjelo vacío para el mensaje estándar («Nadie puede atender su llamada en este momento. Deje un mensaje después del tono…»)."
+    }
   },
   "phone": {
     "title": "Teléfono",
@@ -889,7 +925,9 @@
       "incomplete": "Todavía no es un número completo.",
       "fromNumber": "+{code}, según el número",
       "fromNumberAny": "Según el número"
-    }
+    },
+    "voicemail": "Mensaje de voz ({duration})",
+    "voicemailDownload": "Descargar el mensaje de voz"
   },
   "email": {
     "title": "Correos",

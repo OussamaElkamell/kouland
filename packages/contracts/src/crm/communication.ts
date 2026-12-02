@@ -152,6 +152,43 @@ export type SendCustomerEmailInput = z.input<typeof sendCustomerEmailSchema>;
 // ---- Phone (Twilio): calls and SMS on the company number ----
 
 /** GET /settings/phone (administrators). */
+// ---- Phone menu (IVR) ----
+
+export const MENU_LANGUAGES = ["en", "fr", "es"] as const;
+export const menuLanguageSchema = z.enum(MENU_LANGUAGES);
+export type MenuLanguage = z.infer<typeof menuLanguageSchema>;
+
+/** One key of the menu: rings a department (its members with phone access), or a fixed number. */
+export const phoneMenuOptionSchema = z
+  .object({
+    digit: z.string().regex(/^[1-9]$/, ERROR_CODES.invalid),
+    /** Read to the caller: "For {label}, press {digit}". */
+    label: text(60),
+    departmentId: idSchema.nullish().transform((v) => v ?? null),
+    number: optionalPhone,
+  })
+  .refine((option) => Boolean(option.departmentId) !== Boolean(option.number), { message: ERROR_CODES.required, path: ["departmentId"] });
+export type PhoneMenuOption = z.output<typeof phoneMenuOptionSchema>;
+
+/**
+ * What callers hear first. Off: calls ring as before (the customer's employee, then the default number). On: the
+ * greeting and the options; no key (twice) goes on as if the menu were off. Voicemail: when nobody answers, the caller
+ * can leave a message, played back on the call in the CRM.
+ */
+export const phoneMenuSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    language: menuLanguageSchema.default("en"),
+    greeting: optionalText(400).transform((v) => v ?? ""),
+    options: z.array(phoneMenuOptionSchema).max(9).default([]),
+    voicemail: z.boolean().default(false),
+    voicemailPrompt: optionalText(300).transform((v) => v ?? ""),
+  })
+  .refine((menu) => new Set(menu.options.map((o) => o.digit)).size === menu.options.length, { message: ERROR_CODES.invalid, path: ["options"] })
+  .refine((menu) => !menu.enabled || menu.options.length > 0, { message: ERROR_CODES.required, path: ["options"] });
+export type PhoneMenu = z.output<typeof phoneMenuSchema>;
+export type PhoneMenuInput = z.input<typeof phoneMenuSchema>;
+
 export const phoneSettingsSchema = z.object({
   /** Twilio's account and number are set on the server. */
   configured: z.boolean(),
@@ -167,6 +204,7 @@ export const phoneSettingsSchema = z.object({
   statusUrl: z.string(),
   /** Calls in the browser are set up (Twilio API key and TwiML App). */
   browserCalls: z.boolean(),
+  menu: phoneMenuSchema,
   /** The TwiML App's "Voice configuration" address. */
   browserVoiceUrl: z.string(),
 });
@@ -176,6 +214,7 @@ export type PhoneSettings = z.infer<typeof phoneSettingsSchema>;
 export const updatePhoneSettingsSchema = z.object({
   fallbackNumber: optionalPhone,
   ringSeconds: z.coerce.number().int().min(10, ERROR_CODES.invalid).max(60, ERROR_CODES.invalid).default(20),
+  menu: phoneMenuSchema.optional(),
 });
 export type UpdatePhoneSettingsInput = z.input<typeof updatePhoneSettingsSchema>;
 
@@ -197,6 +236,8 @@ export const callSchema = z.object({
   notes: z.string().nullable(),
   startedAt: z.string(),
   endedAt: z.string().nullable(),
+  /** Seconds of the voicemail the caller left, played from GET /calls/:id/voicemail; null when none. */
+  voicemailSec: z.number().int().nullable(),
 });
 export type Call = z.infer<typeof callSchema>;
 

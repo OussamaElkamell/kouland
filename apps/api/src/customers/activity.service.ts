@@ -14,12 +14,15 @@ export const ACTIVITY_SELECT = {
   user: { select: { id: true, name: true } },
   opportunity: { select: { id: true, title: true } },
   ticket: { select: { id: true, number: true, subject: true } },
-  call: { select: { id: true, direction: true, status: true, durationSec: true, notes: true } },
+  call: { select: { id: true, direction: true, status: true, durationSec: true, notes: true, voicemailUrl: true, voicemailSec: true } },
 } satisfies Prisma.ActivitySelect;
 
 export function toActivity(row: Prisma.ActivityGetPayload<{ select: typeof ACTIVITY_SELECT }>): Activity {
+  const { call } = row;
   return {
     ...row,
+    // The voicemail's address stays on the server: the CRM plays it through GET /calls/:id/voicemail.
+    call: call ? { id: call.id, direction: call.direction, status: call.status, durationSec: call.durationSec, notes: call.notes, voicemailSec: call.voicemailUrl ? (call.voicemailSec ?? 0) : null } : null,
     data: row.data && typeof row.data === "object" && !Array.isArray(row.data) ? (row.data as Record<string, unknown>) : null,
     createdAt: row.createdAt.toISOString(),
   };

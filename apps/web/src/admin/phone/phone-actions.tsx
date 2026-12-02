@@ -193,3 +193,19 @@ export function duration(seconds: number | null): string {
 export function PhoneInput(props: { id: string; value: string; onChange: (value: string) => void; invalid?: boolean }) {
   return <Input id={props.id} type="tel" placeholder="+19185550123" value={props.value} onChange={(e) => props.onChange(e.target.value)} invalid={props.invalid} />;
 }
+
+/** The message a caller left when nobody answered, played from the CRM (the audio comes through the API). */
+export function Voicemail({ callId, seconds }: { callId: string; seconds: number }) {
+  const t = useTranslations("phone");
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2" data-no-row-link>
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted">
+        <Icon name="phone" className="h-3.5 w-3.5" />
+        {t("voicemail", { duration: duration(seconds) })}
+      </span>
+      <audio controls preload="none" src={api.calls.voicemailUrl(callId)} className="h-8 max-w-full">
+        <a href={api.calls.voicemailUrl(callId)}>{t("voicemailDownload")}</a>
+      </audio>
+    </div>
+  );
+}

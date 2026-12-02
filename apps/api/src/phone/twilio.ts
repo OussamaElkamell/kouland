@@ -1,5 +1,6 @@
 import { BadGatewayException, ServiceUnavailableException } from "@nestjs/common";
 import { createHmac, randomBytes } from "node:crypto";
+import type { MenuLanguage } from "@kouland/contracts";
 import { safeEqual } from "../common/secrets";
 
 /**
@@ -7,6 +8,7 @@ import { safeEqual } from "../common/secrets";
  *   Calls:    https://www.twilio.com/docs/voice/api/call-resource
  *   Messages: https://www.twilio.com/docs/messaging/api/message-resource
  *   <Dial>:   https://www.twilio.com/docs/voice/twiml/dial
+ *   Menu:     https://www.twilio.com/docs/voice/twiml/gather and https://www.twilio.com/docs/voice/twiml/record
  *   Security: https://www.twilio.com/docs/usage/security
  *   Browser:  https://www.twilio.com/docs/voice/sdks/javascript and https://www.twilio.com/docs/iam/access-tokens
  * Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER (the company number, +1…). Calls in the browser
@@ -162,8 +164,57 @@ export function twimlDialMany(input: {
   return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="${input.timeout}" action="${xml(input.action)}" method="POST" callerId="${xml(input.callerId)}">${[...numbers, ...clients].slice(0, 10).join("")}</Dial></Response>`;
 }
 
-export function twimlSay(message: string): string {
-  return `<?xml version="1.0" encoding="UTF-8"?><Response><Say>${xml(message)}</Say><Hangup/></Response>`;
+/** Amazon Polly voices Twilio offers for each menu language. */
+const VOICES: Record<MenuLanguage, { language: string; voice: string }> = {
+  en: { language: "en-US", voice: "Polly.Joanna" },
+  fr: { language: "fr-FR", voice: "Polly.Lea" },
+  es: { language: "es-ES", voice: "Polly.Lucia" },
+};
+
+const say = (message: string, language: MenuLanguage) =>
+  `<Say language="${VOICES[language].language}" voice="${VOICES[language].voice}">${xml(message)}</Say>`;
+
+export function twimlSay(message: string, language: MenuLanguage = "en"): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response>${say(message, language)}<Hangup/></Response>`;
+}
+
+/**
+ * The phone menu: reads `prompt` while listening for one key, which Twilio posts to `action` (as `Digits`). With no
+ * key, Twilio goes on to `noInput`.
+ */
+export function twimlMenu(input: { prompt: string; language: MenuLanguage; action: string; noInput: string; timeout?: number }): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><Response>` +
+    `<Gather input="dtmf" numDigits="1" timeout="${input.timeout ?? 6}" action="${xml(input.action)}" method="POST">${say(input.prompt, input.language)}</Gather>` +
+    `<Redirect method="POST">${xml(input.noInput)}</Redirect></Response>`
+  );
+}
+
+/**
+ * Voicemail: reads `prompt`, then records up to `maxSeconds` after a beep. `recordingCallback` hears when the
+ * recording is saved (with its address), even if the caller simply hangs up.
+ */
+export function twimlVoicemail(input: { prompt: string; language: MenuLanguage; action: string; recordingCallback: string; maxSeconds: number }): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><Response>${say(input.prompt, input.language)}` +
+    `<Record maxLength="${input.maxSeconds}" timeout="5" playBeep="true" finishOnKey="#" action="${xml(input.action)}" method="POST" ` +
+    `recordingStatusCallback="${xml(input.recordingCallback)}" recordingStatusCallbackMethod="POST" recordingStatusCallbackEvent="completed"/>` +
+    `<Hangup/></Response>`
+  );
+}
+
+/**
+ * Downloads a recording (MP3) from Twilio with the account's credentials, so the CRM can play it to signed-in people
+ * without the recording being public. Only Twilio's own addresses are fetched.
+ */
+export async function fetchRecording(config: TwilioConfig, recordingUrl: string): Promise<Response> {
+  const base = (process.env.TWILIO_API_BASE || "https://api.twilio.com").replace(/\/+$/, "");
+  if (!recordingUrl.startsWith(`${base}/`)) throw new BadGatewayException("Not a Twilio recording address.");
+  const response = await fetch(`${recordingUrl.replace(/\.(mp3|wav)$/, "")}.mp3`, {
+    headers: { Authorization: `Basic ${Buffer.from(`${config.accountSid}:${config.authToken}`).toString("base64")}` },
+  });
+  if (!response.ok || !response.body) throw new BadGatewayException(`Twilio did not return the recording (${response.status}).`);
+  return response;
 }
 
 export const TWIML_HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;

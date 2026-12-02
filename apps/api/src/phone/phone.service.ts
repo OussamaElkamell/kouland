@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import {
   levelAllows,
+  phoneMenuSchema,
   type Call,
+  type MenuLanguage,
+  type PhoneMenu,
   type callListQuerySchema,
   type BrowserPhone,
   type PhoneSettings,
@@ -26,12 +29,15 @@ import {
   browserVoiceConfig,
   clientIdentity,
   createCall,
+  fetchRecording,
   requireTwilio,
   sendMessage,
   twilioConfig,
   twimlDial,
   twimlDialMany,
+  twimlMenu,
   twimlSay,
+  twimlVoicemail,
   userIdFromClient,
   voiceAccessToken,
   TWIML_EMPTY,
@@ -43,7 +49,43 @@ const RING_KEY = "phone.ringSeconds";
 const TOKEN_TTL = 3600;
 /** A call started from the browser must reach Twilio within this time. */
 const BROWSER_CALL_WINDOW_MS = 2 * 60_000;
-const NOBODY = "Thank you for calling Kouland Technology. No one can take your call right now. Please try again later.";
+const MENU_KEY = "phone.menu";
+/** Longest voicemail, in seconds. */
+const VOICEMAIL_MAX_SECONDS = 120;
+/** After a caller who was offered voicemail hangs up: how long to wait for Twilio's recording before calling it missed. */
+const VOICEMAIL_WAIT_MS = 90_000;
+
+/** What the CRM says to callers, in the menu's language. */
+const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => string; invalid: string; nobody: string; voicemail: string; thanks: string }> = {
+  en: {
+    option: (label, digit) => `For ${label}, press ${digit}.`,
+    invalid: "Sorry, that is not one of the options.",
+    nobody: "Thank you for calling Kouland Technology. No one can take your call right now. Please try again later.",
+    voicemail: "No one can take your call right now. Please leave a message after the beep. Press the pound key or hang up when you are done.",
+    thanks: "Thank you. Goodbye.",
+  },
+  fr: {
+    option: (label, digit) => `Pour ${label}, tapez ${digit}.`,
+    invalid: "Désolé, ce choix n'existe pas.",
+    nobody: "Merci d'avoir appelé Kouland Technology. Personne ne peut prendre votre appel pour le moment. Veuillez rappeler plus tard.",
+    voicemail: "Personne ne peut prendre votre appel pour le moment. Laissez un message après le bip. Appuyez sur dièse ou raccrochez quand vous avez terminé.",
+    thanks: "Merci. Au revoir.",
+  },
+  es: {
+    option: (label, digit) => `Para ${label}, marque ${digit}.`,
+    invalid: "Lo sentimos, esa opción no existe.",
+    nobody: "Gracias por llamar a Kouland Technology. Nadie puede atender su llamada en este momento. Por favor, vuelva a llamar más tarde.",
+    voicemail: "Nadie puede atender su llamada en este momento. Deje un mensaje después del tono. Pulse la tecla almohadilla o cuelgue cuando termine.",
+    thanks: "Gracias. Adiós.",
+  },
+};
+
+/**
+ * Who an incoming call rings first: "owner" (the customer's employee, as without a menu), "d:<id>" (a department's
+ * members with phone access) or "n:<number>" (a fixed number). Carried in Twilio's callback addresses.
+ */
+type Route = string;
+const OWNER_ROUTE: Route = "owner";
 
 const CALL_SELECT = {
   id: true,
@@ -55,15 +97,18 @@ const CALL_SELECT = {
   notes: true,
   startedAt: true,
   endedAt: true,
+  voicemailUrl: true,
+  voicemailSec: true,
   customer: { select: { id: true, displayName: true } },
   user: { select: { id: true, name: true } },
 } satisfies Prisma.CallSelect;
 
-const toCall = ({ customer, startedAt, endedAt, ...row }: Prisma.CallGetPayload<{ select: typeof CALL_SELECT }>): Call => ({
+const toCall = ({ customer, startedAt, endedAt, voicemailUrl, voicemailSec, ...row }: Prisma.CallGetPayload<{ select: typeof CALL_SELECT }>): Call => ({
   ...row,
   customer: customer ? { id: customer.id, name: customer.displayName } : null,
   startedAt: startedAt.toISOString(),
   endedAt: endedAt?.toISOString() ?? null,
+  voicemailSec: voicemailUrl ? (voicemailSec ?? 0) : null,
 });
 
 const SMS_SELECT = {
@@ -93,7 +138,11 @@ export type TwilioParams = Record<string, string>;
  * Incoming calls ring the phone of the employee who looks after the caller (the owner of their latest open
  * opportunity, else whoever last spoke with them), then the default number set by the administrator. Click-to-call
  * rings the employee's own phone first, then connects the customer with the company number shown. Every call and
- * SMS with a known customer goes into their history; employees add notes to calls. No recording or voicemail.
+ * SMS with a known customer goes into their history; employees add notes to calls.
+ *
+ * With the phone menu on, callers first hear a greeting and choose a department (or a fixed number) with a key; no
+ * key goes on as without the menu. With voicemail on, a caller nobody answered can leave a message, which is played
+ * back on the call in the CRM (calls are not recorded otherwise).
  *
  * When calls in the browser are set up (Twilio API key and TwiML App), the CRM open in a browser is a phone too:
  * the employee's browser rings at the same time as their phone, the default number's step also rings the browsers of
@@ -121,12 +170,26 @@ export class PhoneService {
     return { fallbackNumber: get(FALLBACK_KEY) || null, ringSeconds: Number(get(RING_KEY)) || 20 };
   }
 
+  /** The phone menu and voicemail settings (off until an administrator sets them up). */
+  private async menu(): Promise<PhoneMenu> {
+    const row = await this.prisma.setting.findUnique({ where: { key: MENU_KEY } });
+    let saved: unknown = {};
+    try {
+      saved = row?.value ? JSON.parse(row.value) : {};
+    } catch {
+      saved = {};
+    }
+    const parsed = phoneMenuSchema.safeParse(saved);
+    return parsed.success ? parsed.data : phoneMenuSchema.parse({});
+  }
+
   async getSettings(): Promise<PhoneSettings> {
     const config = twilioConfig();
     return {
       configured: Boolean(config),
       companyNumber: config?.phoneNumber ?? null,
       ...(await this.settings()),
+      menu: await this.menu(),
       voiceUrl: this.url("voice"),
       smsUrl: this.url("sms"),
       statusUrl: this.url("status"),
@@ -136,7 +199,13 @@ export class PhoneService {
   }
 
   async updateSettings(input: z.output<typeof updatePhoneSettingsSchema>): Promise<PhoneSettings> {
+    if (input.menu) {
+      const ids = input.menu.options.flatMap((option) => (option.departmentId ? [option.departmentId] : []));
+      const found = await this.prisma.department.count({ where: { id: { in: ids }, isActive: true } });
+      if (found !== new Set(ids).size) throw new BadRequestException({ statusCode: 400, message: "A department of the menu no longer exists.", fieldErrors: { "menu.options": ["invalid"] } });
+    }
     await this.prisma.$transaction([
+      ...(input.menu ? [this.prisma.setting.upsert({ where: { key: MENU_KEY }, create: { key: MENU_KEY, value: JSON.stringify(input.menu) }, update: { value: JSON.stringify(input.menu) } })] : []),
       this.prisma.setting.upsert({ where: { key: FALLBACK_KEY }, create: { key: FALLBACK_KEY, value: input.fallbackNumber ?? "" }, update: { value: input.fallbackNumber ?? "" } }),
       this.prisma.setting.upsert({ where: { key: RING_KEY }, create: { key: RING_KEY, value: String(input.ringSeconds) }, update: { value: String(input.ringSeconds) } }),
     ]);
@@ -174,28 +243,47 @@ export class PhoneService {
 
   /**
    * What rings for an incoming call, step by step; everything in a step rings at once.
-   *   1. The customer's employee: their phone and their browser.
+   *   1. The route's people: the customer's employee (phone and browser), the chosen department's members with
+   *      phone access (their phones and browsers), or the chosen number.
    *   2. The default number, and the browsers of everyone who can use the phone (EDIT).
    */
-  private async steps(ownerId: string | null): Promise<RingStep[]> {
+  private async steps(route: Route, ownerId: string | null): Promise<RingStep[]> {
     const { fallbackNumber } = await this.settings();
     const browser = Boolean(browserVoiceConfig());
-    const steps: RingStep[] = [];
-    let ownerPhone: string | null = null;
-    if (ownerId) {
-      const owner = await this.prisma.user.findFirst({ where: { id: ownerId, isActive: true }, select: { phone: true } });
-      if (owner) {
-        ownerPhone = owner.phone;
-        steps.push({ numbers: owner.phone ? [{ number: owner.phone, userId: ownerId }] : [], clients: browser ? [ownerId] : [] });
-      }
-    }
-    const team = browser ? (await this.notifications.peopleWithAccess("PHONE", "EDIT", null)).filter((id) => id !== ownerId) : [];
+    const first = await this.firstStep(route, ownerId, browser);
+    const rungClients = new Set(first?.clients ?? []);
+    const rungNumbers = new Set(first?.numbers.map((n) => n.number) ?? []);
+    const team = browser ? (await this.notifications.peopleWithAccess("PHONE", "EDIT", null)).filter((id) => !rungClients.has(id)) : [];
+    const steps: RingStep[] = first ? [first] : [];
     steps.push({
-      numbers: fallbackNumber && fallbackNumber !== ownerPhone ? [{ number: fallbackNumber, userId: null }] : [],
+      numbers: fallbackNumber && !rungNumbers.has(fallbackNumber) ? [{ number: fallbackNumber, userId: null }] : [],
       // <Dial> takes 10 phones and browsers at most.
       clients: team.slice(0, fallbackNumber ? 9 : 10),
     });
     return steps.filter((step) => step.numbers.length + step.clients.length > 0);
+  }
+
+  private async firstStep(route: Route, ownerId: string | null, browser: boolean): Promise<RingStep | null> {
+    if (route.startsWith("n:")) return { numbers: [{ number: route.slice(2), userId: null }], clients: [] };
+    if (route.startsWith("d:")) {
+      const members = await this.prisma.user.findMany({
+        where: {
+          isActive: true,
+          departments: { some: { departmentId: route.slice(2) } },
+          OR: [{ role: "ADMIN" }, { permissions: { some: { area: "PHONE", level: { in: ["EDIT", "MANAGE"] } } } }],
+        },
+        orderBy: { name: "asc" },
+        select: { id: true, phone: true },
+      });
+      const numbers = members.flatMap((m) => (m.phone ? [{ number: m.phone, userId: m.id }] : []));
+      const clients = browser ? members.map((m) => m.id) : [];
+      // <Dial> takes 10 at most: phones first (they ring wherever the person is), then browsers.
+      return { numbers: numbers.slice(0, 10), clients: clients.slice(0, Math.max(0, 10 - numbers.length)) };
+    }
+    if (!ownerId) return null;
+    const owner = await this.prisma.user.findFirst({ where: { id: ownerId, isActive: true }, select: { phone: true } });
+    if (!owner) return null;
+    return { numbers: owner.phone ? [{ number: owner.phone, userId: ownerId }] : [], clients: browser ? [ownerId] : [] };
   }
 
   /** A call to the company number starts. */
@@ -212,15 +300,34 @@ export class PhoneService {
       });
       if (customer) await this.prisma.activity.create({ data: { customerId: customer.id, type: "CALL", callId: call.id, userId: owner?.id ?? null } });
     }
-    return this.ring(call.id, call.userId, 0, from);
+    const menu = await this.menu();
+    if (menu.enabled && menu.options.length > 0) return this.menuPrompt(call.id, menu, 0);
+    return this.ring(call.id, call.userId, 0, from, OWNER_ROUTE);
   }
 
-  private async ring(callId: string, ownerId: string | null, step: number, callerId: string): Promise<string> {
-    const target = (await this.steps(ownerId))[step];
-    if (!target) {
-      await this.missed(callId);
-      return twimlSay(NOBODY);
-    }
+  /** The greeting and the options, listening for one key. */
+  private menuPrompt(callId: string, menu: PhoneMenu, attempt: number, before?: string): string {
+    const words = SPOKEN[menu.language];
+    const prompt = [before, menu.greeting, ...menu.options.map((o) => words.option(o.label, o.digit))].filter(Boolean).join(" ");
+    const action = this.url(`voice/menu?call=${encodeURIComponent(callId)}&try=${attempt}`);
+    return twimlMenu({ prompt, language: menu.language, action, noInput: action });
+  }
+
+  /** The caller pressed a key (`Digits`), or none: ring the chosen department or number; else ask once more, then go on. */
+  async menuChoice(callId: string, attempt: number, params: TwilioParams): Promise<string> {
+    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { id: true, userId: true, fromNumber: true } });
+    if (!call) return TWIML_HANGUP;
+    const menu = await this.menu();
+    const pressed = params.Digits ?? "";
+    const option = menu.options.find((o) => o.digit === pressed);
+    if (option) return this.ring(call.id, call.userId, 0, call.fromNumber, option.departmentId ? `d:${option.departmentId}` : `n:${option.number}`);
+    if (attempt < 1 && menu.enabled) return this.menuPrompt(call.id, menu, attempt + 1, pressed ? SPOKEN[menu.language].invalid : undefined);
+    return this.ring(call.id, call.userId, 0, call.fromNumber, OWNER_ROUTE);
+  }
+
+  private async ring(callId: string, ownerId: string | null, step: number, callerId: string, route: Route): Promise<string> {
+    const target = (await this.steps(route, ownerId))[step];
+    if (!target) return this.noAnswer(callId);
     const { ringSeconds } = await this.settings();
     const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { customer: { select: { id: true, displayName: true } } } });
     const answered = (userId: string | null) => this.url(`voice/answered?call=${encodeURIComponent(callId)}&user=${encodeURIComponent(userId ?? "")}`);
@@ -234,7 +341,7 @@ export class PhoneService {
       })),
       timeout: ringSeconds,
       callerId,
-      action: this.url(`voice/dial?call=${encodeURIComponent(callId)}&step=${step}`),
+      action: this.url(`voice/dial?call=${encodeURIComponent(callId)}&step=${step}&route=${encodeURIComponent(route)}`),
     });
   }
 
@@ -247,7 +354,7 @@ export class PhoneService {
   }
 
   /** The phone that was rung answered (or not): end the call or ring the next one. */
-  async incomingDialResult(callId: string, step: number, params: TwilioParams): Promise<string> {
+  async incomingDialResult(callId: string, step: number, route: Route, params: TwilioParams): Promise<string> {
     const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { id: true, userId: true, fromNumber: true } });
     if (!call) return TWIML_HANGUP;
     if (params.DialCallStatus === "completed") {
@@ -260,7 +367,70 @@ export class PhoneService {
       await this.missed(callId);
       return TWIML_HANGUP;
     }
-    return this.ring(callId, call.userId, step + 1, call.fromNumber);
+    return this.ring(callId, call.userId, step + 1, call.fromNumber, route || OWNER_ROUTE);
+  }
+
+  /**
+   * Nobody answered. With voicemail on, the caller is invited to leave a message (the call is marked as offered
+   * voicemail: `voicemailSec` 0 until a recording arrives); otherwise it is a missed call.
+   */
+  private async noAnswer(callId: string): Promise<string> {
+    const menu = await this.menu();
+    const words = SPOKEN[menu.language];
+    if (!menu.voicemail) {
+      await this.missed(callId);
+      return twimlSay(words.nobody, menu.language);
+    }
+    await this.prisma.call.update({ where: { id: callId }, data: { voicemailSec: 0 } });
+    return twimlVoicemail({
+      prompt: menu.voicemailPrompt || words.voicemail,
+      language: menu.language,
+      action: this.url(`voice/voicemail/done?call=${encodeURIComponent(callId)}`),
+      recordingCallback: this.url(`voice/voicemail?call=${encodeURIComponent(callId)}`),
+      maxSeconds: VOICEMAIL_MAX_SECONDS,
+    });
+  }
+
+  /** The caller finished the message (pound key, silence or time limit) and is still on the line. */
+  async voicemailDone(): Promise<string> {
+    const menu = await this.menu();
+    return twimlSay(SPOKEN[menu.language].thanks, menu.language);
+  }
+
+  /** Twilio saved the recording: keep it on the call and tell the people who would have answered. */
+  async voicemailSaved(callId: string, params: TwilioParams): Promise<void> {
+    const seconds = Number(params.RecordingDuration) || 0;
+    if (params.RecordingStatus !== "completed" || !params.RecordingUrl || seconds < 1) return;
+    const { count } = await this.prisma.call.updateMany({
+      where: { id: callId, voicemailUrl: null },
+      data: { voicemailSid: params.RecordingSid ?? null, voicemailUrl: params.RecordingUrl, voicemailSec: seconds, status: "MISSED" },
+    });
+    if (count === 0) return;
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { userId: true, fromNumber: true, endedAt: true, customer: { select: { id: true, displayName: true } } },
+    });
+    if (!call) return;
+    if (!call.endedAt) await this.prisma.call.update({ where: { id: callId }, data: { endedAt: new Date() } });
+    await this.notifications.notify({
+      userIds: await this.recipients(call.userId),
+      type: "VOICEMAIL",
+      data: { from: call.fromNumber, name: call.customer?.displayName ?? null },
+      link: call.customer ? `/admin/customers/${call.customer.id}` : "/admin/phone?filter=missed",
+    });
+  }
+
+  /** A caller offered voicemail hung up: missed, unless their message arrives meanwhile (then it notifies instead). */
+  private async missedUnlessVoicemail(callId: string): Promise<void> {
+    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { voicemailUrl: true } });
+    if (call && !call.voicemailUrl) await this.missed(callId);
+  }
+
+  /** The voicemail's audio (MP3), fetched from Twilio for someone who can see the call. */
+  async voicemailAudio(user: AuthUser, id: string): Promise<Response> {
+    const call = await this.prisma.call.findFirst({ where: { id, ...this.visibleCalls(user) }, select: { voicemailUrl: true } });
+    if (!call?.voicemailUrl) throw notFound("Voicemail");
+    return fetchRecording(requireTwilio(), call.voicemailUrl);
   }
 
   private async missed(callId: string): Promise<void> {
@@ -279,8 +449,14 @@ export class PhoneService {
 
   /** The caller hung up before anyone answered (Twilio's status callback for the call). */
   async callStatus(params: TwilioParams): Promise<void> {
-    const call = await this.prisma.call.findUnique({ where: { twilioSid: params.CallSid ?? "" }, select: { id: true, status: true, direction: true } });
+    const call = await this.prisma.call.findUnique({ where: { twilioSid: params.CallSid ?? "" }, select: { id: true, status: true, direction: true, voicemailSec: true } });
     if (!call || call.status !== "RINGING") return;
+    if (call.direction === "INBOUND" && call.voicemailSec === 0) {
+      // Offered voicemail: Twilio reports the recording shortly after the hang-up. Wait for it before saying "missed".
+      await this.prisma.call.update({ where: { id: call.id }, data: { status: "MISSED", endedAt: new Date() } });
+      setTimeout(() => void this.missedUnlessVoicemail(call.id).catch((error) => this.logger.warn(`Missed-call check failed: ${String(error)}`)), VOICEMAIL_WAIT_MS).unref();
+      return;
+    }
     if (call.direction === "INBOUND") return this.missed(call.id);
     // Outbound: the employee's own phone was not answered, so the customer was never called.
     await this.prisma.call.update({ where: { id: call.id }, data: { status: "FAILED", endedAt: new Date() } });
