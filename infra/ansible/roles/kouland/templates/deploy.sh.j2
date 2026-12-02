@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Runs the API image with the given tag (a commit SHA from GitHub Actions, or `latest`), waits until it is healthy,
+# and goes back to the previous version when it is not. The new container applies database migrations as it starts.
+#   ./deploy.sh <tag>
+set -euo pipefail
+cd "{{ app_dir }}"
+
+tag="${1:?usage: deploy.sh <image tag>}"
+previous="$(sed -n 's/^API_TAG=//p' .env)"
+
+healthy() {
+  for _ in $(seq 1 60); do
+    status="$(docker inspect -f '{{ '{{' }}.State.Health.Status{{ '}}' }}' "$(docker compose ps -q api)" 2>/dev/null || true)"
+    [ "$status" = healthy ] && return 0
+    [ "$status" = unhealthy ] && return 1
+    sleep 3
+  done
+  return 1
+}
+
+echo "Deploying {{ api_image }}:$tag (was ${previous:-none})"
+API_TAG="$tag" docker compose pull api
+echo "API_TAG=$tag" > .env
+docker compose up -d --remove-orphans
+
+if healthy; then
+  echo "The API is healthy on $tag."
+  # Unused images older than a week (an older version can always be pulled again from the registry).
+  docker image prune -af --filter "until=168h" >/dev/null || true
+  exit 0
+fi
+
+echo "The API did not become healthy on $tag. Its last log lines:" >&2
+docker compose logs --tail 80 api >&2 || true
+if [ -n "$previous" ] && [ "$previous" != "$tag" ]; then
+  echo "Going back to $previous." >&2
+  echo "API_TAG=$previous" > .env
+  docker compose up -d api
+fi
+exit 1

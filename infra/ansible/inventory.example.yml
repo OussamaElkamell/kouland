@@ -1,0 +1,9 @@
+# Copy to inventory.yml (git-ignored) and put the VPS's address and the account Ansible signs in with.
+# A fresh Ubuntu 24.04 / Debian 12 VPS: usually `root` (or `ubuntu`, with become) and your SSH key.
+all:
+  hosts:
+    kouland-vps:
+      ansible_host: 203.0.113.10
+      ansible_user: root
+      # ansible_user: ubuntu
+      # ansible_become: true

@@ -9,6 +9,9 @@ allowBuilds:
   "@nestjs/core": true
   "@prisma/engines": true
   prisma: true
+  # Needed by the Cloudflare build and deploy (OpenNext, wrangler): they check or link their platform binaries.
+  esbuild: true
+  workerd: true
   # Not needed: its script only tries to run `prisma generate` from the repository root, where there is no
   # schema. The API build runs `prisma generate` itself. It was also the step where Railway's install failed.
   "@prisma/client": false
@@ -16,3 +19,8 @@ allowBuilds:
   # binaries from platform packages, so their scripts only re-check what is already installed.
   "@parcel/watcher": false
   "@swc/core": false
+
+minimumReleaseAgeExclude:
+  - "@cloudflare/workers-utils@0.60.0"
+  - miniflare@5.20261129.0-beta
+  - wrangler@4.170.0

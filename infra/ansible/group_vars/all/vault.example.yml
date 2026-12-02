@@ -1,0 +1,22 @@
+# Copy to vault.yml, fill it in, then encrypt it:  ansible-vault encrypt group_vars/all/vault.yml
+# (vault.yml is git-ignored even when encrypted; keep the vault password in your password manager.)
+# Copy the current values from Railway's api service variables. Leave a service's values empty to turn it off.
+
+# Database password: letters and digits only, e.g. `openssl rand -hex 24`.
+postgres_password: ""
+
+api_secrets:
+  # Same value as on Railway, or every stored webhook secret and mailbox token becomes unreadable.
+  INTEGRATIONS_KEY: ""
+  BREVO_API_KEY: ""
+  TWILIO_ACCOUNT_SID: ""
+  TWILIO_AUTH_TOKEN: ""
+  TWILIO_PHONE_NUMBER: ""
+  TWILIO_API_KEY_SID: ""
+  TWILIO_API_KEY_SECRET: ""
+  TWILIO_TWIML_APP_SID: ""
+  GOOGLE_CLIENT_ID: ""
+  GOOGLE_CLIENT_SECRET: ""
+  MICROSOFT_CLIENT_ID: ""
+  MICROSOFT_CLIENT_SECRET: ""
+  MICROSOFT_TENANT_ID: ""

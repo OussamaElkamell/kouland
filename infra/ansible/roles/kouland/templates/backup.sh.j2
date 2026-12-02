@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Dumps the database to backups/kouland-<date>.dump (custom format, compressed) and keeps {{ backup_keep_days }} days.
+# Restore one:  docker compose exec -T postgres pg_restore --clean --if-exists --no-owner \
+#                 -U {{ postgres_user }} -d {{ postgres_db }} < backups/kouland-<date>.dump
+set -euo pipefail
+cd "{{ app_dir }}"
+
+file="backups/kouland-$(date -u +%Y%m%d-%H%M%S).dump"
+docker compose exec -T postgres pg_dump -U {{ postgres_user }} -d {{ postgres_db }} -Fc > "$file.partial"
+mv "$file.partial" "$file"
+chmod 600 "$file"
+find backups -name 'kouland-*.dump' -mtime +{{ backup_keep_days }} -delete
+echo "$(date -u +%FT%TZ) backed up to $file ($(du -h "$file" | cut -f1))"

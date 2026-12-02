@@ -2,13 +2,124 @@
 
 Two services from this one repository, plus a PostgreSQL database:
 
-| Service | Address | Build command | Start command | Health check |
+| Service | Address | Runs on | Deployed by | Health check |
 |---|---|---|---|---|
-| **api** | `https://api.kouland.com` | `pnpm run build:api` | `pnpm run start:api` | `/api/health` |
-| **web** | `https://kouland.com` | `pnpm run build:web` | `pnpm run start:web` | `/en` |
-| **database** | managed PostgreSQL | — | — | — |
+| **web** | `https://kouland.com` | Cloudflare Workers (OpenNext) | `.github/workflows/deploy-web.yml` | `/en` |
+| **api** | `https://api.kouland.com` | VPS: Docker container behind Caddy | `.github/workflows/deploy-api.yml` | `/api/health` |
+| **database** | — | VPS: PostgreSQL container, nightly dumps | Ansible (`infra/ansible`) | — |
 
-## Railway
+Pushing to `main` deploys what changed: website files → the website; API files → the API (after its tests pass);
+shared packages → both. Either can also be run by hand: GitHub → Actions → the workflow → **Run workflow**.
+Every pull request runs `.github/workflows/ci.yml` (types and unit tests).
+
+## Cloudflare + VPS
+
+### 1. The VPS (once, with Ansible)
+
+A fresh Ubuntu 24.04 or Debian 12 server (2 GB RAM is enough; x86 or ARM) and your SSH key on it. Ansible runs from
+your computer (on Windows: inside WSL, `sudo apt install ansible`):
+
+```sh
+cd infra/ansible
+ansible-galaxy collection install -r requirements.yml
+cp inventory.example.yml inventory.yml                       # the VPS's address and sign-in account
+cp group_vars/all/vault.example.yml group_vars/all/vault.yml # the secrets (copy them from Railway's api variables)
+ansible-vault encrypt group_vars/all/vault.yml
+ssh-keygen -t ed25519 -N "" -C github-actions-deploy -f deploy_key  # the key GitHub Actions deploys with
+```
+
+Put the content of `deploy_key.pub` in `deploy_ssh_public_key` in `group_vars/all/vars.yml` (and your own public key
+in `admin_ssh_public_keys` if you want to sign in as `deploy`). Check the other settings there (`api_domain`,
+`acme_email`, `api_env`), then:
+
+```sh
+ansible-playbook site.yml --ask-vault-pass
+```
+
+It updates the system and turns on automatic security updates, allows only SSH (keys only, rate-limited), HTTP and
+HTTPS through the firewall, installs fail2ban and Docker, creates the `deploy` account and sets up `/opt/kouland`:
+
+| File in `/opt/kouland` | What it is |
+|---|---|
+| `compose.yml` | PostgreSQL, the API and Caddy (HTTPS certificates from Let's Encrypt, renewed by Caddy) |
+| `api.env` | The API's variables, from `vars.yml` (`api_env`) and the vault (`api_secrets`) |
+| `.env` | `API_TAG`: the image version running. Written by each deploy |
+| `deploy.sh <tag>` | Runs that image version; goes back to the previous one if it does not become healthy |
+| `backup.sh` | Dumps the database to `backups/` (run every night at 03:00 UTC, kept 14 days) |
+| `restore-from-railway.sh` | The one-time copy of Railway's database (step 4) |
+
+Run the playbook again after changing a setting or a secret: it only applies what changed and restarts the API if
+its variables changed. **Copy the backups off the server too** (another provider's storage or your computer, e.g.
+`scp deploy@<vps>:/opt/kouland/backups/*.dump .`): a dump on the same disk does not survive losing the server.
+
+### 2. DNS in Cloudflare
+
+- `api.kouland.com`: an **A** record to the VPS's IPv4 address (and **AAAA** to its IPv6 if it has one), proxy
+  status **DNS only** (grey cloud). Caddy gets the certificate itself, and the API sees each visitor's address
+  (`TRUST_PROXY=1`, set in `vars.yml`).
+- `kouland.com` and `www.kouland.com`: created by the website's deploy (`routes` in `apps/web/wrangler.jsonc`).
+  Delete the old records pointing at Railway first, or the deploy refuses the names. Until then, leave them: the site
+  stays on Railway.
+
+### 3. GitHub settings (repository → Settings)
+
+**Secrets and variables → Actions → Secrets:**
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_HOST` | The VPS's address (IP or name) |
+| `DEPLOY_SSH_KEY` | The content of `infra/ansible/deploy_key` (the private half). Then delete the file from your computer |
+| `DEPLOY_KNOWN_HOSTS` | The output of `ssh-keyscan -t ed25519 <vps address>`: GitHub then refuses to deploy to an impostor server |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**, for your account and the `kouland.com` zone |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → Account ID (right side) |
+
+**Variables** (optional, these are the defaults): `NEXT_PUBLIC_API_URL` = `https://api.kouland.com/api`,
+`NEXT_PUBLIC_SITE_URL` = `https://kouland.com`.
+
+**Environments → production** is created by the first deploy; add **Required reviewers** there if every deploy
+should wait for an approval.
+
+The API image is stored privately in GitHub's registry (`ghcr.io/<owner>/kouland-api`, under the repository's
+Packages). Each deploy lets the VPS pull it with that job's temporary token, so no registry password is kept on the VPS.
+
+### 4. Moving from Railway
+
+1. Steps 1–3 above. Run **Deploy API** by hand (Actions → Deploy API → Run workflow): the API starts on the VPS with
+   an empty database, and `https://api.kouland.com` still points at Railway.
+2. At a quiet moment, copy the data. On the VPS (`ssh deploy@<vps>`), with Railway's *public* database address
+   (Railway → database → Connect → Public network):
+
+   ```sh
+   cd /opt/kouland && RAILWAY_DATABASE_URL='postgresql://…' ./restore-from-railway.sh
+   ```
+
+3. Point `api.kouland.com` at the VPS (step 2) and check `https://api.kouland.com/api/health`.
+4. Delete Railway's `kouland.com` and `www` records in Cloudflare and run **Deploy website** by hand.
+5. Check "After deploying" below, sign in to the CRM, open a customer and a platform.
+6. Twilio, Google and Microsoft keep working: their addresses use `PUBLIC_API_URL`, which does not change.
+7. After a few days without problems, remove the Railway services (and `apps/*/railway.json`).
+
+`INTEGRATIONS_KEY` must be the same as on Railway, or stored webhook secrets and mailbox connections become unreadable.
+
+### Day to day
+
+```sh
+ssh deploy@<vps>
+cd /opt/kouland
+docker compose ps                       # what runs, and whether the API is healthy
+docker compose logs -f --tail 100 api   # the API's log
+./deploy.sh <older tag>                 # go back to an earlier version (tags: Actions runs or GitHub → Packages)
+./backup.sh                             # a backup now
+docker compose exec api node dist/cli/create-admin.js   # create or reset a CRM administrator
+```
+
+The website's logs: Cloudflare → Workers & Pages → `kouland-web` → Logs. A previous website version: same page →
+Deployments → Rollback.
+
+Locally, `pnpm --filter @kouland/web cf:preview` builds the Cloudflare version of the site and runs it in Cloudflare's
+local runtime (on Windows, from WSL: the build needs Linux symlinks).
+
+## Railway (previous hosting)
 
 Create both services from the same GitHub repository and give each one these settings:
 

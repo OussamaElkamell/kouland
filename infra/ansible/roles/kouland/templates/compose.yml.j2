@@ -1,0 +1,44 @@
+# {{ ansible_managed }}
+# Kouland API stack. Managed by Ansible (infra/ansible); the API's version is API_TAG in .env (set by deploy.sh).
+name: kouland
+
+services:
+  postgres:
+    image: {{ postgres_image }}
+    restart: unless-stopped
+    env_file: postgres.env
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U {{ postgres_user }} -d {{ postgres_db }}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Not published: only the api reaches it, over the stack's own network.
+
+  api:
+    image: {{ api_image }}:${API_TAG:-latest}
+    restart: unless-stopped
+    env_file: api.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "4100"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

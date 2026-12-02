@@ -1,0 +1,46 @@
+# Settings for the VPS that runs the API, its database and Caddy (HTTPS). Secrets go in vault.yml (see
+# vault.example.yml), encrypted with ansible-vault.
+
+timezone: UTC
+
+# The account GitHub Actions signs in with to deploy (member of the docker group, no password, no sudo).
+deploy_user: deploy
+# The public half of the deploy key whose private half is the DEPLOY_SSH_KEY secret in GitHub.
+deploy_ssh_public_key: "ssh-ed25519 AAAA...replace-me github-actions-deploy"
+# Your own keys, added to the deploy account too so you can sign in as it (`ssh deploy@...`). Optional.
+admin_ssh_public_keys: []
+
+# Where the stack lives on the VPS.
+app_dir: /opt/kouland
+
+# The API's public name: an A (and AAAA) record to the VPS, "DNS only" (grey cloud) in Cloudflare, so Caddy gets
+# its certificate and sees each visitor's address (TRUST_PROXY=1).
+api_domain: api.kouland.com
+# Let's Encrypt account email (expiry warnings).
+acme_email: admin@kouland.com
+
+# The image .github/workflows/deploy-api.yml pushes (lowercase owner/repository).
+api_image: ghcr.io/oussamaelkamell/kouland-api
+
+# PostgreSQL in Docker on the VPS. Major version: moving to a newer one needs a dump and restore.
+postgres_image: postgres:18-alpine
+postgres_db: kouland
+postgres_user: kouland
+
+# Nightly database dump in {{ app_dir }}/backups, kept this many days. Copy them off the VPS too (see DEPLOY.md).
+backup_hour: 3
+backup_keep_days: 14
+
+# Swap for small VPSs (MB); 0 = none.
+swap_mb: 2048
+
+# The API's variables besides DATABASE_URL (built from the postgres_* settings). Secret ones come from the vault.
+api_env:
+  CORS_ORIGINS: "https://kouland.com,https://www.kouland.com"
+  APP_URL: "https://kouland.com"
+  PUBLIC_API_URL: "https://{{ api_domain }}"
+  TRUST_PROXY: "1"
+  MAIL_FROM_EMAIL: "noreply@kouland.com"
+  MAIL_FROM_NAME: "Kouland Technology"
+  CONTACT_INBOX_EMAIL: "contact@koulandtechnology.com"
+  CRM_TIME_ZONE: "America/Chicago"

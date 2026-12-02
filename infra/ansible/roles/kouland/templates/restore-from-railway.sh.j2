@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# One-time move: copies the Railway database into this server's database, replacing what is here.
+#   RAILWAY_DATABASE_URL='postgresql://...' ./restore-from-railway.sh
+# Use Railway's *public* connection string (database service → Connect → Public network). Stop writes first: run it
+# during a quiet moment, then switch the website to the new API right after.
+set -euo pipefail
+cd "{{ app_dir }}"
+: "${RAILWAY_DATABASE_URL:?set RAILWAY_DATABASE_URL to Railway's public database URL}"
+
+dump="backups/railway-$(date -u +%Y%m%d-%H%M%S).dump"
+echo "Dumping Railway's database to $dump ..."
+# The same PostgreSQL image as the server (pg_dump must be at least the Railway server's version).
+docker run --rm -e RAILWAY_DATABASE_URL {{ postgres_image }} \
+  sh -c 'pg_dump "$RAILWAY_DATABASE_URL" -Fc --no-owner --no-privileges' > "$dump"
+chmod 600 "$dump"
+
+echo "Stopping the API while the data is replaced ..."
+docker compose stop api 2>/dev/null || true
+# pg_restore exits non-zero on harmless warnings too (e.g. extensions it may not comment on): show them, carry on.
+docker compose exec -T postgres pg_restore --clean --if-exists --no-owner --no-privileges \
+  -U {{ postgres_user }} -d {{ postgres_db }} < "$dump" || echo "pg_restore reported the warnings above." >&2
+
+if docker compose ps --all --services | grep -qx api; then docker compose up -d api; fi
+echo "Done. Tables now:"
+docker compose exec -T postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c '\dt' | head -40

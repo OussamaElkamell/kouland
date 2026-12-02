@@ -1,0 +1,28 @@
+// The website as a Cloudflare Worker, built by OpenNext (`pnpm --filter @kouland/web cf:build`).
+// Deployed by .github/workflows/deploy-web.yml; see DEPLOY.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kouland-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "kouland-web"
+    }
+  ],
+  // Cloudflare creates the DNS records and certificates for these. Remove any old record (Railway's CNAME) for
+  // these names first, or the deploy refuses them.
+  "routes": [
+    { "pattern": "kouland.com", "custom_domain": true },
+    { "pattern": "www.kouland.com", "custom_domain": true }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

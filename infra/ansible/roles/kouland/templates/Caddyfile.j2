@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+{
+	email {{ acme_email }}
+}
+
+{{ api_domain }} {
+	encode zstd gzip
+	# Above the API's own upload limits (CVs, HR documents), which give the precise error.
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy api:4100
+}

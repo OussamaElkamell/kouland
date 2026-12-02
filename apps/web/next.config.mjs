@@ -37,8 +37,11 @@ const nextConfig = {
   },
   // @kouland/ui ships TypeScript source, so Next compiles it with the app.
   transpilePackages: ["@kouland/ui"],
-  // Website photos come from Unsplash's CDN (see src/content/images.ts).
+  // Website photos come from Unsplash's CDN (see src/content/images.ts), which also resizes them: the loader asks it
+  // for each width, so no image server is needed (Cloudflare Workers has none).
   images: {
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
     remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }],
   },
 };

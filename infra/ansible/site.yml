@@ -1,0 +1,22 @@
+# Sets up (and keeps up to date) the VPS that runs the API:
+#   ansible-playbook site.yml --ask-vault-pass
+# Safe to run again after changing a setting or a secret: only what changed is applied.
+- name: Kouland API server
+  hosts: all
+  become: true
+  pre_tasks:
+    - name: Check the vault is filled in
+      ansible.builtin.assert:
+        that:
+          - postgres_password is defined and postgres_password | length >= 16
+          - postgres_password is match('^[A-Za-z0-9]+$')
+          - api_secrets is defined and (api_secrets.INTEGRATIONS_KEY | default('')) | length == 64
+          - "'replace-me' not in deploy_ssh_public_key"
+        fail_msg: >-
+          Fill in group_vars/all/vault.yml (postgres_password: 16+ letters/digits; INTEGRATIONS_KEY: 64 hex characters)
+          and deploy_ssh_public_key in group_vars/all/vars.yml. See DEPLOY.md.
+        quiet: true
+  roles:
+    - base
+    - docker
+    - kouland

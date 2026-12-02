@@ -1,0 +1,83 @@
+# The stack in {{ app_dir }}: PostgreSQL, the API (started by the first GitHub Actions deploy) and Caddy.
+
+- name: Stack folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+  loop:
+    - "{{ app_dir }}"
+    - "{{ app_dir }}/backups"
+
+- name: Compose file and Caddyfile
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ app_dir }}/{{ item }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0640"
+  loop:
+    - compose.yml
+    - Caddyfile
+  notify: Apply the stack
+
+- name: API variables (secrets, readable by the deploy account only)
+  ansible.builtin.template:
+    src: api.env.j2
+    dest: "{{ app_dir }}/api.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true
+  notify: Restart the api
+
+- name: Database password for the postgres container
+  ansible.builtin.copy:
+    dest: "{{ app_dir }}/postgres.env"
+    content: |
+      POSTGRES_DB={{ postgres_db }}
+      POSTGRES_USER={{ postgres_user }}
+      POSTGRES_PASSWORD={{ postgres_password }}
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true
+
+# Which image tag runs. deploy.sh rewrites it on every deploy, so Ansible only creates it.
+- name: Running version (kept between deploys)
+  ansible.builtin.copy:
+    dest: "{{ app_dir }}/.env"
+    content: "API_TAG=latest\n"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0640"
+    force: false
+
+- name: Scripts (deploy, backup, copy from Railway)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ app_dir }}/{{ item }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+  loop:
+    - deploy.sh
+    - backup.sh
+    - restore-from-railway.sh
+
+- name: Nightly database backup
+  ansible.builtin.cron:
+    name: kouland database backup
+    user: "{{ deploy_user }}"
+    hour: "{{ backup_hour }}"
+    minute: "0"
+    job: "{{ app_dir }}/backup.sh >> {{ app_dir }}/backups/backup.log 2>&1"
+
+- name: Start PostgreSQL and Caddy
+  ansible.builtin.command:
+    cmd: docker compose up -d --remove-orphans postgres caddy
+    chdir: "{{ app_dir }}"
+  register: compose_up
+  changed_when: "'Started' in compose_up.stderr or 'Recreated' in compose_up.stderr or 'Created' in compose_up.stderr"
