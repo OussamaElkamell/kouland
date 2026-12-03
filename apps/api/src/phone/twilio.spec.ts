@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { BadGatewayException } from "@nestjs/common";
-import { clientIdentity, fetchRecording, twimlDial, twimlDialMany, twimlMenu, twimlNotice, twimlSay, twimlVoicemail, userIdFromClient, voiceAccessToken } from "./twilio";
+import { clientIdentity, fetchRecording, twimlDial, twimlDialMany, twimlConfirm, twimlHold, twimlHoldMusic, twimlMenu, twimlNotice, twimlSay, twimlTakeFromQueue, twimlVoicemail, userIdFromClient, voiceAccessToken } from "./twilio";
 
 const config = {
   accountSid: "AC123",
@@ -100,5 +100,25 @@ describe("call recording TwiML", () => {
     const xml = twimlDial({ number: "+19185550123", action: "a", timeout: 30, callerId: "+1", answerUrl: "https://api.example.com/notice", record: "https://api.example.com/rec" });
     expect(xml).toContain('<Number url="https://api.example.com/notice" method="POST">+19185550123</Number>');
     expect(twimlNotice("This call may be recorded.")).not.toContain("<Hangup");
+  });
+});
+
+describe("call transfer TwiML", () => {
+  it("puts the caller on hold in the call's queue, with music, after the message", () => {
+    const xml = twimlHold({ message: "Please hold while we transfer your call.", language: "en", queue: "transfer_c1", waitUrl: "https://api.example.com/wait", action: "https://api.example.com/left" });
+    expect(xml.indexOf("<Say")).toBeLessThan(xml.indexOf("<Enqueue"));
+    expect(xml).toContain('<Enqueue waitUrl="https://api.example.com/wait" waitUrlMethod="POST" action="https://api.example.com/left" method="POST">transfer_c1</Enqueue>');
+    expect(twimlHoldMusic()).toMatch(/<Play>http.+\.mp3<\/Play>/);
+  });
+
+  it("connects the person who takes it to the waiting caller, recorded when asked", () => {
+    expect(twimlTakeFromQueue({ queue: "transfer_c1" })).toContain("<Dial><Queue>transfer_c1</Queue></Dial>");
+    expect(twimlTakeFromQueue({ queue: "transfer_c1", record: "https://api.example.com/rec" })).toContain('record="record-from-answer-dual"');
+  });
+
+  it("asks someone who answered a phone to press a key, and hangs up without one", () => {
+    const xml = twimlConfirm({ message: "Press 1 to take it.", language: "en", action: "https://api.example.com/take" });
+    expect(xml).toContain('<Gather input="dtmf" numDigits="1"');
+    expect(xml.endsWith("<Hangup/></Response>")).toBe(true);
   });
 });

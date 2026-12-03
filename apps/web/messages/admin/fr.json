@@ -908,7 +908,17 @@
       "callExplain": "{name} ({phone}) est appelé depuis ce navigateur, avec le numéro de l’entreprise. Votre micro et vos haut-parleurs sont utilisés.",
       "turnOn": "Activer",
       "turnOff": "Désactiver",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "transfer": "Transférer",
+      "transferTitle": "Transférer à",
+      "transferHint": "L'appelant patiente en musique pendant qu'ils sonnent. Si personne ne répond, l'appel vous revient.",
+      "transferDepartments": "Départements",
+      "transferPeople": "Personnes",
+      "transferCancel": "Annuler",
+      "transferNobody": "Personne d'autre ne peut prendre d'appels : donnez d'abord à quelqu'un l'accès au téléphone (Voir et modifier).",
+      "transferring": "Transfert en cours… l'appelant est en attente.",
+      "transferFailed": "L'appel n'a pas pu être transféré.",
+      "transferredBy": "Transféré par {name}"
     },
     "dialer": {
       "newCall": "Nouvel appel",

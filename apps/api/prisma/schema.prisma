@@ -891,6 +891,13 @@ model Call {
   recordingSid String?
   recordingUrl String?
   recordingSec Int?
+  /// A transfer: who it rings ("d:<department id>" or "u:<user id>") while the caller waits on hold; cleared once
+  /// someone takes it or it comes back.
+  transferRoute     String?
+  /// The person who transferred the call (it comes back to them if nobody takes it).
+  transferById      String?
+  transferStartedAt DateTime?
+  transferTakenAt   DateTime?
   customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   activity     Activity?

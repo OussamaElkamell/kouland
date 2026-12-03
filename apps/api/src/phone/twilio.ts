@@ -10,6 +10,8 @@ import { safeEqual } from "../common/secrets";
  *   <Dial>:   https://www.twilio.com/docs/voice/twiml/dial
  *   Menu:     https://www.twilio.com/docs/voice/twiml/gather and https://www.twilio.com/docs/voice/twiml/record
  *   Recording: https://www.twilio.com/docs/voice/twiml/dial#record
+ *   Transfer: https://www.twilio.com/docs/voice/twiml/enqueue, https://www.twilio.com/docs/voice/twiml/queue and
+ *             https://www.twilio.com/docs/voice/tutorials/how-to-modify-calls-in-progress
  *   Security: https://www.twilio.com/docs/usage/security
  *   Browser:  https://www.twilio.com/docs/voice/sdks/javascript and https://www.twilio.com/docs/iam/access-tokens
  * Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER (the company number, +1…). Calls in the browser
@@ -120,16 +122,23 @@ async function post(config: TwilioConfig, resource: string, params: URLSearchPar
 }
 
 /** Rings `to`; when answered, Twilio fetches TwiML from `url`. `statusCallback` hears when the call ends. */
-export function createCall(config: TwilioConfig, input: { to: string; url: string; statusCallback: string; timeout: number }) {
-  const params = new URLSearchParams({
-    To: input.to,
-    From: config.phoneNumber,
-    Url: input.url,
-    StatusCallback: input.statusCallback,
-    Timeout: String(input.timeout),
-  });
-  params.append("StatusCallbackEvent", "completed");
+export function createCall(config: TwilioConfig, input: { to: string; url: string; statusCallback?: string; timeout: number }) {
+  const params = new URLSearchParams({ To: input.to, From: config.phoneNumber, Url: input.url, Timeout: String(input.timeout) });
+  if (input.statusCallback) {
+    params.set("StatusCallback", input.statusCallback);
+    params.append("StatusCallbackEvent", "completed");
+  }
   return post(config, "Calls", params);
+}
+
+/** A call in progress runs new TwiML from now on (whatever it was doing stops). */
+export function redirectCall(config: TwilioConfig, callSid: string, input: { twiml: string } | { url: string }) {
+  return post(config, `Calls/${callSid}`, new URLSearchParams("twiml" in input ? { Twiml: input.twiml } : { Url: input.url, Method: "POST" }));
+}
+
+/** Stops a call: still ringing ("canceled") or in progress ("completed"). */
+export function endCall(config: TwilioConfig, callSid: string, status: "canceled" | "completed") {
+  return post(config, `Calls/${callSid}`, new URLSearchParams({ Status: status }));
 }
 
 export function sendMessage(config: TwilioConfig, input: { to: string; body: string; statusCallback: string }) {
@@ -237,6 +246,43 @@ export async function fetchRecording(config: TwilioConfig, recordingUrl: string)
   });
   if (!response.ok || !response.body) throw new BadGatewayException(`Twilio did not return the recording (${response.status}).`);
   return response;
+}
+
+/** Twilio's own hold music, free to use. */
+export const HOLD_MUSIC_URL = "http://com.twilio.sounds.music.s3.amazonaws.com/MARKOVICHAMP-Borghestral.mp3";
+
+/**
+ * The caller waits on hold: `message`, then music (from `waitUrl`) in the queue `queue` until someone takes the
+ * call (<Dial><Queue>) or the CRM moves the call on. `action` runs when the caller leaves the queue.
+ */
+export function twimlHold(input: { message: string; language: MenuLanguage; queue: string; waitUrl: string; action: string }): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><Response>${say(input.message, input.language)}` +
+    `<Enqueue waitUrl="${xml(input.waitUrl)}" waitUrlMethod="POST" action="${xml(input.action)}" method="POST">${xml(input.queue)}</Enqueue></Response>`
+  );
+}
+
+/** The hold music, played once: Twilio asks the wait address again when it ends (the CRM checks the transfer then). */
+export function twimlHoldMusic(url: string = HOLD_MUSIC_URL): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Play>${xml(url)}</Play></Response>`;
+}
+
+/** Takes the caller out of the queue: Twilio goes on to the <Enqueue> action (with QueueResult "leave"). */
+export const TWIML_LEAVE_QUEUE = `<?xml version="1.0" encoding="UTF-8"?><Response><Leave/></Response>`;
+
+/** Takes the caller waiting in `queue`: the two are connected. */
+export function twimlTakeFromQueue(input: { queue: string; record?: string; before?: { message: string; language: MenuLanguage } }): string {
+  const before = input.before ? say(input.before.message, input.before.language) : "";
+  return `<?xml version="1.0" encoding="UTF-8"?><Response>${before}<Dial${recordAttributes(input.record)}><Queue>${xml(input.queue)}</Queue></Dial></Response>`;
+}
+
+/** Asks the person who answered a phone to press 1 (so a voicemail box answering does not take the call). */
+export function twimlConfirm(input: { message: string; language: MenuLanguage; action: string }): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><Response>` +
+    `<Gather input="dtmf" numDigits="1" timeout="8" action="${xml(input.action)}" method="POST">${say(input.message, input.language)}</Gather>` +
+    `<Hangup/></Response>`
+  );
 }
 
 export const TWIML_HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;

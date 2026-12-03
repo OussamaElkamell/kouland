@@ -908,7 +908,17 @@
       "callExplain": "{name} ({phone}) is called from this browser, showing the company number. Your microphone and speakers are used.",
       "turnOn": "Turn on",
       "turnOff": "Turn off",
-      "retry": "Try again"
+      "retry": "Try again",
+      "transfer": "Transfer",
+      "transferTitle": "Transfer to",
+      "transferHint": "The caller waits on hold with music while they ring. If nobody answers, the call comes back to you.",
+      "transferDepartments": "Departments",
+      "transferPeople": "People",
+      "transferCancel": "Cancel",
+      "transferNobody": "Nobody else can take calls: give someone phone access (View and edit) first.",
+      "transferring": "Transferring… the caller is on hold.",
+      "transferFailed": "The call could not be transferred.",
+      "transferredBy": "Transferred by {name}"
     },
     "dialer": {
       "newCall": "New call",

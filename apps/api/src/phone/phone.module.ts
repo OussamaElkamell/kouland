@@ -7,6 +7,7 @@ import {
   sendSmsSchema,
   smsListQuerySchema,
   startCallSchema,
+  transferCallSchema,
   updateCallSchema,
   updatePhoneSettingsSchema,
   type BrowserPhone,
@@ -14,6 +15,7 @@ import {
   type Page,
   type PhoneSettings,
   type Sms,
+  type TransferTargets,
 } from "@kouland/contracts";
 import type { z } from "zod";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
@@ -100,6 +102,49 @@ export class TwilioWebhookController {
     return this.phone.recordingNotice();
   }
 
+  /** A transfer: the music the caller hears while waiting in the queue. */
+  @Post("voice/transfer/wait")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  transferWait(@Req() req: Request, @Query("call") call: string): Promise<string> {
+    this.verified(req);
+    return this.phone.holdMusic(call);
+  }
+
+  /** A transfer: the caller left the queue (the call ended, or they hung up while waiting). */
+  @Post("voice/transfer/left")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  transferLeft(@Req() req: Request, @Query("call") call: string): Promise<string> {
+    return this.phone.transferLeft(call, this.verified(req));
+  }
+
+  /** A transfer: a phone or browser rung for it answered. */
+  @Post("voice/transfer/answer")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  transferAnswer(@Req() req: Request, @Query("call") call: string, @Query("user") user: string, @Query("phone") phone: string | undefined): Promise<string> {
+    this.verified(req);
+    return this.phone.transferAnswered(call, user ?? "", phone === "1");
+  }
+
+  /** A transfer: someone on a phone pressed a key to take it. */
+  @Post("voice/transfer/take")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  transferTake(@Req() req: Request, @Query("call") call: string, @Query("user") user: string): Promise<string> {
+    return this.phone.takeTransfer(call, user ?? "", this.verified(req).Digits ?? "");
+  }
+
+  /** A transfer nobody took: the call rings the person who transferred it again. */
+  @Post("voice/transfer/back")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  transferBack(@Req() req: Request, @Query("call") call: string): Promise<string> {
+    this.verified(req);
+    return this.phone.transferBack(call);
+  }
+
   /** One of the phones or browsers rung for an incoming call answered. */
   @Post("voice/answered")
   @HttpCode(200)
@@ -175,6 +220,20 @@ export class CallsController {
   @RequireAccess("PHONE", "EDIT")
   startBrowser(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(startCallSchema)) body: z.output<typeof startCallSchema>): Promise<Call> {
     return this.phone.startBrowserCall(user, body);
+  }
+
+  /** Where an incoming call can be transferred: departments and people who can take calls. */
+  @Get("transfer-targets")
+  @RequireAccess("PHONE", "EDIT")
+  transferTargets(@CurrentUser() user: AuthUser): Promise<TransferTargets> {
+    return this.phone.transferTargets(user);
+  }
+
+  /** Transfers an incoming call in progress: the caller waits with music until the department or person takes it. */
+  @Post(":id/transfer")
+  @RequireAccess("PHONE", "EDIT")
+  transfer(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(transferCallSchema)) body: z.output<typeof transferCallSchema>): Promise<Call> {
+    return this.phone.transfer(user, id, body);
   }
 
   /** Click-to-call: rings the employee's phone, then the customer. */

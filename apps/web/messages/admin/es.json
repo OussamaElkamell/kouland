@@ -908,7 +908,17 @@
       "callExplain": "Se llama a {name} ({phone}) desde este navegador, mostrando el número de la empresa. Se usan tu micrófono y altavoces.",
       "turnOn": "Activar",
       "turnOff": "Desactivar",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "transfer": "Transferir",
+      "transferTitle": "Transferir a",
+      "transferHint": "Quien llama espera con música mientras suenan. Si nadie contesta, la llamada vuelve a usted.",
+      "transferDepartments": "Departamentos",
+      "transferPeople": "Personas",
+      "transferCancel": "Cancelar",
+      "transferNobody": "Nadie más puede atender llamadas: primero dé a alguien acceso al teléfono (Ver y editar).",
+      "transferring": "Transfiriendo… quien llama está en espera.",
+      "transferFailed": "No se pudo transferir la llamada.",
+      "transferredBy": "Transferida por {name}"
     },
     "dialer": {
       "newCall": "Nueva llamada",

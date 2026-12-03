@@ -255,6 +255,21 @@ export const callListQuerySchema = z.object({
 });
 export type CallListQuery = z.input<typeof callListQuerySchema>;
 
+/** GET /calls/transfer-targets: where an incoming call can be transferred. */
+export const transferTargetsSchema = z.object({
+  /** Departments with at least one person who can take calls. */
+  departments: z.array(refSchema),
+  /** People who can take calls (not the person asking). */
+  people: z.array(refSchema),
+});
+export type TransferTargets = z.infer<typeof transferTargetsSchema>;
+
+/** POST /calls/:id/transfer: a department or a person, not both. */
+export const transferCallSchema = z
+  .object({ departmentId: idSchema.nullish(), userId: idSchema.nullish() })
+  .refine((input) => Boolean(input.departmentId) !== Boolean(input.userId), { message: ERROR_CODES.required, path: ["target"] });
+export type TransferCallInput = z.input<typeof transferCallSchema>;
+
 /** POST /calls: rings the employee's own phone, then connects the customer. */
 /** A call to a customer, or to any number typed on the keypad (linked to the customer with that number, if any). */
 export const startCallSchema = z.object({ customerId: idSchema.nullish(), to: phoneSchema });

@@ -14,6 +14,8 @@ import {
   type Sms,
   type smsListQuerySchema,
   type startCallSchema,
+  type transferCallSchema,
+  type TransferTargets,
   type updateCallSchema,
   type updatePhoneSettingsSchema,
 } from "@kouland/contracts";
@@ -29,12 +31,19 @@ import {
   browserVoiceConfig,
   clientIdentity,
   createCall,
+  endCall,
   fetchRecording,
+  redirectCall,
   requireTwilio,
   sendMessage,
   twilioConfig,
+  twimlConfirm,
   twimlDial,
   twimlDialMany,
+  twimlHold,
+  twimlHoldMusic,
+  twimlTakeFromQueue,
+  TWIML_LEAVE_QUEUE,
   twimlMenu,
   twimlNotice,
   twimlSay,
@@ -58,7 +67,23 @@ const VOICEMAIL_MAX_SECONDS = 120;
 const VOICEMAIL_WAIT_MS = 90_000;
 
 /** What the CRM says to callers, in the menu's language. */
-const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => string; invalid: string; nobody: string; voicemail: string; thanks: string; recorded: string }> = {
+/** How long the person who transferred a call has to wait, at most, past the ring time before it comes back to them. */
+const TRANSFER_GRACE_MS = 5_000;
+
+const SPOKEN: Record<
+  MenuLanguage,
+  {
+    option: (label: string, digit: string) => string;
+    invalid: string;
+    nobody: string;
+    voicemail: string;
+    thanks: string;
+    recorded: string;
+    hold: string;
+    transferOffer: (who: string, by: string) => string;
+    transferTaken: string;
+  }
+> = {
   en: {
     option: (label, digit) => `For ${label}, press ${digit}.`,
     invalid: "Sorry, that is not one of the options.",
@@ -66,6 +91,9 @@ const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => s
     voicemail: "No one can take your call right now. Please leave a message after the beep. Press the pound key or hang up when you are done.",
     thanks: "Thank you. Goodbye.",
     recorded: "This call may be recorded.",
+    hold: "Please hold while we transfer your call.",
+    transferOffer: (who, by) => `A call from ${who}, transferred by ${by}. Press 1 to take it.`,
+    transferTaken: "Someone else already took this call. Goodbye.",
   },
   fr: {
     option: (label, digit) => `Pour ${label}, tapez ${digit}.`,
@@ -74,6 +102,9 @@ const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => s
     voicemail: "Personne ne peut prendre votre appel pour le moment. Laissez un message après le bip. Appuyez sur dièse ou raccrochez quand vous avez terminé.",
     thanks: "Merci. Au revoir.",
     recorded: "Cet appel peut être enregistré.",
+    hold: "Veuillez patienter, nous transférons votre appel.",
+    transferOffer: (who, by) => `Un appel de ${who}, transféré par ${by}. Tapez 1 pour le prendre.`,
+    transferTaken: "Quelqu'un d'autre a déjà pris cet appel. Au revoir.",
   },
   es: {
     option: (label, digit) => `Para ${label}, marque ${digit}.`,
@@ -82,12 +113,16 @@ const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => s
     voicemail: "Nadie puede atender su llamada en este momento. Deje un mensaje después del tono. Pulse la tecla almohadilla o cuelgue cuando termine.",
     thanks: "Gracias. Adiós.",
     recorded: "Esta llamada puede ser grabada.",
+    hold: "Por favor, espere mientras transferimos su llamada.",
+    transferOffer: (who, by) => `Una llamada de ${who}, transferida por ${by}. Marque 1 para atenderla.`,
+    transferTaken: "Otra persona ya atendió esta llamada. Adiós.",
   },
 };
 
 /**
  * Who an incoming call rings first: "owner" (the customer's employee, as without a menu), "d:<id>" (a department's
- * members with phone access) or "n:<number>" (a fixed number). Carried in Twilio's callback addresses.
+ * members with phone access), "u:<id>" (one person, with nothing after: a transferred call coming back) or
+ * "n:<number>" (a fixed number). Carried in Twilio's callback addresses.
  */
 type Route = string;
 const OWNER_ROUTE: Route = "owner";
@@ -162,6 +197,9 @@ export type TwilioParams = Record<string, string>;
 @Injectable()
 export class PhoneService {
   private readonly logger = new Logger(PhoneService.name);
+
+  /** Transfers ringing now: the phones and browsers rung (to stop the others once one takes it), and the deadline. */
+  private readonly transfers = new Map<string, { legs: string[]; timer: NodeJS.Timeout }>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -265,6 +303,8 @@ export class PhoneService {
     const { fallbackNumber } = await this.settings();
     const browser = Boolean(browserVoiceConfig());
     const first = await this.firstStep(route, ownerId, browser);
+    // A transferred call coming back rings only the person who transferred it, then voicemail.
+    if (route.startsWith("u:")) return first && first.numbers.length + first.clients.length > 0 ? [first] : [];
     const rungClients = new Set(first?.clients ?? []);
     const rungNumbers = new Set(first?.numbers.map((n) => n.number) ?? []);
     const team = browser ? (await this.notifications.peopleWithAccess("PHONE", "EDIT", null)).filter((id) => !rungClients.has(id)) : [];
@@ -279,6 +319,11 @@ export class PhoneService {
 
   private async firstStep(route: Route, ownerId: string | null, browser: boolean): Promise<RingStep | null> {
     if (route.startsWith("n:")) return { numbers: [{ number: route.slice(2), userId: null }], clients: [] };
+    if (route.startsWith("u:")) {
+      const person = await this.prisma.user.findFirst({ where: { id: route.slice(2), isActive: true }, select: { id: true, phone: true } });
+      if (!person) return null;
+      return { numbers: person.phone ? [{ number: person.phone, userId: person.id }] : [], clients: browser ? [person.id] : [] };
+    }
     if (route.startsWith("d:")) {
       const members = await this.prisma.user.findMany({
         where: {
@@ -408,8 +453,10 @@ export class PhoneService {
 
   /** The phone that was rung answered (or not): end the call or ring the next one. */
   async incomingDialResult(callId: string, step: number, route: Route, params: TwilioParams): Promise<string> {
-    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { id: true, userId: true, fromNumber: true } });
+    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { id: true, userId: true, fromNumber: true, transferRoute: true } });
     if (!call) return TWIML_HANGUP;
+    // The caller was put on hold for a transfer: this <Dial> ended because of it, and the caller is in the queue.
+    if (call.transferRoute) return TWIML_EMPTY;
     if (params.DialCallStatus === "completed") {
       // Who answered was recorded when they did (incomingAnswered).
       await this.prisma.call.update({ where: { id: callId }, data: { status: "COMPLETED", durationSec: Number(params.DialCallDuration) || 0, endedAt: new Date() } });
@@ -502,8 +549,17 @@ export class PhoneService {
 
   /** The caller hung up before anyone answered (Twilio's status callback for the call). */
   async callStatus(params: TwilioParams): Promise<void> {
-    const call = await this.prisma.call.findUnique({ where: { twilioSid: params.CallSid ?? "" }, select: { id: true, status: true, direction: true, voicemailSec: true } });
+    const call = await this.prisma.call.findUnique({
+      where: { twilioSid: params.CallSid ?? "" },
+      select: { id: true, status: true, direction: true, voicemailSec: true, transferById: true },
+    });
     if (!call || call.status !== "RINGING") return;
+    if (call.transferById) {
+      // A transferred call: the caller already spoke with someone. It ends now, whether or not the transfer was taken.
+      this.stopTransfer(call.id);
+      await this.prisma.call.update({ where: { id: call.id }, data: { status: "COMPLETED", durationSec: Number(params.CallDuration) || null, endedAt: new Date(), transferRoute: null } });
+      return;
+    }
     if (call.direction === "INBOUND" && call.voicemailSec === 0) {
       // Offered voicemail: Twilio reports the recording shortly after the hang-up. Wait for it before saying "missed".
       await this.prisma.call.update({ where: { id: call.id }, data: { status: "MISSED", endedAt: new Date() } });
@@ -621,6 +677,188 @@ export class PhoneService {
       data: { status: answered ? "COMPLETED" : params.DialCallStatus === "failed" ? "FAILED" : "MISSED", durationSec: answered ? Number(params.DialCallDuration) || 0 : null, endedAt: new Date() },
     });
     return TWIML_HANGUP;
+  }
+
+  // ---- Transfers (incoming calls) ----
+
+  /** Who a call can be transferred to: departments with someone who can take calls, and the people who can. */
+  async transferTargets(user: AuthUser): Promise<TransferTargets> {
+    const canTakeCalls: Prisma.UserWhereInput = { isActive: true, OR: [{ role: "ADMIN" }, { permissions: { some: { area: "PHONE", level: { in: ["EDIT", "MANAGE"] } } } }] };
+    const [departments, people] = await Promise.all([
+      this.prisma.department.findMany({
+        where: { isActive: true, members: { some: { user: canTakeCalls } } },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true, name: true },
+      }),
+      this.prisma.user.findMany({ where: { ...canTakeCalls, id: { not: user.id } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    ]);
+    return { departments, people };
+  }
+
+  /**
+   * Transfers an incoming call the person is on: the caller hears "Please hold…" then music, while the department's
+   * members (or the person) ring; the first to take it is connected to the caller. Nobody within the ring time: the
+   * call rings the person who transferred it again, then voicemail.
+   */
+  async transfer(user: AuthUser, id: string, input: z.output<typeof transferCallSchema>): Promise<Call> {
+    const config = requireTwilio();
+    const call = await this.prisma.call.findFirst({
+      where: { id, ...this.visibleCalls(user) },
+      select: { id: true, twilioSid: true, direction: true, status: true, userId: true, fromNumber: true, transferRoute: true, customer: { select: { id: true, displayName: true } } },
+    });
+    if (!call) throw notFound("Call");
+    if (call.direction !== "INBOUND" || call.status !== "RINGING" || call.twilioSid.startsWith("pending:")) throw new BadRequestException("Only an incoming call in progress can be transferred.");
+    if (call.userId !== user.id && user.role !== "ADMIN") throw new ForbiddenException("Only the person on the call can transfer it.");
+    if (call.transferRoute) throw new BadRequestException("This call is already being transferred.");
+
+    const route: Route = input.departmentId ? `d:${input.departmentId}` : `u:${input.userId}`;
+    const browser = Boolean(browserVoiceConfig());
+    const target = await this.firstStep(route, null, browser);
+    // Not the person transferring: they are about to leave the call.
+    const numbers = (target?.numbers ?? []).filter((n) => n.userId !== user.id);
+    const clients = (target?.clients ?? []).filter((c) => c !== user.id);
+    if (numbers.length + clients.length === 0) {
+      throw new BadRequestException({ statusCode: 400, message: "Nobody there can take the call right now (no phone number, and calls in the browser are off).", fieldErrors: { target: ["nobody"] } });
+    }
+
+    const me = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true } });
+    await this.prisma.call.update({ where: { id: call.id }, data: { transferRoute: route, transferById: user.id, transferStartedAt: new Date(), transferTakenAt: null } });
+    const { language } = await this.menu();
+    const queue = this.queueName(call.id);
+    try {
+      // The caller leaves the conversation (which ends the person's side) and waits in the queue with music.
+      await redirectCall(config, call.twilioSid, {
+        twiml: twimlHold({
+          message: SPOKEN[language].hold,
+          language,
+          queue,
+          waitUrl: this.url(`voice/transfer/wait?call=${encodeURIComponent(call.id)}`),
+          action: this.url(`voice/transfer/left?call=${encodeURIComponent(call.id)}`),
+        }),
+      });
+    } catch (error) {
+      await this.prisma.call.update({ where: { id: call.id }, data: { transferRoute: null, transferById: null, transferStartedAt: null } });
+      throw error;
+    }
+
+    const { ringSeconds } = await this.settings();
+    const answerUrl = (userId: string | null, phone: boolean) =>
+      this.url(`voice/transfer/answer?call=${encodeURIComponent(call.id)}&user=${encodeURIComponent(userId ?? "")}${phone ? "&phone=1" : ""}`);
+    const shown = new URLSearchParams({
+      callId: call.id,
+      from: call.fromNumber,
+      customerId: call.customer?.id ?? "",
+      customerName: call.customer?.displayName ?? "",
+      transferredBy: me.name,
+    }).toString();
+    const legs = await Promise.all([
+      ...numbers.map((n) => createCall(config, { to: n.number, url: answerUrl(n.userId, true), timeout: ringSeconds }).catch((e) => this.legFailed(e))),
+      ...clients.map((userId) =>
+        // The browser shows who calls from the parameters after "?"; ring without them if Twilio refuses them.
+        createCall(config, { to: `client:${clientIdentity(userId)}?${shown}`, url: answerUrl(userId, false), timeout: ringSeconds })
+          .catch(() => createCall(config, { to: `client:${clientIdentity(userId)}`, url: answerUrl(userId, false), timeout: ringSeconds }))
+          .catch((e) => this.legFailed(e)),
+      ),
+    ]);
+    const timer = setTimeout(() => void this.transferNotTaken(call.id).catch((e) => this.logger.warn(`Transfer fallback failed: ${String(e)}`)), ringSeconds * 1000 + TRANSFER_GRACE_MS);
+    timer.unref();
+    this.transfers.set(call.id, { legs: legs.flatMap((leg) => (leg ? [leg.sid] : [])), timer });
+    return toCall(await this.prisma.call.findUniqueOrThrow({ where: { id: call.id }, select: CALL_SELECT }));
+  }
+
+  private legFailed(error: unknown): null {
+    this.logger.warn(`Could not ring someone for a transfer: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+
+  private queueName(callId: string): string {
+    return `transfer_${callId}`;
+  }
+
+  /**
+   * The waiting caller's music, asked again each time the track ends. Also a safety net: if the transfer's time is up
+   * and nobody took it (the server restarted and lost its timer), the caller leaves the queue and the call comes back.
+   */
+  async holdMusic(callId: string): Promise<string> {
+    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { transferRoute: true, transferStartedAt: true } });
+    if (!call?.transferRoute) return TWIML_LEAVE_QUEUE;
+    const { ringSeconds } = await this.settings();
+    const late = call.transferStartedAt && Date.now() - call.transferStartedAt.getTime() > ringSeconds * 1000 + TRANSFER_GRACE_MS * 6;
+    if (late && !this.transfers.has(callId)) {
+      await this.prisma.call.updateMany({ where: { id: callId, transferTakenAt: null }, data: { transferRoute: null } });
+      return TWIML_LEAVE_QUEUE;
+    }
+    return twimlHoldMusic();
+  }
+
+  /** The caller left the queue: taken out by the safety net ("leave") rings the person back; otherwise the call ended. */
+  async transferLeft(callId: string, params: TwilioParams): Promise<string> {
+    if (params.QueueResult !== "leave") return TWIML_HANGUP;
+    this.stopTransfer(callId);
+    return this.transferBack(callId);
+  }
+
+  /** Someone answered a phone or browser rung for a transfer: a phone first confirms with 1, a browser takes it. */
+  async transferAnswered(callId: string, userId: string, phone: boolean): Promise<string> {
+    const call = await this.prisma.call.findUnique({
+      where: { id: callId },
+      select: { fromNumber: true, transferRoute: true, transferTakenAt: true, transferById: true, customer: { select: { displayName: true } } },
+    });
+    const { language } = await this.menu();
+    if (!call?.transferRoute || call.transferTakenAt) return twimlSay(SPOKEN[language].transferTaken, language);
+    if (!phone) return this.takeTransfer(callId, userId);
+    const who = call.customer?.displayName ?? call.fromNumber.replace(/(\d)/g, "$1 ").trim();
+    const by = call.transferById ? await this.prisma.user.findUnique({ where: { id: call.transferById }, select: { name: true } }) : null;
+    return twimlConfirm({
+      message: SPOKEN[language].transferOffer(who, by?.name ?? "a colleague"),
+      language,
+      action: this.url(`voice/transfer/take?call=${encodeURIComponent(callId)}&user=${encodeURIComponent(userId)}`),
+    });
+  }
+
+  /** Takes the transferred call, unless someone else did first: the caller is connected, the others stop ringing. */
+  async takeTransfer(callId: string, userId: string, digits?: string): Promise<string> {
+    const { language } = await this.menu();
+    if (digits !== undefined && digits !== "1") return TWIML_HANGUP;
+    const person = userId ? await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } }) : null;
+    const { count } = await this.prisma.call.updateMany({
+      where: { id: callId, transferRoute: { not: null }, transferTakenAt: null },
+      data: { transferTakenAt: new Date(), transferRoute: null, userId: person?.id ?? null },
+    });
+    if (count === 0) return twimlSay(SPOKEN[language].transferTaken, language);
+    await this.prisma.activity.updateMany({ where: { callId }, data: { userId: person?.id ?? null } });
+    this.stopTransfer(callId, true);
+    const { recordCalls } = await this.settings();
+    return twimlTakeFromQueue({ queue: this.queueName(callId), record: recordCalls ? this.recordingCallback(callId) : undefined });
+  }
+
+  /** Stops waiting: the deadline, and (once someone took the call) the phones and browsers still ringing. */
+  private stopTransfer(callId: string, cancelLegs = true): void {
+    const pending = this.transfers.get(callId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this.transfers.delete(callId);
+    const config = twilioConfig();
+    if (!cancelLegs || !config) return;
+    // The one who took it is in progress, so "canceled" does not touch them; the others stop ringing.
+    for (const sid of pending.legs) void endCall(config, sid, "canceled").catch(() => undefined);
+  }
+
+  /** Nobody took the transferred call in time: it rings the person who transferred it again, then voicemail. */
+  private async transferNotTaken(callId: string): Promise<void> {
+    this.stopTransfer(callId);
+    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { twilioSid: true, transferRoute: true, transferTakenAt: true } });
+    if (!call?.transferRoute || call.transferTakenAt) return;
+    await this.prisma.call.update({ where: { id: callId }, data: { transferRoute: null } });
+    await redirectCall(requireTwilio(), call.twilioSid, { url: this.url(`voice/transfer/back?call=${encodeURIComponent(callId)}`) });
+  }
+
+  /** The transferred call comes back to the person who transferred it (then voicemail). */
+  async transferBack(callId: string): Promise<string> {
+    const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { id: true, fromNumber: true, transferById: true } });
+    if (!call) return TWIML_HANGUP;
+    if (!call.transferById) return this.noAnswer(call.id);
+    return this.ring(call.id, null, 0, call.fromNumber, `u:${call.transferById}`);
   }
 
   // ---- Call log ----

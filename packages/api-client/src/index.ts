@@ -1,6 +1,7 @@
 import {
   activitySchema,
   callSchema,
+  transferTargetsSchema,
   customerEmailsSchema,
   applicationDetailSchema,
   employeeDetailSchema,
@@ -57,6 +58,7 @@ import {
   type SmsListQuery,
   type StartCallInput,
   type UpdateCallInput,
+  type TransferCallInput,
   type UpdateIntegrationInput,
   type UpdatePhoneSettingsInput,
   apiErrorSchema,
@@ -369,6 +371,9 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       update: (id: string, input: UpdateCallInput) => request("PATCH", `/calls/${id}`, callSchema, { json: input }),
       /** Address of a call's voicemail (MP3), for an <audio> player (not fetched). */
       voicemailUrl: (id: string) => `${root}/calls/${id}/voicemail`,
+      transferTargets: () => request("GET", "/calls/transfer-targets", transferTargetsSchema),
+      /** Puts the caller on hold with music and rings the department or person; the first to answer takes it. */
+      transfer: (id: string, input: TransferCallInput) => request("POST", `/calls/${id}/transfer`, callSchema, { json: input }),
       /** Address of a call's recording (MP3), for an <audio> player (not fetched). */
       recordingUrl: (id: string) => `${root}/calls/${id}/recording`,
     },

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { Call as TwilioCall, Device } from "@twilio/voice-sdk";
+import type { TransferTargets } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
 import { useCan } from "@/admin/session";
 import { api } from "@/lib/api";
@@ -26,6 +27,10 @@ interface ActiveCall {
   customerId: string | null;
   since: number | null;
   muted: boolean;
+  /** The CRM's call (incoming calls rung by the CRM): needed to transfer it. */
+  callId: string | null;
+  /** A transferred call: who transferred it. */
+  transferredBy: string | null;
 }
 
 interface BrowserPhoneContext {
@@ -153,6 +158,8 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
           customerId: params.get("customerId") || null,
           since: null,
           muted: false,
+          callId: params.get("callId") || null,
+          transferredBy: params.get("transferredBy") || null,
         });
         follow(call);
       });
@@ -209,7 +216,7 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
       if (!device.current || current.current) return;
       const row = await api.calls.startBrowser({ customerId: customer.id, to: customer.phone });
       // A typed number may turn out to be a customer's: the CRM links it.
-      setActive({ direction: "out", state: "connecting", name: row.customer?.name ?? customer.name, number: row.toNumber, customerId: row.customer?.id ?? customer.id, since: null, muted: false });
+      setActive({ direction: "out", state: "connecting", name: row.customer?.name ?? customer.name, number: row.toNumber, customerId: row.customer?.id ?? customer.id, since: null, muted: false, callId: row.id, transferredBy: null });
       try {
         follow(await device.current.connect({ params: { callId: row.id } }));
       } catch (e) {
@@ -248,6 +255,7 @@ function CallPanel({ call, actions }: { call: ActiveCall; actions: { current: Tw
     return () => clearInterval(timer);
   }, [call.state]);
 
+  const [transferring, setTransferring] = useState(false);
   const seconds = call.since ? Math.floor((Date.now() - call.since) / 1000) : 0;
   const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const ringing = call.direction === "in" && call.state === "ringing";
@@ -272,6 +280,7 @@ function CallPanel({ call, actions }: { call: ActiveCall; actions: { current: Tw
           <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">{label}</p>
           <p className="truncate font-display text-lg font-bold">{call.name ?? t("unknownCaller")}</p>
           <p className="truncate text-sm text-text-muted">{call.number}</p>
+          {call.transferredBy && <p className="truncate text-xs font-semibold text-text-muted">{t("transferredBy", { name: call.transferredBy })}</p>}
           {call.customerId && (
             <Link href={`/admin/customers/${call.customerId}`} className="text-xs font-semibold text-brand-text hover:underline">
               {t("openCustomer")}
@@ -279,6 +288,7 @@ function CallPanel({ call, actions }: { call: ActiveCall; actions: { current: Tw
           )}
         </div>
       </div>
+      {transferring && call.callId && <TransferPicker callId={call.callId} onClose={() => setTransferring(false)} />}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         {ringing ? (
           <>
@@ -295,12 +305,90 @@ function CallPanel({ call, actions }: { call: ActiveCall; actions: { current: Tw
             <button type="button" className="btn btn-outline btn-sm" onClick={() => actions.current?.mute(!call.muted)} aria-pressed={call.muted} disabled={call.state !== "open"}>
               {call.muted ? t("unmute") : t("mute")}
             </button>
+            {call.direction === "in" && call.callId && call.state === "open" && !transferring && (
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setTransferring(true)}>
+                {t("transfer")}
+              </button>
+            )}
             <button type="button" className="btn btn-primary btn-sm" onClick={() => actions.current?.disconnect()}>
               {t("hangUp")}
             </button>
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Where to transfer the call: a department or a person. Once chosen, the caller waits on hold with music and this
+ * call ends here (the CRM says who takes it, or brings it back if nobody does).
+ */
+function TransferPicker({ callId, onClose }: { callId: string; onClose: () => void }) {
+  const t = useTranslations("phone.browser");
+  const [targets, setTargets] = useState<TransferTargets | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    api.calls
+      .transferTargets()
+      .then(setTargets)
+      .catch((e: Error) => setError(e.message));
+  }, []);
+
+  async function send(target: { departmentId: string } | { userId: string }) {
+    setSending(true);
+    setError(null);
+    try {
+      await api.calls.transfer(callId, target);
+      // The caller is now on hold: Twilio ends this browser's side of the call, which closes the panel.
+    } catch (e) {
+      setError((e as Error).message || t("transferFailed"));
+      setSending(false);
+    }
+  }
+
+  const empty = targets && targets.departments.length === 0 && targets.people.length === 0;
+  return (
+    <div className="mt-3 rounded-xl border bg-surface p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{t("transferTitle")}</p>
+        <button type="button" className="text-xs font-semibold text-text-muted hover:underline" onClick={onClose} disabled={sending}>
+          {t("transferCancel")}
+        </button>
+      </div>
+      <p className="mb-2 text-xs text-text-muted">{t("transferHint")}</p>
+      {error && <p className="mb-2 text-xs font-semibold text-error">{error}</p>}
+      {!targets && !error && <p className="text-xs text-text-muted">…</p>}
+      {empty && <p className="text-xs text-text-muted">{t("transferNobody")}</p>}
+      <div className="flex max-h-56 flex-col gap-3 overflow-y-auto">
+        {targets && targets.departments.length > 0 && (
+          <div>
+            <p className="eyebrow mb-1">{t("transferDepartments")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {targets.departments.map((d) => (
+                <button key={d.id} type="button" className="btn btn-outline btn-sm" disabled={sending} onClick={() => void send({ departmentId: d.id })}>
+                  {d.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {targets && targets.people.length > 0 && (
+          <div>
+            <p className="eyebrow mb-1">{t("transferPeople")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {targets.people.map((p) => (
+                <button key={p.id} type="button" className="btn btn-outline btn-sm" disabled={sending} onClick={() => void send({ userId: p.id })}>
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      {sending && <p className="mt-2 text-xs font-semibold text-text-muted">{t("transferring")}</p>}
     </div>
   );
 }
