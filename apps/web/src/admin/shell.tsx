@@ -152,7 +152,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)] print:block print:bg-white">
-      <aside className="sticky top-0 hidden h-screen border-r bg-bg-alt lg:block print:!hidden">{sidebar}</aside>
+      <aside className="sticky top-0 z-40 hidden h-screen border-r bg-bg-alt lg:block print:!hidden">{sidebar}</aside>
 
       {/* Phone and tablet: top bar with a menu button, sidebar as a drawer. */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-bg-alt/95 px-4 py-3 backdrop-blur lg:hidden print:!hidden">
