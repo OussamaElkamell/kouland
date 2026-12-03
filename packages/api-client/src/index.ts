@@ -361,6 +361,8 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       update: (id: string, input: UpdateCallInput) => request("PATCH", `/calls/${id}`, callSchema, { json: input }),
       /** Address of a call's voicemail (MP3), for an <audio> player (not fetched). */
       voicemailUrl: (id: string) => `${root}/calls/${id}/voicemail`,
+      /** Address of a call's recording (MP3), for an <audio> player (not fetched). */
+      recordingUrl: (id: string) => `${root}/calls/${id}/recording`,
     },
     sms: {
       list: (query?: SmsListQuery) => request("GET", `/sms${queryString(query)}`, pageOf(smsSchema)),

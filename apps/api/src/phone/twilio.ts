@@ -9,6 +9,7 @@ import { safeEqual } from "../common/secrets";
  *   Messages: https://www.twilio.com/docs/messaging/api/message-resource
  *   <Dial>:   https://www.twilio.com/docs/voice/twiml/dial
  *   Menu:     https://www.twilio.com/docs/voice/twiml/gather and https://www.twilio.com/docs/voice/twiml/record
+ *   Recording: https://www.twilio.com/docs/voice/twiml/dial#record
  *   Security: https://www.twilio.com/docs/usage/security
  *   Browser:  https://www.twilio.com/docs/voice/sdks/javascript and https://www.twilio.com/docs/iam/access-tokens
  * Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER (the company number, +1…). Calls in the browser
@@ -139,8 +140,20 @@ export function sendMessage(config: TwilioConfig, input: { to: string; body: str
 
 const xml = (value: string) => value.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]!);
 
-export function twimlDial(input: { number: string; action: string; timeout: number; callerId: string }): string {
-  return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="${input.timeout}" action="${xml(input.action)}" method="POST" callerId="${xml(input.callerId)}"><Number>${xml(input.number)}</Number></Dial></Response>`;
+/**
+ * Records both sides of a <Dial> from the moment someone answers (one channel each); Twilio posts the saved
+ * recording to `callback`.
+ */
+const recordAttributes = (callback: string | undefined) =>
+  callback ? ` record="record-from-answer-dual" recordingStatusCallback="${xml(callback)}" recordingStatusCallbackMethod="POST" recordingStatusCallbackEvent="completed"` : "";
+
+/**
+ * Rings one number. `answerUrl` runs on the called person's side when they answer, before the two are connected
+ * (the recording notice). `record` records the conversation (see recordAttributes).
+ */
+export function twimlDial(input: { number: string; action: string; timeout: number; callerId: string; answerUrl?: string; record?: string }): string {
+  const number = input.answerUrl ? `<Number url="${xml(input.answerUrl)}" method="POST">${xml(input.number)}</Number>` : `<Number>${xml(input.number)}</Number>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="${input.timeout}" action="${xml(input.action)}" method="POST" callerId="${xml(input.callerId)}"${recordAttributes(input.record)}>${number}</Dial></Response>`;
 }
 
 /**
@@ -153,6 +166,9 @@ export function twimlDialMany(input: {
   action: string;
   timeout: number;
   callerId: string;
+  /** Read to the caller before it rings (the recording notice). */
+  notice?: { message: string; language: MenuLanguage };
+  record?: string;
 }): string {
   const numbers = input.numbers.map((n) => `<Number url="${xml(n.url)}" method="POST">${xml(n.number)}</Number>`);
   const clients = input.clients.map(
@@ -161,7 +177,8 @@ export function twimlDialMany(input: {
         .map(([name, value]) => `<Parameter name="${xml(name)}" value="${xml(value)}"/>`)
         .join("")}</Client>`,
   );
-  return `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="${input.timeout}" action="${xml(input.action)}" method="POST" callerId="${xml(input.callerId)}">${[...numbers, ...clients].slice(0, 10).join("")}</Dial></Response>`;
+  const notice = input.notice ? say(input.notice.message, input.notice.language) : "";
+  return `<?xml version="1.0" encoding="UTF-8"?><Response>${notice}<Dial timeout="${input.timeout}" action="${xml(input.action)}" method="POST" callerId="${xml(input.callerId)}"${recordAttributes(input.record)}>${[...numbers, ...clients].slice(0, 10).join("")}</Dial></Response>`;
 }
 
 /** Amazon Polly voices Twilio offers for each menu language. */
@@ -176,6 +193,11 @@ const say = (message: string, language: MenuLanguage) =>
 
 export function twimlSay(message: string, language: MenuLanguage = "en"): string {
   return `<?xml version="1.0" encoding="UTF-8"?><Response>${say(message, language)}<Hangup/></Response>`;
+}
+
+/** Reads `message` and ends without hanging up: for the called person's side of a <Dial>, which is then connected. */
+export function twimlNotice(message: string, language: MenuLanguage = "en"): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response>${say(message, language)}</Response>`;
 }
 
 /**

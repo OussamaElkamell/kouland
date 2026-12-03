@@ -773,6 +773,8 @@
     "fallbackNumberHint": "Le téléphone de l'accueil ou d'un responsable, au format international.",
     "ringSeconds": "Durée de sonnerie (secondes)",
     "ringSecondsHint": "Durée pendant laquelle chaque téléphone sonne avant de passer au suivant. Entre 10 et 60.",
+    "recordCalls": "Enregistrer les appels",
+    "recordCallsHint": "Les deux côtés de chaque appel décroché sont enregistrés, entrants et sortants, et peuvent être écoutés sur l'appel dans le CRM par ceux qui le voient. Les appelants entendent d'abord « Cet appel peut être enregistré », comme les clients que vous appelez quand ils décrochent (dans la langue du menu téléphonique). Les enregistrements sont conservés dans votre compte Twilio.",
     "browserTitle": "Appels dans le navigateur",
     "browserOnHint": "Chaque employé l’active en bas du menu. Son navigateur sonne alors avec son téléphone, le tour du numéro par défaut fait aussi sonner les navigateurs de tous ceux qui ont accès au téléphone (Voir et modifier), et le bouton Appeler appelle depuis le navigateur.",
     "browserOffHint": "Non configuré. Dans Twilio, créez une clé API et une TwiML App dont l’adresse vocale est celle ci-dessous, puis définissez TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET et TWILIO_TWIML_APP_SID sur le serveur.",
@@ -810,7 +812,7 @@
       "noDepartments": "Aucun département pour l'instant : créez-les dans Paramètres → Départements, ou utilisez des numéros.",
       "preview": "Les appelants entendent",
       "voicemail": "Messagerie vocale quand personne ne répond",
-      "voicemailHint": "L'appelant peut laisser un message de 2 minutes maximum. Il apparaît sur l'appel dans le CRM, avec une notification aux personnes qui auraient répondu. Les appels ne sont pas enregistrés autrement.",
+      "voicemailHint": "L'appelant peut laisser un message de 2 minutes maximum. Il apparaît sur l'appel dans le CRM, avec une notification aux personnes qui auraient répondu.",
       "voicemailPrompt": "Message de la messagerie",
       "voicemailPromptHint": "Laissez vide pour le message standard (« Personne ne peut prendre votre appel pour le moment. Laissez un message après le bip… »)."
     }
@@ -927,7 +929,9 @@
       "fromNumberAny": "D’après le numéro"
     },
     "voicemail": "Message vocal ({duration})",
-    "voicemailDownload": "Télécharger le message vocal"
+    "voicemailDownload": "Télécharger le message vocal",
+    "recording": "Enregistrement ({duration})",
+    "recordingDownload": "Télécharger l'enregistrement"
   },
   "email": {
     "title": "E-mails",

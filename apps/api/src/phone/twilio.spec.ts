@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { BadGatewayException } from "@nestjs/common";
-import { clientIdentity, fetchRecording, twimlDialMany, twimlMenu, twimlSay, twimlVoicemail, userIdFromClient, voiceAccessToken } from "./twilio";
+import { clientIdentity, fetchRecording, twimlDial, twimlDialMany, twimlMenu, twimlNotice, twimlSay, twimlVoicemail, userIdFromClient, voiceAccessToken } from "./twilio";
 
 const config = {
   accountSid: "AC123",
@@ -71,5 +71,34 @@ describe("phone menu and voicemail TwiML", () => {
 
   it("only downloads recordings from Twilio", async () => {
     await expect(fetchRecording(config, "https://evil.example/recording")).rejects.toBeInstanceOf(BadGatewayException);
+  });
+});
+
+describe("call recording TwiML", () => {
+  it("reads the notice before ringing and records both sides from the answer", () => {
+    const xml = twimlDialMany({
+      numbers: [{ number: "+19185550123", url: "https://api.example.com/answered" }],
+      clients: [],
+      action: "https://api.example.com/dial",
+      timeout: 20,
+      callerId: "+18445264621",
+      notice: { message: "Cet appel peut être enregistré.", language: "fr" },
+      record: "https://api.example.com/recording?call=c1",
+    });
+    expect(xml.indexOf("<Say")).toBeLessThan(xml.indexOf("<Dial"));
+    expect(xml).toContain('language="fr-FR"');
+    expect(xml).toContain('record="record-from-answer-dual" recordingStatusCallback="https://api.example.com/recording?call=c1"');
+  });
+
+  it("does not record or announce when recording is off", () => {
+    const xml = twimlDial({ number: "+19185550123", action: "https://api.example.com/dial", timeout: 30, callerId: "+18445264621" });
+    expect(xml).not.toContain("record=");
+    expect(xml).toContain("<Number>+19185550123</Number>");
+  });
+
+  it("plays the notice to the customer when they answer, then connects without hanging up", () => {
+    const xml = twimlDial({ number: "+19185550123", action: "a", timeout: 30, callerId: "+1", answerUrl: "https://api.example.com/notice", record: "https://api.example.com/rec" });
+    expect(xml).toContain('<Number url="https://api.example.com/notice" method="POST">+19185550123</Number>');
+    expect(twimlNotice("This call may be recorded.")).not.toContain("<Hangup");
   });
 });

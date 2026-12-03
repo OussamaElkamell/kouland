@@ -773,6 +773,8 @@
     "fallbackNumberHint": "El teléfono de recepción o de un responsable, en formato internacional.",
     "ringSeconds": "Tiempo de timbre (segundos)",
     "ringSecondsHint": "Cuánto suena cada teléfono antes de pasar al siguiente. Entre 10 y 60.",
+    "recordCalls": "Grabar las llamadas",
+    "recordCallsHint": "Se graban ambos lados de cada llamada contestada, entrantes y salientes, y quien vea la llamada en el CRM puede escucharla. Quien llama oye primero «Esta llamada puede ser grabada», igual que los clientes a quienes llama cuando contestan (en el idioma del menú telefónico). Las grabaciones se guardan en su cuenta de Twilio.",
     "browserTitle": "Llamadas en el navegador",
     "browserOnHint": "Cada empleado lo activa al final del menú. Su navegador suena junto con su teléfono, el turno del número predeterminado también hace sonar los navegadores de todos los que tienen acceso al teléfono (Ver y editar), y el botón Llamar llama desde el navegador.",
     "browserOffHint": "No configurado. En Twilio, crea una clave API y una TwiML App cuya dirección de voz sea la de abajo, y define TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET y TWILIO_TWIML_APP_SID en el servidor.",
@@ -810,7 +812,7 @@
       "noDepartments": "Aún no hay departamentos: créelos en Configuración → Departamentos, o use números.",
       "preview": "Quien llama oye",
       "voicemail": "Buzón de voz cuando nadie contesta",
-      "voicemailHint": "Quien llama puede dejar un mensaje de hasta 2 minutos. Aparece en la llamada en el CRM, con una notificación a quienes habrían contestado. Las llamadas no se graban en ningún otro caso.",
+      "voicemailHint": "Quien llama puede dejar un mensaje de hasta 2 minutos. Aparece en la llamada en el CRM, con una notificación a quienes habrían contestado.",
       "voicemailPrompt": "Mensaje del buzón",
       "voicemailPromptHint": "Déjelo vacío para el mensaje estándar («Nadie puede atender su llamada en este momento. Deje un mensaje después del tono…»)."
     }
@@ -927,7 +929,9 @@
       "fromNumberAny": "Según el número"
     },
     "voicemail": "Mensaje de voz ({duration})",
-    "voicemailDownload": "Descargar el mensaje de voz"
+    "voicemailDownload": "Descargar el mensaje de voz",
+    "recording": "Grabación ({duration})",
+    "recordingDownload": "Descargar la grabación"
   },
   "email": {
     "title": "Correos",

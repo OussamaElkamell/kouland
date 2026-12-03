@@ -19,12 +19,14 @@ export default function PhoneSettingsPage() {
   const form = useSubmit();
   const [fallbackNumber, setFallbackNumber] = useState("");
   const [ringSeconds, setRingSeconds] = useState("20");
+  const [recordCalls, setRecordCalls] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (!settings.data) return;
     setFallbackNumber(settings.data.fallbackNumber ?? "");
     setRingSeconds(String(settings.data.ringSeconds));
+    setRecordCalls(settings.data.recordCalls);
   }, [settings.data]);
 
   if (!isAdmin) return <ErrorNotice message={t("adminOnly")} />;
@@ -35,7 +37,7 @@ export default function PhoneSettingsPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
-    const next = await form.submit(() => api.phoneSettings.update({ fallbackNumber, ringSeconds: Number(ringSeconds) }));
+    const next = await form.submit(() => api.phoneSettings.update({ fallbackNumber, ringSeconds: Number(ringSeconds), recordCalls }));
     if (next) {
       settings.setData(next);
       setSaved(true);
@@ -107,6 +109,13 @@ export default function PhoneSettingsPage() {
           <Field htmlFor="ring-seconds" label={t("ringSeconds")} hint={t("ringSecondsHint")} error={form.errorFor("ringSeconds")}>
             <Input id="ring-seconds" type="number" min={10} max={60} value={ringSeconds} onChange={(e) => setRingSeconds(e.target.value)} invalid={!!form.errorFor("ringSeconds")} />
           </Field>
+          <div className="flex flex-col gap-1 border-t pt-4">
+            <label className="checkbox-row text-sm font-semibold">
+              <input type="checkbox" checked={recordCalls} onChange={(e) => setRecordCalls(e.target.checked)} />
+              {t("recordCalls")}
+            </label>
+            <p className="field-hint">{t("recordCallsHint")}</p>
+          </div>
           <div className="flex items-center justify-end gap-3">
             {saved && <span className="text-sm text-success">{tc("saved")}</span>}
             <button type="submit" className="btn btn-primary btn-sm" disabled={form.pending}>

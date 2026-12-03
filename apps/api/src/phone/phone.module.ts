@@ -84,6 +84,22 @@ export class TwilioWebhookController {
     await this.phone.voicemailSaved(call, this.verified(req));
   }
 
+  /** Twilio saved the recording of an answered call (call recording on). */
+  @Post("voice/recording")
+  @HttpCode(204)
+  async recording(@Req() req: Request, @Query("call") call: string): Promise<void> {
+    await this.phone.recordingSaved(call, this.verified(req));
+  }
+
+  /** Read to a customer called from the CRM when they answer: "This call may be recorded". */
+  @Post("voice/notice")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  notice(@Req() req: Request): Promise<string> {
+    this.verified(req);
+    return this.phone.recordingNotice();
+  }
+
   /** One of the phones or browsers rung for an incoming call answered. */
   @Post("voice/answered")
   @HttpCode(200)
@@ -104,7 +120,7 @@ export class TwilioWebhookController {
   @Post("outbound")
   @HttpCode(200)
   @Header("Content-Type", "text/xml")
-  outbound(@Req() req: Request, @Query("call") call: string, @Query("to") to: string): string {
+  outbound(@Req() req: Request, @Query("call") call: string, @Query("to") to: string): Promise<string> {
     this.verified(req);
     return this.phone.outboundAnswered(call, to);
   }
@@ -172,12 +188,14 @@ export class CallsController {
   @Get(":id/voicemail")
   @RequireAccess("PHONE", "VIEW")
   async voicemail(@CurrentUser() user: AuthUser, @Param("id") id: string, @Res() res: Response): Promise<void> {
-    const audio = await this.phone.voicemailAudio(user, id);
-    res.setHeader("Content-Type", "audio/mpeg");
-    res.setHeader("Cache-Control", "private, max-age=3600");
-    const length = audio.headers.get("content-length");
-    if (length) res.setHeader("Content-Length", length);
-    Readable.fromWeb(audio.body as unknown as import("node:stream/web").ReadableStream).pipe(res);
+    streamAudio(await this.phone.voicemailAudio(user, id), res);
+  }
+
+  /** The recording of an answered call (call recording on), as MP3 streamed from Twilio. */
+  @Get(":id/recording")
+  @RequireAccess("PHONE", "VIEW")
+  async recording(@CurrentUser() user: AuthUser, @Param("id") id: string, @Res() res: Response): Promise<void> {
+    streamAudio(await this.phone.recordingAudio(user, id), res);
   }
 
   @Patch(":id")
@@ -185,6 +203,14 @@ export class CallsController {
   update(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(updateCallSchema)) body: z.output<typeof updateCallSchema>): Promise<Call> {
     return this.phone.updateCall(user, id, body);
   }
+}
+
+function streamAudio(audio: globalThis.Response, res: Response): void {
+  res.setHeader("Content-Type", "audio/mpeg");
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  const length = audio.headers.get("content-length");
+  if (length) res.setHeader("Content-Length", length);
+  Readable.fromWeb(audio.body as unknown as import("node:stream/web").ReadableStream).pipe(res);
 }
 
 @Controller("sms")

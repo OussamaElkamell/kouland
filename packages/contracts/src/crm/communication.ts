@@ -205,6 +205,8 @@ export const phoneSettingsSchema = z.object({
   /** Calls in the browser are set up (Twilio API key and TwiML App). */
   browserCalls: z.boolean(),
   menu: phoneMenuSchema,
+  /** Answered calls are recorded (both sides), and callers hear "This call may be recorded". */
+  recordCalls: z.boolean(),
   /** The TwiML App's "Voice configuration" address. */
   browserVoiceUrl: z.string(),
 });
@@ -215,6 +217,8 @@ export const updatePhoneSettingsSchema = z.object({
   fallbackNumber: optionalPhone,
   ringSeconds: z.coerce.number().int().min(10, ERROR_CODES.invalid).max(60, ERROR_CODES.invalid).default(20),
   menu: phoneMenuSchema.optional(),
+  /** Left out: unchanged. */
+  recordCalls: z.boolean().optional(),
 });
 export type UpdatePhoneSettingsInput = z.input<typeof updatePhoneSettingsSchema>;
 
@@ -238,6 +242,8 @@ export const callSchema = z.object({
   endedAt: z.string().nullable(),
   /** Seconds of the voicemail the caller left, played from GET /calls/:id/voicemail; null when none. */
   voicemailSec: z.number().int().nullable(),
+  /** Seconds of the call's recording (call recording on), played from GET /calls/:id/recording; null when none. */
+  recordingSec: z.number().int().nullable(),
 });
 export type Call = z.infer<typeof callSchema>;
 

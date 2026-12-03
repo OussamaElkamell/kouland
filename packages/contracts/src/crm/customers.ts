@@ -162,6 +162,8 @@ export const activitySchema = z.object({
       notes: z.string().nullable(),
       /** Seconds of the caller's voicemail (GET /calls/:id/voicemail), null when none. */
       voicemailSec: z.number().int().nullable(),
+      /** Seconds of the call's recording (GET /calls/:id/recording), null when none. */
+      recordingSec: z.number().int().nullable(),
     })
     .nullable(),
   createdAt: z.string(),

@@ -859,7 +859,7 @@ enum CallStatus {
 }
 
 /// A phone call through the company's Twilio number. Linked to the customer when the number is known; the employee
-/// who took or made it writes notes. No recording, voicemail or browser calling (not in the first version).
+/// who took or made it writes notes.
 model Call {
   id           String        @id @default(cuid())
   /// Twilio's id of the call.
@@ -879,6 +879,10 @@ model Call {
   voicemailSid String?
   voicemailUrl String?
   voicemailSec Int?
+  /// The conversation, when call recording is on: Twilio's recording (played through GET /calls/:id/recording).
+  recordingSid String?
+  recordingUrl String?
+  recordingSec Int?
   customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   activity     Activity?

@@ -36,6 +36,7 @@ import {
   twimlDial,
   twimlDialMany,
   twimlMenu,
+  twimlNotice,
   twimlSay,
   twimlVoicemail,
   userIdFromClient,
@@ -50,19 +51,21 @@ const TOKEN_TTL = 3600;
 /** A call started from the browser must reach Twilio within this time. */
 const BROWSER_CALL_WINDOW_MS = 2 * 60_000;
 const MENU_KEY = "phone.menu";
+const RECORD_KEY = "phone.recordCalls";
 /** Longest voicemail, in seconds. */
 const VOICEMAIL_MAX_SECONDS = 120;
 /** After a caller who was offered voicemail hangs up: how long to wait for Twilio's recording before calling it missed. */
 const VOICEMAIL_WAIT_MS = 90_000;
 
 /** What the CRM says to callers, in the menu's language. */
-const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => string; invalid: string; nobody: string; voicemail: string; thanks: string }> = {
+const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => string; invalid: string; nobody: string; voicemail: string; thanks: string; recorded: string }> = {
   en: {
     option: (label, digit) => `For ${label}, press ${digit}.`,
     invalid: "Sorry, that is not one of the options.",
     nobody: "Thank you for calling Kouland Technology. No one can take your call right now. Please try again later.",
     voicemail: "No one can take your call right now. Please leave a message after the beep. Press the pound key or hang up when you are done.",
     thanks: "Thank you. Goodbye.",
+    recorded: "This call may be recorded.",
   },
   fr: {
     option: (label, digit) => `Pour ${label}, tapez ${digit}.`,
@@ -70,6 +73,7 @@ const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => s
     nobody: "Merci d'avoir appelé Kouland Technology. Personne ne peut prendre votre appel pour le moment. Veuillez rappeler plus tard.",
     voicemail: "Personne ne peut prendre votre appel pour le moment. Laissez un message après le bip. Appuyez sur dièse ou raccrochez quand vous avez terminé.",
     thanks: "Merci. Au revoir.",
+    recorded: "Cet appel peut être enregistré.",
   },
   es: {
     option: (label, digit) => `Para ${label}, marque ${digit}.`,
@@ -77,6 +81,7 @@ const SPOKEN: Record<MenuLanguage, { option: (label: string, digit: string) => s
     nobody: "Gracias por llamar a Kouland Technology. Nadie puede atender su llamada en este momento. Por favor, vuelva a llamar más tarde.",
     voicemail: "Nadie puede atender su llamada en este momento. Deje un mensaje después del tono. Pulse la tecla almohadilla o cuelgue cuando termine.",
     thanks: "Gracias. Adiós.",
+    recorded: "Esta llamada puede ser grabada.",
   },
 };
 
@@ -99,16 +104,19 @@ const CALL_SELECT = {
   endedAt: true,
   voicemailUrl: true,
   voicemailSec: true,
+  recordingUrl: true,
+  recordingSec: true,
   customer: { select: { id: true, displayName: true } },
   user: { select: { id: true, name: true } },
 } satisfies Prisma.CallSelect;
 
-const toCall = ({ customer, startedAt, endedAt, voicemailUrl, voicemailSec, ...row }: Prisma.CallGetPayload<{ select: typeof CALL_SELECT }>): Call => ({
+const toCall = ({ customer, startedAt, endedAt, voicemailUrl, voicemailSec, recordingUrl, recordingSec, ...row }: Prisma.CallGetPayload<{ select: typeof CALL_SELECT }>): Call => ({
   ...row,
   customer: customer ? { id: customer.id, name: customer.displayName } : null,
   startedAt: startedAt.toISOString(),
   endedAt: endedAt?.toISOString() ?? null,
   voicemailSec: voicemailUrl ? (voicemailSec ?? 0) : null,
+  recordingSec: recordingUrl ? (recordingSec ?? 0) : null,
 });
 
 const SMS_SELECT = {
@@ -142,7 +150,10 @@ export type TwilioParams = Record<string, string>;
  *
  * With the phone menu on, callers first hear a greeting and choose a department (or a fixed number) with a key; no
  * key goes on as without the menu. With voicemail on, a caller nobody answered can leave a message, which is played
- * back on the call in the CRM (calls are not recorded otherwise).
+ * back on the call in the CRM.
+ *
+ * With call recording on, callers hear "This call may be recorded" (customers called from the CRM hear it when they
+ * answer) and both sides of each answered call are recorded, played back on the call in the CRM.
  *
  * When calls in the browser are set up (Twilio API key and TwiML App), the CRM open in a browser is a phone too:
  * the employee's browser rings at the same time as their phone, the default number's step also rings the browsers of
@@ -164,10 +175,10 @@ export class PhoneService {
 
   // ---- Settings ----
 
-  private async settings(): Promise<{ fallbackNumber: string | null; ringSeconds: number }> {
-    const rows = await this.prisma.setting.findMany({ where: { key: { in: [FALLBACK_KEY, RING_KEY] } } });
+  private async settings(): Promise<{ fallbackNumber: string | null; ringSeconds: number; recordCalls: boolean }> {
+    const rows = await this.prisma.setting.findMany({ where: { key: { in: [FALLBACK_KEY, RING_KEY, RECORD_KEY] } } });
     const get = (key: string) => rows.find((row) => row.key === key)?.value;
-    return { fallbackNumber: get(FALLBACK_KEY) || null, ringSeconds: Number(get(RING_KEY)) || 20 };
+    return { fallbackNumber: get(FALLBACK_KEY) || null, ringSeconds: Number(get(RING_KEY)) || 20, recordCalls: get(RECORD_KEY) === "true" };
   }
 
   /** The phone menu and voicemail settings (off until an administrator sets them up). */
@@ -208,6 +219,9 @@ export class PhoneService {
       ...(input.menu ? [this.prisma.setting.upsert({ where: { key: MENU_KEY }, create: { key: MENU_KEY, value: JSON.stringify(input.menu) }, update: { value: JSON.stringify(input.menu) } })] : []),
       this.prisma.setting.upsert({ where: { key: FALLBACK_KEY }, create: { key: FALLBACK_KEY, value: input.fallbackNumber ?? "" }, update: { value: input.fallbackNumber ?? "" } }),
       this.prisma.setting.upsert({ where: { key: RING_KEY }, create: { key: RING_KEY, value: String(input.ringSeconds) }, update: { value: String(input.ringSeconds) } }),
+      ...(input.recordCalls !== undefined
+        ? [this.prisma.setting.upsert({ where: { key: RECORD_KEY }, create: { key: RECORD_KEY, value: String(input.recordCalls) }, update: { value: String(input.recordCalls) } })]
+        : []),
     ]);
     return this.getSettings();
   }
@@ -301,8 +315,10 @@ export class PhoneService {
       if (customer) await this.prisma.activity.create({ data: { customerId: customer.id, type: "CALL", callId: call.id, userId: owner?.id ?? null } });
     }
     const menu = await this.menu();
-    if (menu.enabled && menu.options.length > 0) return this.menuPrompt(call.id, menu, 0);
-    return this.ring(call.id, call.userId, 0, from, OWNER_ROUTE);
+    const { recordCalls } = await this.settings();
+    // The recording notice comes first, before the menu or the ringing.
+    if (menu.enabled && menu.options.length > 0) return this.menuPrompt(call.id, menu, 0, recordCalls ? SPOKEN[menu.language].recorded : undefined);
+    return this.ring(call.id, call.userId, 0, from, OWNER_ROUTE, recordCalls);
   }
 
   /** The greeting and the options, listening for one key. */
@@ -325,10 +341,12 @@ export class PhoneService {
     return this.ring(call.id, call.userId, 0, call.fromNumber, OWNER_ROUTE);
   }
 
-  private async ring(callId: string, ownerId: string | null, step: number, callerId: string, route: Route): Promise<string> {
+  /** Rings a step of the route; `notice` reads the recording notice to the caller first. */
+  private async ring(callId: string, ownerId: string | null, step: number, callerId: string, route: Route, notice = false): Promise<string> {
     const target = (await this.steps(route, ownerId))[step];
     if (!target) return this.noAnswer(callId);
-    const { ringSeconds } = await this.settings();
+    const { ringSeconds, recordCalls } = await this.settings();
+    const language = notice ? (await this.menu()).language : "en";
     const call = await this.prisma.call.findUnique({ where: { id: callId }, select: { customer: { select: { id: true, displayName: true } } } });
     const answered = (userId: string | null) => this.url(`voice/answered?call=${encodeURIComponent(callId)}&user=${encodeURIComponent(userId ?? "")}`);
     return twimlDialMany({
@@ -342,7 +360,42 @@ export class PhoneService {
       timeout: ringSeconds,
       callerId,
       action: this.url(`voice/dial?call=${encodeURIComponent(callId)}&step=${step}&route=${encodeURIComponent(route)}`),
+      notice: notice ? { message: SPOKEN[language].recorded, language } : undefined,
+      record: recordCalls ? this.recordingCallback(callId) : undefined,
     });
+  }
+
+  private recordingCallback(callId: string): string {
+    return this.url(`voice/recording?call=${encodeURIComponent(callId)}`);
+  }
+
+  /** For a call placed from the CRM: what the customer hears when they answer, and where the recording goes. */
+  private async outboundRecording(callId: string): Promise<{ answerUrl?: string; record?: string }> {
+    const { recordCalls } = await this.settings();
+    return recordCalls ? { answerUrl: this.url("voice/notice"), record: this.recordingCallback(callId) } : {};
+  }
+
+  /** "This call may be recorded", read to a customer called from the CRM when they answer. */
+  async recordingNotice(): Promise<string> {
+    const { language } = await this.menu();
+    return twimlNotice(SPOKEN[language].recorded, language);
+  }
+
+  /** Twilio saved the recording of an answered call: keep it on the call. */
+  async recordingSaved(callId: string, params: TwilioParams): Promise<void> {
+    const seconds = Number(params.RecordingDuration) || 0;
+    if (params.RecordingStatus !== "completed" || !params.RecordingUrl || seconds < 1) return;
+    await this.prisma.call.updateMany({
+      where: { id: callId, recordingUrl: null },
+      data: { recordingSid: params.RecordingSid ?? null, recordingUrl: params.RecordingUrl, recordingSec: seconds },
+    });
+  }
+
+  /** The recording's audio (MP3), fetched from Twilio for someone who can see the call. */
+  async recordingAudio(user: AuthUser, id: string): Promise<Response> {
+    const call = await this.prisma.call.findFirst({ where: { id, ...this.visibleCalls(user) }, select: { recordingUrl: true } });
+    if (!call?.recordingUrl) throw notFound("Recording");
+    return fetchRecording(requireTwilio(), call.recordingUrl);
   }
 
   /** One of the phones or browsers answered: the call is theirs (nobody's for the default number). */
@@ -546,13 +599,19 @@ export class PhoneService {
       return twimlSay("This call cannot be placed.");
     }
     await this.prisma.call.update({ where: { id: call.id }, data: { twilioSid: params.CallSid || `pending:${call.id}` } });
-    return twimlDial({ number: call.toNumber, timeout: 30, callerId: config.phoneNumber, action: this.url(`outbound/dial?call=${encodeURIComponent(call.id)}`) });
+    return twimlDial({
+      number: call.toNumber,
+      timeout: 30,
+      callerId: config.phoneNumber,
+      action: this.url(`outbound/dial?call=${encodeURIComponent(call.id)}`),
+      ...(await this.outboundRecording(call.id)),
+    });
   }
 
   /** The employee answered their phone: connect the customer. */
-  outboundAnswered(callId: string, to: string): string {
+  async outboundAnswered(callId: string, to: string): Promise<string> {
     const config = requireTwilio();
-    return twimlDial({ number: to, timeout: 30, callerId: config.phoneNumber, action: this.url(`outbound/dial?call=${encodeURIComponent(callId)}`) });
+    return twimlDial({ number: to, timeout: 30, callerId: config.phoneNumber, action: this.url(`outbound/dial?call=${encodeURIComponent(callId)}`), ...(await this.outboundRecording(callId)) });
   }
 
   async outboundDialResult(callId: string, params: TwilioParams): Promise<string> {

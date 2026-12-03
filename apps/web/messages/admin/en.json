@@ -773,6 +773,8 @@
     "fallbackNumberHint": "The reception or manager's phone, in international format.",
     "ringSeconds": "Ring time (seconds)",
     "ringSecondsHint": "How long each phone rings before the next is tried. Between 10 and 60.",
+    "recordCalls": "Record calls",
+    "recordCallsHint": "Both sides of every answered call are recorded, incoming and outgoing, and can be played on the call in the CRM by anyone who sees it. Callers first hear \"This call may be recorded\", and so do customers you call when they answer (in the phone menu's language). Recordings are kept in your Twilio account.",
     "browserTitle": "Calls in the browser",
     "browserOnHint": "Employees turn it on at the bottom of the menu. Their browser then rings with their phone, the default number's turn also rings the browsers of everyone with phone access (View and edit), and the Call button calls from the browser.",
     "browserOffHint": "Not set up. In Twilio, create an API key and a TwiML App whose voice address is the one below, then set TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_TWIML_APP_SID on the server.",
@@ -810,7 +812,7 @@
       "noDepartments": "There are no departments yet: create them in Settings → Departments, or use phone numbers.",
       "preview": "Callers hear",
       "voicemail": "Voicemail when nobody answers",
-      "voicemailHint": "The caller can leave a message of up to 2 minutes. It shows on the call in the CRM, with a notification to the people who would have answered. Calls are not recorded otherwise.",
+      "voicemailHint": "The caller can leave a message of up to 2 minutes. It shows on the call in the CRM, with a notification to the people who would have answered.",
       "voicemailPrompt": "Voicemail message",
       "voicemailPromptHint": "Leave empty for the standard message (\"No one can take your call right now. Please leave a message after the beep…\")."
     }
@@ -927,7 +929,9 @@
       "fromNumberAny": "From the number"
     },
     "voicemail": "Voicemail ({duration})",
-    "voicemailDownload": "Download the voicemail"
+    "voicemailDownload": "Download the voicemail",
+    "recording": "Recording ({duration})",
+    "recordingDownload": "Download the recording"
   },
   "email": {
     "title": "Emails",

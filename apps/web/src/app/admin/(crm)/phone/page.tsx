@@ -8,7 +8,7 @@ import { CALL_FILTERS, type Call, type Sms } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { Dialer, type DialMode } from "@/admin/phone/dialer";
-import { CallNotes, duration, Voicemail } from "@/admin/phone/phone-actions";
+import { CallNotes, duration, Recording, Voicemail } from "@/admin/phone/phone-actions";
 import { CustomerPicker } from "@/admin/sales/customer-picker";
 import { useCan } from "@/admin/session";
 import { Badge, EmptyState, ErrorNotice, LoadingRows, Modal, PageHeader, Pagination, rowLink, type Tone } from "@/admin/ui";
@@ -121,6 +121,7 @@ function CallList({ filter, page, onPage }: { filter: (typeof CALL_FILTERS)[numb
                   {call.user ? ` · ${call.user.name}` : ""}
                 </p>
                 {call.voicemailSec !== null && <Voicemail callId={call.id} seconds={call.voicemailSec} />}
+                {call.recordingSec !== null && <Recording callId={call.id} seconds={call.recordingSec} />}
                 {!call.customer && can("PHONE", "EDIT") && (
                   <button type="button" className="mt-1 text-xs font-semibold text-brand-text hover:underline" onClick={() => setLinking(call)}>
                     {t("linkCustomer")}

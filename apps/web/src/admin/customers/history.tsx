@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import type { Activity } from "@kouland/contracts";
 import { Icon, Textarea, type IconName } from "@kouland/ui";
 import { useFormat, useSubmit } from "@/admin/hooks";
-import { CallNotes, duration, Voicemail } from "@/admin/phone/phone-actions";
+import { CallNotes, duration, Recording, Voicemail } from "@/admin/phone/phone-actions";
 import { FormError } from "@/admin/ui";
 import { api } from "@/lib/api";
 
@@ -179,6 +179,7 @@ export function History({
                 </p>
               )}
               {activity.type === "CALL" && activity.call?.voicemailSec != null && <Voicemail callId={activity.call.id} seconds={activity.call.voicemailSec} />}
+              {activity.type === "CALL" && activity.call?.recordingSec != null && <Recording callId={activity.call.id} seconds={activity.call.recordingSec} />}
               {activity.type === "CALL" && activity.call && (
                 <CallNotes call={activity.call} onSaved={(notes) => onChanged?.({ ...activity, call: { ...activity.call!, notes } })} />
               )}

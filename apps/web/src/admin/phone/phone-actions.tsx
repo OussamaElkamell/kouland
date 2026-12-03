@@ -197,14 +197,24 @@ export function PhoneInput(props: { id: string; value: string; onChange: (value:
 /** The message a caller left when nobody answered, played from the CRM (the audio comes through the API). */
 export function Voicemail({ callId, seconds }: { callId: string; seconds: number }) {
   const t = useTranslations("phone");
+  return <CallAudio src={api.calls.voicemailUrl(callId)} label={t("voicemail", { duration: duration(seconds) })} download={t("voicemailDownload")} />;
+}
+
+/** The recording of an answered call (call recording on). */
+export function Recording({ callId, seconds }: { callId: string; seconds: number }) {
+  const t = useTranslations("phone");
+  return <CallAudio src={api.calls.recordingUrl(callId)} label={t("recording", { duration: duration(seconds) })} download={t("recordingDownload")} />;
+}
+
+function CallAudio({ src, label, download }: { src: string; label: string; download: string }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2" data-no-row-link>
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted">
         <Icon name="phone" className="h-3.5 w-3.5" />
-        {t("voicemail", { duration: duration(seconds) })}
+        {label}
       </span>
-      <audio controls preload="none" src={api.calls.voicemailUrl(callId)} className="h-8 max-w-full">
-        <a href={api.calls.voicemailUrl(callId)}>{t("voicemailDownload")}</a>
+      <audio controls preload="none" src={src} className="h-8 max-w-full">
+        <a href={src}>{download}</a>
       </audio>
     </div>
   );
