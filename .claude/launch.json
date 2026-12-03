@@ -4,14 +4,30 @@
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@kouland/api", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@kouland/api",
+        "dev"
+      ],
       "port": 4100
     },
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@kouland/web", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@kouland/web",
+        "dev"
+      ],
       "port": 3100
+    },
+    {
+      "name": "platform-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "examples/platform-demo/server.mjs"
+      ],
+      "port": 4200
     }
   ]
 }
