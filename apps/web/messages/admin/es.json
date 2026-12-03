@@ -77,7 +77,8 @@
     "recruitment": "Selección",
     "hr": "RR. HH.",
     "myHr": "Mis RR. HH.",
-    "tour": "Hacer el recorrido"
+    "tour": "Hacer el recorrido",
+    "payments": "Pagos"
   },
   "login": {
     "title": "Iniciar sesión en Kouland CRM",
@@ -228,7 +229,12 @@
     "openOnPlatform": "Abrir en la plataforma",
     "EMAIL_RECEIVED": "Correo recibido: {subject} (de {from})",
     "inInbox": "Buzón {inbox}",
-    "openEmail": "Abrir el correo"
+    "openEmail": "Abrir el correo",
+    "PAYMENT_REQUESTED": "Pago {number} de {amount} por cobrar: {description}",
+    "PAYMENT_REQUESTED_SQUARE": "Enlace de pago de Square {number} por {amount}: {description}",
+    "PAYMENT_PAID": "Pago {number} de {amount} recibido: {description}",
+    "PAYMENT_CANCELLED": "Pago {number} de {amount} cancelado",
+    "PAYMENT_SENT": "Enlace de pago {number} enviado a {to}"
   },
   "status": {
     "opportunity": {
@@ -413,7 +419,8 @@
       "EMAILS": "Correos",
       "RECRUITMENT": "Selección",
       "HR": "RR. HH.",
-      "PHONE": "Teléfono"
+      "PHONE": "Teléfono",
+      "PAYMENTS": "Pagos"
     },
     "level": {
       "NONE": "Sin acceso",
@@ -626,7 +633,8 @@
     "LEAVE_REQUEST": "{by} solicitó una ausencia ({title})",
     "LEAVE_DECIDED_APPROVED": "Tu ausencia ({title}) fue aprobada",
     "LEAVE_DECIDED_REFUSED": "Tu ausencia ({title}) fue rechazada",
-    "PAYSLIP_READY": "Tu nómina de {title} está disponible"
+    "PAYSLIP_READY": "Tu nómina de {title} está disponible",
+    "PAYMENT_RECEIVED": "{who} pagó {amount} ({number})"
   },
   "departments": {
     "title": "Departamentos",
@@ -1343,7 +1351,11 @@
     "send": "Enviar solicitud",
     "requestHint": "Se cuentan los días laborables. Tu responsable (o RR. HH.) recibe un aviso y decide.",
     "myDetails": "Mis datos",
-    "myDetailsHint": "Mantén al día tus datos de contacto y tu contacto de emergencia. RR. HH. cambia el resto."
+    "myDetailsHint": "Mantén al día tus datos de contacto y tu contacto de emergencia. RR. HH. cambia el resto.",
+    "myPayments": "Mis pagos",
+    "myPaymentsHint": "Bonos, reembolsos y otros pagos fuera de la nómina.",
+    "noPayments": "Todavía no hay pagos.",
+    "paymentOnItsWay": "En camino"
   },
   "quickSearch": {
     "button": "Buscar o ir a…",
@@ -1427,5 +1439,131 @@
       "seen": "(hecho)",
       "notSeen": "(pendiente)"
     }
+  },
+  "payments": {
+    "title": "Pagos",
+    "subtitle": "Pida a los clientes que paguen, con un enlace de Square o manualmente, y registre pagos a empleados fuera de la nómina.",
+    "subtitleCustomers": "Pida a los clientes que paguen, con un enlace de Square o manualmente, y siga lo que se pagó.",
+    "noAccess": "No tiene acceso a los pagos.",
+    "new": "Nuevo pago",
+    "request": "Solicitar un pago",
+    "noneYet": "Aún no hay pagos.",
+    "empty": "No hay pagos",
+    "emptyBody": "Aquí aparecen los pagos solicitados a clientes y los pagados a empleados.",
+    "searchPlaceholder": "Nombre, descripción, P-1001…",
+    "tabs": {
+      "all": "Todos",
+      "CUSTOMER": "Clientes",
+      "EMPLOYEE": "Empleados"
+    },
+    "filters": {
+      "all": "Cualquier estado"
+    },
+    "status": {
+      "PENDING": "Pendiente",
+      "PAID": "Pagado",
+      "CANCELLED": "Cancelado"
+    },
+    "party": {
+      "CUSTOMER": "De un cliente",
+      "EMPLOYEE": "A un empleado"
+    },
+    "partyHint": {
+      "CUSTOMER": "El cliente paga a Kouland.",
+      "EMPLOYEE": "Kouland paga a un empleado: un bono, un reembolso, un anticipo…"
+    },
+    "method": {
+      "CASH": "Efectivo",
+      "CHECK": "Cheque",
+      "BANK_TRANSFER": "Transferencia",
+      "CARD": "Tarjeta",
+      "SQUARE": "Square",
+      "OTHER": "Otro"
+    },
+    "paidLine": "Pagado el {date} · {method}",
+    "cancelledLine": "Cancelado el {date}",
+    "sentLine": "Enlace enviado el {date}, esperando el pago",
+    "waitingLink": "Enlace listo, esperando el pago",
+    "waitingManual": "Esperando el pago",
+    "referenceShort": "Ref. {reference}",
+    "createdLine": "Creado el {date} por {by}",
+    "copyLink": "Copiar enlace",
+    "copied": "Copiado",
+    "copyPrompt": "Copie el enlace de pago:",
+    "openLink": "Abrir",
+    "receipt": "Recibo",
+    "emailLink": "Enviar enlace",
+    "resend": "Volver a enviar",
+    "checkSquare": "Comprobar en Square",
+    "markPaid": "Marcar pagado",
+    "cancelPayment": "Cancelar pago",
+    "cancelTitle": "¿Cancelar el pago {number}?",
+    "cancelBody": "Se queda en la lista como cancelado.",
+    "cancelBodySquare": "El enlace de Square deja de funcionar: el cliente ya no podrá pagarlo. Se queda en la lista como cancelado.",
+    "deleteTitle": "¿Eliminar el pago {number}?",
+    "deleteBody": "El pago se elimina para siempre, como si nunca hubiera existido. Para conservar un rastro, cancélelo.",
+    "chooseMethod": "Elegir…",
+    "markPaidTitle": "{number}: {amount} pagado",
+    "markPaidSquareHint": "El cliente pagó de otra forma. El enlace de Square dejará de funcionar para que no se pague dos veces.",
+    "methodLabel": "Pagado con",
+    "paidOn": "Pagado el",
+    "reference": "Referencia",
+    "referenceHint": "Número de cheque, de transferencia o de recibo…",
+    "sendTitle": "Enviar el enlace de pago {number}",
+    "send": "Enviar",
+    "sendHint": "{name} recibe un correo con el importe y un botón para pagar en línea con Square. Las respuestas le llegan a usted.",
+    "emailTo": "Correo",
+    "emailLanguage": "Idioma del correo",
+    "linkReadyTitle": "Enlace de pago {number} listo",
+    "linkReadySent": "Enviamos el enlace a {name}. También puede copiarlo y enviarlo de otra forma (SMS, chat…).",
+    "linkReadyNotSent": "El enlace está listo pero no se pudo enviar (sin dirección de correo, o el correo no está configurado). Cópielo y envíelo usted.",
+    "linkReadyCopy": "Copie el enlace y envíelo a {name}, o envíelo desde la lista de pagos.",
+    "sandboxHint": "Modo de prueba de Square: los enlaces solo aceptan las tarjetas de prueba de Square.",
+    "how": {
+      "SQUARE": "Enlace de pago de Square",
+      "PAID": "Ya pagado",
+      "PENDING": "Por cobrar más tarde",
+      "PAID_EMPLOYEE": "Ya pagado",
+      "PENDING_EMPLOYEE": "Por pagar más tarde"
+    },
+    "howHint": {
+      "SQUARE": "El cliente paga en línea con tarjeta. Se marca pagado solo.",
+      "SQUARE_OFF": "Square aún no está configurado en el servidor.",
+      "PAID": "Efectivo, cheque, transferencia… recibidos fuera del CRM.",
+      "PENDING": "Básico: sin enlace. Márquelo pagado cuando llegue el dinero.",
+      "PAID_EMPLOYEE": "Pagado en efectivo, con cheque, transferencia o en Square (Payroll).",
+      "PENDING_EMPLOYEE": "Márquelo pagado cuando se pague."
+    },
+    "requestTitle": "Solicitar un pago a {name}",
+    "newTitle": "Nuevo pago",
+    "createLink": "Crear enlace",
+    "record": "Registrar pago",
+    "createPending": "Guardar",
+    "whoLabel": "Pago",
+    "customer": "Cliente",
+    "employee": "Empleado",
+    "chooseEmployee": "Elija un empleado…",
+    "amount": "Importe",
+    "currency": "Moneda",
+    "description": "Descripción",
+    "descriptionHint": "Para qué es. El cliente lo ve en Square y en el correo.",
+    "descriptionHintEmployee": "p. ej. bono de diciembre, gastos de viaje…",
+    "howLabel": "¿Cómo se paga?",
+    "howLabelEmployee": "Estado",
+    "squareOff": "Pida a un administrador que configure Square (token de acceso y ubicación) para enviar enlaces de pago.",
+    "sendNow": "Enviar el enlace al cliente ahora",
+    "noCustomerEmail": "Este cliente no tiene correo: copie el enlace una vez creado.",
+    "sendNowHint": "Se envía al correo del cliente. Las respuestas le llegan a usted.",
+    "notes": "Notas internas",
+    "notesHint": "Solo las ve el equipo.",
+    "setup": {
+      "squareTitle": "Square no está configurado",
+      "squareBody": "Los pagos se pueden registrar manualmente. Para enviar enlaces de Square, defina SQUARE_ACCESS_TOKEN y SQUARE_LOCATION_ID en el servidor de la API (vea DEPLOY.md).",
+      "webhookTitle": "Los pagos de Square aún no se marcan pagados solos",
+      "webhookBody": "En el Square Developer Dashboard, añada un webhook para payment.created y payment.updated con esta dirección y defina SQUARE_WEBHOOK_SIGNATURE_KEY en el servidor de la API. Mientras tanto, use «Comprobar en Square» en un pago."
+    },
+    "recordPayment": "Registrar un pago",
+    "recordTitle": "Registrar un pago a {name}",
+    "employeeSectionHint": "Bonos, reembolsos y otros pagos fuera de la nómina."
   }
 }

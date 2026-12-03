@@ -135,6 +135,7 @@ export const ACTIVITY_TYPES = [
   "CALL",
   "SMS_SENT",
   "SMS_RECEIVED",
+  "PAYMENT",
 ] as const;
 export const activityTypeSchema = z.enum(ACTIVITY_TYPES);
 export type ActivityType = z.infer<typeof activityTypeSchema>;

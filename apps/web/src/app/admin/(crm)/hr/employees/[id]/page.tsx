@@ -8,6 +8,7 @@ import { DOCUMENT_ACCEPT, DOCUMENT_CATEGORIES, type EmployeeDetail, type LeaveBa
 import { Field, Icon, Input } from "@kouland/ui";
 import { Balances, EMPLOYEE_STATUS_TONE, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
+import { EmployeePayments } from "@/admin/payments/employee-payments";
 import { useCan } from "@/admin/session";
 import { Badge, ConfirmDialog, DetailList, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
@@ -142,6 +143,8 @@ export default function EmployeePage() {
               </>
             )}
           </Section>
+
+          {can("PAYMENTS", "VIEW") && <EmployeePayments employee={{ id: e.id, name: e.name, currency: e.currency }} />}
         </div>
 
         <aside className="flex flex-col gap-6">

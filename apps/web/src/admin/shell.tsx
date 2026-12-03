@@ -55,6 +55,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
     ...(user.employeeId ? [{ href: "/admin/my-hr", label: t("myHr"), icon: "star" as const }] : []),
     ...(can("EMAILS", "VIEW") ? [{ href: "/admin/emails", label: t("emails"), icon: "mail" as const }] : []),
     ...(can("PHONE", "VIEW") ? [{ href: "/admin/phone", label: t("phone"), icon: "phone" as const }] : []),
+    ...(can("PAYMENTS", "VIEW") ? [{ href: "/admin/payments", label: t("payments"), icon: "money" as const }] : []),
   ];
   const settings: NavItem[] = isAdmin
     ? [

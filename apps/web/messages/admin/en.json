@@ -77,7 +77,8 @@
     "recruitment": "Recruitment",
     "hr": "HR",
     "myHr": "My HR",
-    "tour": "Take the tour"
+    "tour": "Take the tour",
+    "payments": "Payments"
   },
   "login": {
     "title": "Sign in to Kouland CRM",
@@ -228,7 +229,12 @@
     "openOnPlatform": "Open on the platform",
     "EMAIL_RECEIVED": "Email received: {subject} (from {from})",
     "inInbox": "Inbox {inbox}",
-    "openEmail": "Open the email"
+    "openEmail": "Open the email",
+    "PAYMENT_REQUESTED": "Payment {number} of {amount} to collect: {description}",
+    "PAYMENT_REQUESTED_SQUARE": "Square payment link {number} for {amount}: {description}",
+    "PAYMENT_PAID": "Payment {number} of {amount} received: {description}",
+    "PAYMENT_CANCELLED": "Payment {number} of {amount} cancelled",
+    "PAYMENT_SENT": "Payment link {number} emailed to {to}"
   },
   "status": {
     "opportunity": {
@@ -413,7 +419,8 @@
       "EMAILS": "Emails",
       "RECRUITMENT": "Recruitment",
       "HR": "HR",
-      "PHONE": "Phone"
+      "PHONE": "Phone",
+      "PAYMENTS": "Payments"
     },
     "level": {
       "NONE": "No access",
@@ -626,7 +633,8 @@
     "LEAVE_REQUEST": "{by} asked for time off ({title})",
     "LEAVE_DECIDED_APPROVED": "Your time off ({title}) was approved",
     "LEAVE_DECIDED_REFUSED": "Your time off ({title}) was refused",
-    "PAYSLIP_READY": "Your payslip for {title} is ready"
+    "PAYSLIP_READY": "Your payslip for {title} is ready",
+    "PAYMENT_RECEIVED": "{who} paid {amount} ({number})"
   },
   "departments": {
     "title": "Departments",
@@ -1343,7 +1351,11 @@
     "send": "Send request",
     "requestHint": "Weekdays are counted. Your manager (or HR) is notified and decides.",
     "myDetails": "My details",
-    "myDetailsHint": "Keep your contact details and emergency contact up to date. HR changes the rest."
+    "myDetailsHint": "Keep your contact details and emergency contact up to date. HR changes the rest.",
+    "myPayments": "My payments",
+    "myPaymentsHint": "Bonuses, reimbursements and other payments outside payroll.",
+    "noPayments": "No payments yet.",
+    "paymentOnItsWay": "On its way"
   },
   "quickSearch": {
     "button": "Search or jump to…",
@@ -1427,5 +1439,131 @@
       "seen": "(done)",
       "notSeen": "(not done yet)"
     }
+  },
+  "payments": {
+    "title": "Payments",
+    "subtitle": "Ask customers to pay, by Square link or by hand, and record payments to employees outside payroll.",
+    "subtitleCustomers": "Ask customers to pay, by Square link or by hand, and follow what was paid.",
+    "noAccess": "You do not have access to payments.",
+    "new": "New payment",
+    "request": "Request a payment",
+    "noneYet": "No payments yet.",
+    "empty": "No payments",
+    "emptyBody": "Payments asked from customers and paid to employees show up here.",
+    "searchPlaceholder": "Name, description, P-1001…",
+    "tabs": {
+      "all": "All",
+      "CUSTOMER": "Customers",
+      "EMPLOYEE": "Employees"
+    },
+    "filters": {
+      "all": "Any status"
+    },
+    "status": {
+      "PENDING": "Pending",
+      "PAID": "Paid",
+      "CANCELLED": "Cancelled"
+    },
+    "party": {
+      "CUSTOMER": "From a customer",
+      "EMPLOYEE": "To an employee"
+    },
+    "partyHint": {
+      "CUSTOMER": "The customer pays Kouland.",
+      "EMPLOYEE": "Kouland pays an employee: a bonus, a reimbursement, an advance…"
+    },
+    "method": {
+      "CASH": "Cash",
+      "CHECK": "Check",
+      "BANK_TRANSFER": "Bank transfer",
+      "CARD": "Card",
+      "SQUARE": "Square",
+      "OTHER": "Other"
+    },
+    "paidLine": "Paid on {date} · {method}",
+    "cancelledLine": "Cancelled on {date}",
+    "sentLine": "Link emailed {date}, waiting for payment",
+    "waitingLink": "Link ready, waiting for payment",
+    "waitingManual": "Waiting to be paid",
+    "referenceShort": "Ref. {reference}",
+    "createdLine": "Created {date} by {by}",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "copyPrompt": "Copy the payment link:",
+    "openLink": "Open",
+    "receipt": "Receipt",
+    "emailLink": "Email link",
+    "resend": "Email again",
+    "checkSquare": "Check Square",
+    "markPaid": "Mark paid",
+    "cancelPayment": "Cancel payment",
+    "cancelTitle": "Cancel payment {number}?",
+    "cancelBody": "It stays in the list as cancelled.",
+    "cancelBodySquare": "The Square link stops working: the customer can no longer pay it. It stays in the list as cancelled.",
+    "deleteTitle": "Delete payment {number}?",
+    "deleteBody": "The payment is removed for good, as if it never existed. To keep a trace, cancel it instead.",
+    "chooseMethod": "Choose…",
+    "markPaidTitle": "{number}: {amount} paid",
+    "markPaidSquareHint": "The customer paid another way. The Square link will stop working so it is not paid twice.",
+    "methodLabel": "Paid by",
+    "paidOn": "Paid on",
+    "reference": "Reference",
+    "referenceHint": "Check number, transfer or receipt id…",
+    "sendTitle": "Email payment link {number}",
+    "send": "Send",
+    "sendHint": "{name} receives an email with the amount and a button to pay online through Square. Replies come to you.",
+    "emailTo": "Email",
+    "emailLanguage": "Email language",
+    "linkReadyTitle": "Payment link {number} ready",
+    "linkReadySent": "We emailed the link to {name}. You can also copy it and send it another way (SMS, chat…).",
+    "linkReadyNotSent": "The link is ready but could not be emailed (no email address, or email is not set up). Copy it and send it yourself.",
+    "linkReadyCopy": "Copy the link and send it to {name}, or email it from the payments list.",
+    "sandboxHint": "Square test mode: links only take Square's test cards.",
+    "how": {
+      "SQUARE": "Square payment link",
+      "PAID": "Already paid",
+      "PENDING": "To collect later",
+      "PAID_EMPLOYEE": "Already paid",
+      "PENDING_EMPLOYEE": "To pay later"
+    },
+    "howHint": {
+      "SQUARE": "The customer pays online by card. Marked paid on its own.",
+      "SQUARE_OFF": "Square is not set up on the server yet.",
+      "PAID": "Cash, check, transfer… received outside the CRM.",
+      "PENDING": "Basic: no link. Mark it paid when the money arrives.",
+      "PAID_EMPLOYEE": "Paid by cash, check, transfer, or in Square (Payroll).",
+      "PENDING_EMPLOYEE": "Mark it paid once it is paid."
+    },
+    "requestTitle": "Request a payment from {name}",
+    "newTitle": "New payment",
+    "createLink": "Create link",
+    "record": "Record payment",
+    "createPending": "Save",
+    "whoLabel": "Payment",
+    "customer": "Customer",
+    "employee": "Employee",
+    "chooseEmployee": "Choose an employee…",
+    "amount": "Amount",
+    "currency": "Currency",
+    "description": "Description",
+    "descriptionHint": "What it is for. The customer sees it on Square and in the email.",
+    "descriptionHintEmployee": "e.g. December bonus, travel expenses…",
+    "howLabel": "How is it paid?",
+    "howLabelEmployee": "Status",
+    "squareOff": "Ask an administrator to set up Square (access token and location) to send payment links.",
+    "sendNow": "Email the link to the customer now",
+    "noCustomerEmail": "This customer has no email address: copy the link once it is created.",
+    "sendNowHint": "Sent to the customer's email address. Replies come to you.",
+    "notes": "Internal notes",
+    "notesHint": "Only the team sees them.",
+    "setup": {
+      "squareTitle": "Square is not set up",
+      "squareBody": "Payments can be recorded by hand. To send Square payment links, set SQUARE_ACCESS_TOKEN and SQUARE_LOCATION_ID on the API server (see DEPLOY.md).",
+      "webhookTitle": "Square payments are not marked paid on their own yet",
+      "webhookBody": "In the Square Developer Dashboard, add a webhook subscription for payment.created and payment.updated with this address, then set SQUARE_WEBHOOK_SIGNATURE_KEY on the API server. Until then, use “Check Square” on a payment."
+    },
+    "recordPayment": "Record a payment",
+    "recordTitle": "Record a payment to {name}",
+    "employeeSectionHint": "Bonuses, reimbursements and other payments outside payroll."
   }
 }

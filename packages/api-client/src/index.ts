@@ -36,6 +36,14 @@ import {
   inboxMessagesSchema,
   myInboxesSchema,
   phoneSettingsSchema,
+  paymentSchema,
+  paymentSetupSchema,
+  myPaymentSchema,
+  type CreatePaymentInput,
+  type MarkPaidInput,
+  type PaymentListQuery,
+  type SendPaymentInput,
+  type UpdatePaymentInput,
   browserPhoneSchema,
   platformIntegrationSchema,
   smsSchema,
@@ -367,6 +375,21 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
     sms: {
       list: (query?: SmsListQuery) => request("GET", `/sms${queryString(query)}`, pageOf(smsSchema)),
       send: (input: SendSmsInput) => request("POST", "/sms", smsSchema, { json: input }),
+    },
+    /** Customers' payments (Square links or recorded by hand) and payments to employees (Payments access). */
+    payments: {
+      setup: () => request("GET", "/payments/setup", paymentSetupSchema),
+      /** The signed-in person's own payments (My HR). */
+      mine: () => request("GET", "/payments/mine", z.array(myPaymentSchema)),
+      list: (query?: PaymentListQuery) => request("GET", `/payments${queryString(query)}`, pageOf(paymentSchema)),
+      get: (id: string) => request("GET", `/payments/${id}`, paymentSchema),
+      create: (input: CreatePaymentInput) => request("POST", "/payments", paymentSchema, { json: input }),
+      update: (id: string, input: UpdatePaymentInput) => request("PATCH", `/payments/${id}`, paymentSchema, { json: input }),
+      markPaid: (id: string, input: MarkPaidInput) => request("POST", `/payments/${id}/paid`, paymentSchema, { json: input }),
+      cancel: (id: string) => request("POST", `/payments/${id}/cancel`, paymentSchema),
+      send: (id: string, input: SendPaymentInput) => request("POST", `/payments/${id}/send`, paymentSchema, { json: input }),
+      refresh: (id: string) => request("POST", `/payments/${id}/refresh`, paymentSchema),
+      remove: (id: string) => request("DELETE", `/payments/${id}`, noContent),
     },
     phoneSettings: {
       get: () => request("GET", "/settings/phone", phoneSettingsSchema),

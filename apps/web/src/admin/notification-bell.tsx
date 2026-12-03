@@ -59,7 +59,8 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
       platform: s("platform"),
       when: s("when") ? format.dateTime(s("when")) : "",
       // Missed calls and SMS: the customer's name, else the number.
-      who: s("name") || s("from"),
+      who: s("name") || s("from") || s("who"),
+      amount: s("amount"),
       preview: s("preview"),
     };
     if (item.type === "TICKET_STATUS") return t("TICKET_STATUS", { ...values, status: tStatus(`ticket.${s("status") || "OPEN"}`) });

@@ -171,6 +171,9 @@ Both services listen on the port Railway gives them (`PORT`).
 | `PUBLIC_API_URL` | `https://api.kouland.com`: the API's address as platforms, Twilio, Google and Microsoft reach it (without `/api`) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | Twilio account and the company number (`+1…`). See "Phone (Twilio)" below |
 | `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID` | Optional: calls in the browser. See "Calls in the browser" below |
+| `SQUARE_ACCESS_TOKEN`, `SQUARE_LOCATION_ID` | Optional: Square payment links for customers. See "Payments (Square)" below |
+| `SQUARE_WEBHOOK_SIGNATURE_KEY` | Optional: marks Square payments paid on their own. See "Payments (Square)" below |
+| `SQUARE_ENVIRONMENT` | Optional. `sandbox` uses Square's test environment (test cards only); anything else is production |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Workspace mailboxes. See "Email" below |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` | Microsoft 365 mailboxes. See "Email" below |
 
@@ -269,6 +272,29 @@ With these, the CRM open in a browser is a phone: it rings for incoming calls (A
 Who rings: a known customer's call rings their employee's phone and browser together, then the default number with
 the browsers of everyone who can edit customers (10 phones and browsers at most). Unknown numbers go straight to that
 second step.
+
+## Payments (Square)
+
+**Payments** in the menu needs the **Payments** access (Settings → Accounts; administrators always have it). Without
+Square, payments are recorded by hand: money received from customers, money to collect later, and payments to
+employees outside payroll (those also need HR access). With Square, customers can also be sent a payment link and pay
+online by card.
+
+1. In the [Square Developer Dashboard](https://developer.squareup.com/apps), create an application. On its
+   **Credentials** page, copy the **Production access token** into `SQUARE_ACCESS_TOKEN`. On **Locations**, copy the ID
+   of the location that receives the money into `SQUARE_LOCATION_ID`. Redeploy the API.
+2. Same application → **Webhooks → Subscriptions → Add subscription**: URL = `<PUBLIC_API_URL>/api/webhooks/square`
+   (also shown on the Payments screen to administrators until it is set up), events `payment.created` and
+   `payment.updated`. Copy the subscription's **Signature key** into `SQUARE_WEBHOOK_SIGNATURE_KEY` and redeploy.
+
+The URL must match `PUBLIC_API_URL` exactly: Square signs each event with it, and the CRM refuses events whose
+signature does not match. Without the webhook, **Check Square** on a payment asks Square whether it was paid.
+
+To try it first, use the **Sandbox** access token and location with `SQUARE_ENVIRONMENT=sandbox` (and a sandbox
+webhook subscription); sandbox links only take Square's test cards.
+
+Square cannot send money to a person, so payments to employees are always recorded by hand ("Square" is one of the
+methods, for a payment made in Square Payroll).
 
 ## Website variables (`kouland.com`), set **before** the build
 

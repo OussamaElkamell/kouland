@@ -16,6 +16,7 @@ export const NOTIFICATION_TYPES = [
   "LEAVE_REQUEST",
   "LEAVE_DECIDED",
   "PAYSLIP_READY",
+  "PAYMENT_RECEIVED",
 ] as const;
 export const notificationTypeSchema = z.enum(NOTIFICATION_TYPES);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;

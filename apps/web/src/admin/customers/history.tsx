@@ -33,6 +33,7 @@ const ICON: Record<Activity["type"], IconName> = {
   CALL: "phone",
   SMS_SENT: "message",
   SMS_RECEIVED: "message",
+  PAYMENT: "money",
 };
 
 /** One line per event, worded in the CRM language from the event's stored details. */
@@ -98,6 +99,11 @@ function useDescribe() {
         return data.platform ? t("CUSTOMER_CREATED_PLATFORM", { platform: str(data.platform) }) : t("CUSTOMER_CREATED");
       case "NOTE":
         return t("NOTE");
+      case "PAYMENT": {
+        const event = ["REQUESTED", "PAID", "CANCELLED", "SENT"].includes(str(data.event)) ? str(data.event) : "REQUESTED";
+        const amount = format.money(typeof data.amount === "number" ? data.amount : null, str(data.currency) || "USD");
+        return t(`PAYMENT_${event}${event === "REQUESTED" && data.square ? "_SQUARE" : ""}`, { number: str(data.number), amount, description: str(data.description), to: str(data.to) });
+      }
     }
   };
 }

@@ -42,7 +42,7 @@ const EMPTY: Values = {
   email: "",
   role: "MANAGER",
   locale: "en",
-  access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT", EMAILS: "EDIT", RECRUITMENT: null, HR: null, PHONE: "EDIT" },
+  access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT", EMAILS: "EDIT", RECRUITMENT: null, HR: null, PHONE: "EDIT", PAYMENTS: null },
   allPlatforms: false,
   platformIds: [],
   departmentIds: [],

@@ -8,6 +8,7 @@ import { Icon } from "@kouland/ui";
 import { Contacts } from "@/admin/customers/contacts";
 import { CustomerEmails } from "@/admin/email/customer-emails";
 import { PhoneActions } from "@/admin/phone/phone-actions";
+import { CustomerPayments } from "@/admin/payments/customer-payments";
 import { History } from "@/admin/customers/history";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { STAGE_TONE } from "@/admin/labels";
@@ -170,6 +171,10 @@ export default function CustomerPage() {
               </div>
               <TicketTable customerId={c.id} compact />
             </section>
+          )}
+
+          {can("PAYMENTS", "VIEW") && (
+            <CustomerPayments customer={{ id: c.id, name: c.displayName, email: c.email }} onChange={() => void customer.reload()} />
           )}
 
           {can("EMAILS", "VIEW") && <CustomerEmails customerId={c.id} defaultTo={c.email} canSend={can("EMAILS", "EDIT")} onSent={() => void customer.reload()} />}

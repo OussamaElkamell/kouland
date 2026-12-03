@@ -8,10 +8,14 @@ import { Field, Icon, Input } from "@kouland/ui";
 import { Balances, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
 import { DecisionDialog, LeaveFields } from "@/admin/hr/leave-ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
+import { MyPayments } from "@/admin/payments/my-payments";
 import { DetailList, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
-/** Self-service: the person's own record, time off and payslips, and their team's requests if they manage people. */
+/**
+ * Self-service: the person's own record, time off, payslips and other payments to them, and their team's requests if
+ * they manage people.
+ */
 export default function MyHrPage() {
   const t = useTranslations("myHr");
   const th = useTranslations("hr");
@@ -172,6 +176,7 @@ export default function MyHrPage() {
               </ul>
             )}
           </Section>
+          <MyPayments />
         </aside>
       </div>
 
