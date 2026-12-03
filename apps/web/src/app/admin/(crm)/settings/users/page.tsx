@@ -290,29 +290,31 @@ export default function UsersPage() {
                 {form.errorFor("platformIds") && <p className="field-error">{form.errorFor("platformIds")}</p>}
               </fieldset>
 
-              <fieldset>
-                <legend className="field-label">{t("departments")}</legend>
-                {departments.data && departments.data.length === 0 ? (
-                  <p className="text-sm text-text-muted">{t("noDepartments")}</p>
-                ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {(departments.data ?? []).map((department) => (
-                      <label key={department.id} className="checkbox-row text-sm">
-                        <input
-                          type="checkbox"
-                          checked={values.departmentIds.includes(department.id)}
-                          onChange={(e) => set("departmentIds", e.target.checked ? [...values.departmentIds, department.id] : values.departmentIds.filter((id) => id !== department.id))}
-                        />
-                        {department.name}
-                      </label>
-                    ))}
-                  </div>
-                )}
-                <p className="field-hint">{t("departmentsHint")}</p>
-              </fieldset>
             </>
           )}
           {isAdminRole && <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-text-muted">{t("adminHasAll")}</p>}
+
+          {/* Administrators too: a department makes them ring for its key in the phone menu. */}
+          <fieldset>
+            <legend className="field-label">{t("departments")}</legend>
+            {departments.data && departments.data.length === 0 ? (
+              <p className="text-sm text-text-muted">{t("noDepartments")}</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(departments.data ?? []).map((department) => (
+                  <label key={department.id} className="checkbox-row text-sm">
+                    <input
+                      type="checkbox"
+                      checked={values.departmentIds.includes(department.id)}
+                      onChange={(e) => set("departmentIds", e.target.checked ? [...values.departmentIds, department.id] : values.departmentIds.filter((id) => id !== department.id))}
+                    />
+                    {department.name}
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="field-hint">{isAdminRole ? t("departmentsAdminHint") : t("departmentsHint")}</p>
+          </fieldset>
 
           {editing !== "new" && (
             <label className="checkbox-row text-sm">

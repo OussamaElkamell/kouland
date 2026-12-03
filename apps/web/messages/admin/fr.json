@@ -458,6 +458,7 @@
     "departments": "Départements",
     "noDepartments": "Aucun département pour l’instant.",
     "departmentsHint": "Donne à la personne les boîtes partagées de ces départements.",
+    "departmentsAdminHint": "Les administrateurs voient déjà toutes les boîtes. Un département ici les fait sonner quand un appelant le choisit dans le menu téléphonique.",
     "emailsAccessHint": "E-mails : les boîtes que la personne voit se choisissent sur chaque boîte, ou par les départements ci-dessous.",
     "emailsAccessLink": "Paramètres → E-mails"
   },

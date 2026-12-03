@@ -458,6 +458,7 @@
     "departments": "Departments",
     "noDepartments": "No departments yet.",
     "departmentsHint": "Gives the person the shared inboxes of these departments.",
+    "departmentsAdminHint": "Administrators already see every inbox. A department here makes them ring when a caller chooses it in the phone menu.",
     "emailsAccessHint": "Emails: which inboxes the person sees is chosen on each inbox, or through the departments below.",
     "emailsAccessLink": "Settings → Emails"
   },

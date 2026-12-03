@@ -458,6 +458,7 @@
     "departments": "Departamentos",
     "noDepartments": "Todavía no hay departamentos.",
     "departmentsHint": "Da a la persona los buzones compartidos de estos departamentos.",
+    "departmentsAdminHint": "Los administradores ya ven todas las bandejas. Un departamento aquí hace que suenen cuando quien llama lo elige en el menú telefónico.",
     "emailsAccessHint": "Correos: los buzones que ve la persona se eligen en cada buzón, o mediante los departamentos de abajo.",
     "emailsAccessLink": "Ajustes → Correos"
   },
