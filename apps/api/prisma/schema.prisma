@@ -9,16 +9,22 @@ datasource db {
 
 /// A message sent through the public website's contact form.
 model ContactMessage {
-  id        String   @id @default(cuid())
-  name      String
-  email     String
-  phone     String?
-  company   String?
-  subject   String?
-  message   String
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  email       String
+  phone       String?
+  company     String?
+  subject     String?
+  message     String
+  /// The platform the visitor chose; null for "Other".
+  platformId  String?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  platform    Platform? @relation(fields: [platformId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
+  @@index([workspaceId])
   @@map("contact_messages")
 }
 
@@ -26,6 +32,7 @@ model ContactMessage {
 /// because the hosting disk is wiped on every deploy.
 model JobApplication {
   id                String             @id @default(cuid())
+  workspaceId       String
   fullName          String
   email             String
   phone             String
@@ -60,10 +67,12 @@ model JobApplication {
   updatedAt         DateTime           @default(now()) @updatedAt
   assignee          User?              @relation("ApplicationAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   events            ApplicationEvent[]
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
   @@index([email])
   @@index([status])
+  @@index([workspaceId])
   @@map("job_applications")
 }
 
@@ -129,8 +138,14 @@ enum PermissionArea {
   /// rings for incoming calls.
   PHONE
   /// Payments: VIEW sees them; EDIT asks customers to pay (Square link or by hand) and records payments to employees
-  /// (those also need HR access); MANAGE also deletes them.
+  /// (those also need Payroll access); MANAGE also deletes them.
   PAYMENTS
+  /// Pay: VIEW sees salaries, pay details, pay runs and payslips; EDIT changes pay and prepares pay runs; MANAGE also
+  /// approves and finalizes pay runs and deletes drafts.
+  PAYROLL
+  /// Time clock: VIEW sees everyone's attendance and photos; EDIT also decides and records corrections and sets work
+  /// locations; MANAGE also deletes work locations. Managers and department heads see their team without it.
+  ATTENDANCE
 }
 
 /// VIEW: read. EDIT: also create and update. MANAGE: also delete.
@@ -143,25 +158,30 @@ enum AccessLevel {
 /// A CRM account. Signs in with email and password; the password is stored as a scrypt hash. Accounts created by an
 /// administrator have no password until the person accepts the emailed invitation and chooses one.
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  name         String
-  passwordHash String?
-  role         UserRole
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  passwordHash    String?
   /// Deactivated accounts cannot sign in and their sessions are ended.
-  isActive     Boolean   @default(true)
-  /// When true the account sees every platform, including ones added later. Always true for administrators.
-  allPlatforms Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  /// Account owners create workspaces and administer every one of them.
+  isOwner         Boolean   @default(false)
+  /// The workspace a new browser tab opens in.
+  lastWorkspaceId String?
   /// CRM language: en, fr or es.
-  locale       String    @default("en")
+  locale          String    @default("en")
   /// Phone in international format (+19185550123): customers' calls ring it, and click-to-call rings it first.
-  phone        String?
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  phone           String?
+  /// FreePBX (PHONE_PROVIDER=freepbx): the account's extension, which its desk phone, mobile app and the CRM in the
+  /// browser sign in as. One account per extension.
+  sipExtension    String?   @unique
+  /// The extension's SIP password, encrypted with INTEGRATIONS_KEY (the browser phone signs in with it).
+  sipSecretEnc    String?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  permissions        UserPermission[]
-  platforms          UserPlatform[]
+  memberships        WorkspaceMember[]
   sessions           Session[]
   tokens             UserToken[]        @relation("TokenUser")
   issuedTokens       UserToken[]        @relation("TokenIssuer")
@@ -181,7 +201,7 @@ model User {
   emailInboxes       EmailInboxUser[]
   applications       JobApplication[]   @relation("ApplicationAssignee")
   applicationEvents  ApplicationEvent[] @relation("ApplicationEventUser")
-  employee           Employee?
+  employees          Employee[]
   employeeDocuments  EmployeeDocument[] @relation("EmployeeDocumentUploader")
   leaveDecisions     LeaveRequest[]     @relation("LeaveDecider")
   payRuns            PayRun[]           @relation("PayRunCreator")
@@ -192,26 +212,102 @@ model User {
   @@map("users")
 }
 
-model UserPermission {
-  userId String
-  area   PermissionArea
-  level  AccessLevel
-  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+// ---- Workspaces: each one is a separate business with its own data ----
 
-  @@id([userId, area])
-  @@map("user_permissions")
+/// A business run in this CRM. Every business table carries workspaceId; nothing is shared between workspaces.
+model Workspace {
+  id               String                 @id @default(cuid())
+  name             String
+  /// URL-safe key, unique, e.g. "kouland".
+  slug             String                 @unique
+  /// The workspace website requests go to when no platform is chosen ("Other").
+  isPrimary        Boolean                @default(false)
+  timeZone         String                 @default("America/Chicago")
+  currency         String                 @default("USD")
+  /// Shown on payslips and emails.
+  legalName        String?
+  /// Steps of the first-time setup already done or skipped, e.g. ["details","platforms"]. Null: setup finished.
+  onboarding       Json?
+  isArchived       Boolean                @default(false)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  members          WorkspaceMember[]
+  contactMessages  ContactMessage[]
+  applications     JobApplication[]
+  platforms        Platform[]
+  customers        Customer[]
+  contacts         Contact[]
+  opportunities    Opportunity[]
+  proposals        Proposal[]
+  activities       Activity[]
+  departments      Department[]
+  tickets          Ticket[]
+  tasks            Task[]
+  appointments     Appointment[]
+  notifications    Notification[]
+  platformEvents   PlatformEvent[]
+  emailInboxes     EmailInbox[]
+  calls            Call[]
+  smsMessages      SmsMessage[]
+  settings         Setting[]
+  employees        Employee[]
+  workSchedules    WorkSchedule[]
+  employmentEvents EmploymentEvent[]
+  hrAuditLogs      HrAuditLog[]
+  attendanceEvents AttendanceEvent[]
+  attendanceFixes  AttendanceCorrection[]
+  workLocations    WorkLocation[]
+  leaveTypes       LeaveType[]
+  leaveRequests    LeaveRequest[]
+  payRuns          PayRun[]
+  payslips         Payslip[]
+  payments         Payment[]
+  phoneNumbers     PhoneNumber[]
+
+  @@map("workspaces")
 }
 
-/// The platform sections a manager or employee may work in (unless `allPlatforms`).
-model UserPlatform {
-  userId     String
-  platformId String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  platform   Platform @relation(fields: [platformId], references: [id], onDelete: Cascade)
+/// A person's place in a workspace: their role, what they may do and which platforms they work on there.
+model WorkspaceMember {
+  id           String             @id @default(cuid())
+  workspaceId  String
+  userId       String
+  role         UserRole
+  /// Removed members keep their history but cannot open the workspace.
+  isActive     Boolean            @default(true)
+  /// When true the member sees every platform, including ones added later. Always true for administrators.
+  allPlatforms Boolean            @default(false)
+  createdAt    DateTime           @default(now())
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permissions  MemberPermission[]
+  platforms    MemberPlatform[]
 
-  @@id([userId, platformId])
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model MemberPermission {
+  memberId String
+  area     PermissionArea
+  level    AccessLevel
+  member   WorkspaceMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, area])
+  @@map("member_permissions")
+}
+
+/// The platforms a manager or employee may work on in the workspace (unless `allPlatforms`).
+model MemberPlatform {
+  memberId   String
+  platformId String
+  member     WorkspaceMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  platform   Platform        @relation(fields: [platformId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, platformId])
   @@index([platformId])
-  @@map("user_platforms")
+  @@map("member_platforms")
 }
 
 /// A signed-in browser. The cookie holds a random token; only its SHA-256 hash is stored.
@@ -244,6 +340,8 @@ model UserToken {
   expiresAt   DateTime
   usedAt      DateTime?
   createdById String?
+  /// An invitation opens this workspace first.
+  workspaceId String?
   createdAt   DateTime     @default(now())
   user        User         @relation("TokenUser", fields: [userId], references: [id], onDelete: Cascade)
   createdBy   User?        @relation("TokenIssuer", fields: [createdById], references: [id], onDelete: SetNull)
@@ -257,7 +355,8 @@ model UserToken {
 /// Platforms send customers and events to the CRM through a signed webhook (see PlatformEvent).
 model Platform {
   id               String    @id @default(cuid())
-  name             String    @unique
+  workspaceId      String
+  name             String
   /// URL-safe key used in CRM addresses, e.g. /admin/workspace/<slug>.
   slug             String    @unique
   description      String?
@@ -278,14 +377,22 @@ model Platform {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  users         UserPlatform[]
-  events        PlatformEvent[]
-  customers     CustomerPlatform[]
-  opportunities Opportunity[]
-  tickets       Ticket[]
-  tasks         Task[]
-  appointments  Appointment[]
+  members         MemberPlatform[]
+  events          PlatformEvent[]
+  contactMessages ContactMessage[]
+  customers       CustomerPlatform[]
+  opportunities   Opportunity[]
+  tickets         Ticket[]
+  tasks           Task[]
+  appointments    Appointment[]
 
+  workspace    Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  calls        Call[]
+  smsMessages  SmsMessage[]
+  phoneNumbers PhoneNumberPlatform[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
   @@map("platforms")
 }
 
@@ -304,6 +411,7 @@ enum CustomerStage {
 /// customer is never duplicated per platform.
 model Customer {
   id          String        @id @default(cuid())
+  workspaceId String
   type        CustomerType
   stage       CustomerStage @default(PROSPECT)
   /// Person's full name or company name, used for lists and search.
@@ -336,28 +444,33 @@ model Customer {
   smsMessages    SmsMessage[]
   platformEvents PlatformEvent[]
   payments       Payment[]
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([displayName])
   @@index([email])
   @@index([stage])
+  @@index([workspaceId])
   @@map("customers")
 }
 
 /// A person at a company customer.
 model Contact {
-  id         String   @id @default(cuid())
-  customerId String
-  firstName  String
-  lastName   String?
-  jobTitle   String?
-  email      String?
-  phone      String?
-  isPrimary  Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  id          String    @id @default(cuid())
+  workspaceId String
+  customerId  String
+  firstName   String
+  lastName    String?
+  jobTitle    String?
+  email       String?
+  phone       String?
+  isPrimary   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([customerId])
+  @@index([workspaceId])
   @@map("contacts")
 }
 
@@ -401,6 +514,7 @@ enum OpportunitySource {
 /// A business opportunity: a prospect's or customer's request, followed until it is won or lost.
 model Opportunity {
   id                String            @id @default(cuid())
+  workspaceId       String
   title             String
   customerId        String
   platformId        String
@@ -424,10 +538,12 @@ model Opportunity {
   proposals  Proposal[]
   activities Activity[]
   tasks      Task[]
+  workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([status])
   @@index([platformId])
   @@index([customerId])
+  @@index([workspaceId])
   @@map("opportunities")
 }
 
@@ -441,6 +557,7 @@ enum ProposalStatus {
 /// A commercial proposal (quote) made for an opportunity.
 model Proposal {
   id            String         @id @default(cuid())
+  workspaceId   String
   opportunityId String
   title         String
   amount        Decimal        @db.Decimal(12, 2)
@@ -457,8 +574,10 @@ model Proposal {
 
   opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   createdBy   User?       @relation("ProposalCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([opportunityId])
+  @@index([workspaceId])
   @@map("proposals")
 }
 
@@ -493,6 +612,7 @@ enum ActivityType {
 /// `data` holds the event's details (old and new status, titles…) so the CRM can word it in any language.
 model Activity {
   id            String       @id @default(cuid())
+  workspaceId   String
   customerId    String
   opportunityId String?
   ticketId      String?
@@ -508,8 +628,10 @@ model Activity {
   ticket      Ticket?      @relation(fields: [ticketId], references: [id], onDelete: SetNull)
   call        Call?        @relation(fields: [callId], references: [id], onDelete: SetNull)
   user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([customerId, createdAt])
+  @@index([workspaceId])
   @@map("activities")
 }
 
@@ -520,8 +642,12 @@ model Activity {
 /// A team a ticket can be assigned to. Managed by administrators; deactivated, never deleted.
 model Department {
   id           String                 @id @default(cuid())
-  name         String                 @unique
+  workspaceId  String
+  name         String
   description  String?
+  /// The employee who manages the department: sees its employees, their time off and (later) attendance.
+  headId       String?
+  head         Employee?              @relation("DepartmentHead", fields: [headId], references: [id], onDelete: SetNull)
   isActive     Boolean                @default(true)
   sortOrder    Int                    @default(0)
   createdAt    DateTime               @default(now())
@@ -529,8 +655,11 @@ model Department {
   tickets      Ticket[]
   members      UserDepartment[]
   emailInboxes EmailInboxDepartment[]
-  employees    Employee[]
+  employees    Employee[]             @relation("EmployeeDepartment")
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
   @@map("departments")
 }
 
@@ -570,6 +699,7 @@ enum TicketSource {
 /// A customer support request, followed until it is resolved.
 model Ticket {
   id             String         @id @default(cuid())
+  workspaceId    String
   /// Short number shown to people, e.g. #1001.
   number         Int            @unique @default(autoincrement())
   subject        String
@@ -599,12 +729,14 @@ model Ticket {
   updates    TicketUpdate[]
   tasks      Task[]
   activities Activity[]
+  workspace  Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([status])
   @@index([priority])
   @@index([platformId])
   @@index([assigneeId])
   @@index([customerId])
+  @@index([workspaceId])
   @@map("tickets")
 }
 
@@ -645,6 +777,7 @@ enum TaskPriority {
 /// Something to do, optionally by a date, for someone, about a customer, opportunity or ticket.
 model Task {
   id             String       @id @default(cuid())
+  workspaceId    String
   title          String
   description    String?
   status         TaskStatus   @default(PENDING)
@@ -669,10 +802,12 @@ model Task {
   opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
   ticket      Ticket?      @relation(fields: [ticketId], references: [id], onDelete: SetNull)
   platform    Platform?    @relation(fields: [platformId], references: [id], onDelete: Restrict)
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([status, dueAt])
   @@index([assigneeId])
   @@index([remindAt])
+  @@index([workspaceId])
   @@map("tasks")
 }
 
@@ -685,6 +820,7 @@ enum AppointmentStatus {
 /// A meeting or visit at a set time.
 model Appointment {
   id             String            @id @default(cuid())
+  workspaceId    String
   title          String
   description    String?
   location       String?
@@ -705,10 +841,12 @@ model Appointment {
   createdBy User?     @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   customer  Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   platform  Platform? @relation(fields: [platformId], references: [id], onDelete: Restrict)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([startsAt])
   @@index([assigneeId])
   @@index([remindAt])
+  @@index([workspaceId])
   @@map("appointments")
 }
 
@@ -733,17 +871,20 @@ enum NotificationType {
 
 /// A message for one person in the CRM's bell. `data` holds what the screen needs to word it in their language.
 model Notification {
-  id        String           @id @default(cuid())
-  userId    String
-  type      NotificationType
-  data      Json
+  id          String           @id @default(cuid())
+  workspaceId String
+  userId      String
+  type        NotificationType
+  data        Json
   /// CRM address to open, e.g. /admin/tickets/<id>.
-  link      String
-  readAt    DateTime?
-  createdAt DateTime         @default(now())
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  link        String
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt, createdAt])
+  @@index([workspaceId])
   @@map("notifications")
 }
 
@@ -759,24 +900,27 @@ enum PlatformEventStatus {
 /// One webhook call received from a platform: what it sent and what the CRM did with it. The platform's event id is
 /// unique per platform, so an event sent twice (a retry) is applied once.
 model PlatformEvent {
-  id         String              @id @default(cuid())
-  platformId String
+  id          String              @id @default(cuid())
+  workspaceId String
+  platformId  String
   /// The platform's own id for this event.
-  eventId    String
-  type       String
-  status     PlatformEventStatus
+  eventId     String
+  type        String
+  status      PlatformEventStatus
   /// Why it failed.
-  error      String?
-  customerId String?
+  error       String?
+  customerId  String?
   /// Whether this event created the customer (otherwise it matched an existing one).
-  created    Boolean             @default(false)
-  payload    Json
-  receivedAt DateTime            @default(now())
-  platform   Platform            @relation(fields: [platformId], references: [id], onDelete: Cascade)
-  customer   Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  created     Boolean             @default(false)
+  payload     Json
+  receivedAt  DateTime            @default(now())
+  platform    Platform            @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  customer    Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([platformId, eventId])
   @@index([platformId, receivedAt])
+  @@index([workspaceId])
   @@map("platform_events")
 }
 
@@ -791,6 +935,7 @@ enum EmailProvider {
 /// it live, adds the emails exchanged with known customers to their history, and sends from it.
 model EmailInbox {
   id              String                 @id @default(cuid())
+  workspaceId     String
   /// Shown in the CRM, e.g. "Support".
   name            String
   /// The mailbox's address, e.g. support@koulandtechnology.com.
@@ -811,6 +956,9 @@ model EmailInbox {
   departments     EmailInboxDepartment[]
   references      EmailReference[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
   @@map("email_inboxes")
 }
 
@@ -869,28 +1017,29 @@ enum CallStatus {
 /// A phone call through the company's Twilio number. Linked to the customer when the number is known; the employee
 /// who took or made it writes notes.
 model Call {
-  id           String        @id @default(cuid())
+  id                String        @id @default(cuid())
+  workspaceId       String
   /// Twilio's id of the call.
-  twilioSid    String        @unique
-  direction    CallDirection
-  status       CallStatus    @default(RINGING)
-  fromNumber   String
-  toNumber     String
-  durationSec  Int?
-  customerId   String?
+  twilioSid         String        @unique
+  direction         CallDirection
+  status            CallStatus    @default(RINGING)
+  fromNumber        String
+  toNumber          String
+  durationSec       Int?
+  customerId        String?
   /// The employee who answered or made the call.
-  userId       String?
-  notes        String?
-  startedAt    DateTime      @default(now())
-  endedAt      DateTime?
+  userId            String?
+  notes             String?
+  startedAt         DateTime      @default(now())
+  endedAt           DateTime?
   /// A voicemail the caller left when nobody answered: Twilio's recording (played through GET /calls/:id/voicemail).
-  voicemailSid String?
-  voicemailUrl String?
-  voicemailSec Int?
+  voicemailSid      String?
+  voicemailUrl      String?
+  voicemailSec      Int?
   /// The conversation, when call recording is on: Twilio's recording (played through GET /calls/:id/recording).
-  recordingSid String?
-  recordingUrl String?
-  recordingSec Int?
+  recordingSid      String?
+  recordingUrl      String?
+  recordingSec      Int?
   /// A transfer: who it rings ("d:<department id>" or "u:<user id>") while the caller waits on hold; cleared once
   /// someone takes it or it comes back.
   transferRoute     String?
@@ -898,12 +1047,17 @@ model Call {
   transferById      String?
   transferStartedAt DateTime?
   transferTakenAt   DateTime?
-  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  activity     Activity?
+  /// The platform the call is about: the number's platform, or the one the caller chose in the platform menu.
+  platformId        String?
+  platform          Platform?     @relation(fields: [platformId], references: [id], onDelete: SetNull)
+  customer          Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  activity          Activity?
+  workspace         Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([startedAt])
   @@index([customerId])
+  @@index([workspaceId])
   @@map("calls")
 }
 
@@ -914,32 +1068,82 @@ enum SmsDirection {
 
 /// A text message sent or received on the company's Twilio number.
 model SmsMessage {
-  id         String       @id @default(cuid())
-  twilioSid  String       @unique
-  direction  SmsDirection
-  fromNumber String
-  toNumber   String
-  body       String
+  id          String       @id @default(cuid())
+  workspaceId String
+  twilioSid   String       @unique
+  direction   SmsDirection
+  fromNumber  String
+  toNumber    String
+  body        String
   /// Twilio's status: queued, sent, delivered, undelivered, failed, received.
-  status     String
-  customerId String?
+  status      String
+  customerId  String?
   /// Who sent it (outbound).
-  userId     String?
-  createdAt  DateTime     @default(now())
-  customer   Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId      String?
+  /// The platform of the number used, when it belongs to exactly one.
+  platformId  String?
+  platform    Platform?    @relation(fields: [platformId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  customer    Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
   @@index([customerId])
+  @@index([workspaceId])
   @@map("sms_messages")
+}
+
+enum NumberPlatformMode {
+  MENU
+  RECOGNIZE
+}
+
+/// A phone number of a workspace (at Twilio or on the FreePBX server). Incoming calls and texts go to the workspace
+/// that owns the number called, so a number belongs to one workspace only.
+model PhoneNumber {
+  id             String                @id @default(cuid())
+  workspaceId    String
+  /// E.164, e.g. +13125550100.
+  number         String                @unique
+  label          String?
+  /// Used for outgoing calls and texts about no platform with its own number.
+  isDefault      Boolean               @default(false)
+  /// With several platforms: ask the caller, or recognise them from their customer record.
+  platformMode   NumberPlatformMode    @default(MENU)
+  /// FreePBX: the System Recording that lists this number's platforms ("For KoulandHost, press 1…"), e.g. custom/platforms.
+  platformPrompt String?
+  createdAt      DateTime              @default(now())
+  workspace      Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  platforms      PhoneNumberPlatform[]
+
+  @@index([workspaceId])
+  @@map("phone_numbers")
+}
+
+model PhoneNumberPlatform {
+  phoneNumberId String
+  platformId    String
+  /// Order in the platform menu (key 1, 2, …).
+  sortOrder     Int         @default(0)
+  phoneNumber   PhoneNumber @relation(fields: [phoneNumberId], references: [id], onDelete: Cascade)
+  platform      Platform    @relation(fields: [platformId], references: [id], onDelete: Cascade)
+
+  @@id([phoneNumberId, platformId])
+  @@index([platformId])
+  @@map("phone_number_platforms")
 }
 
 /// Settings administrators change in the CRM (e.g. the phone's default number), one row per key.
 model Setting {
-  key       String   @id
-  value     String
-  updatedAt DateTime @updatedAt
+  workspaceId String
+  key         String
+  value       String
+  updatedAt   DateTime @updatedAt
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, key])
   @@map("settings")
 }
 
@@ -948,6 +1152,7 @@ model Setting {
 enum EmploymentType {
   FULL_TIME
   PART_TIME
+  TEMPORARY
   CONTRACTOR
   INTERN
 }
@@ -955,7 +1160,14 @@ enum EmploymentType {
 enum EmployeeStatus {
   ACTIVE
   ON_LEAVE
+  SUSPENDED
   TERMINATED
+}
+
+enum WorkArrangement {
+  OFFICE
+  REMOTE
+  HYBRID
 }
 
 /// SALARY: payRate is the annual salary. HOURLY: payRate is the hourly rate.
@@ -972,56 +1184,331 @@ enum PayFrequency {
   MONTHLY
 }
 
-/// One of Kouland's employees. Social Security numbers and bank details are not kept here (they stay with the
-/// payroll provider).
+/// One of Kouland's employees. Social Security numbers are not kept. Bank and tax details are in EmployeePayDetails
+/// (Payroll access only). Status, job and pay changes are kept in EmploymentEvent.
 model Employee {
-  id                String             @id @default(cuid())
+  id                String                 @id @default(cuid())
+  workspaceId       String
+  /// Sequence in the workspace (1, 2, 3…) and the number shown, e.g. EMP-0001. Never reused or changed.
+  employeeSeq       Int
+  employeeNumber    String
   /// Their CRM account, for self-service (My HR). Optional: not every employee uses the CRM.
-  userId            String?            @unique
+  userId            String?
+  /// Legal first and last name (as on payroll documents); middle name and the name they go by are optional.
   firstName         String
+  middleName        String?
   lastName          String
+  preferredName     String?
+  workArrangement   WorkArrangement        @default(OFFICE)
+  scheduleId        String?
+  /// Where payroll taxes apply: ISO country code and, in the US, the state code.
+  taxCountry        String                 @default("US")
+  taxRegion         String?
   workEmail         String?
   personalEmail     String?
   phone             String?
   jobTitle          String
   departmentId      String?
   managerId         String?
-  employmentType    EmploymentType     @default(FULL_TIME)
-  status            EmployeeStatus     @default(ACTIVE)
+  employmentType    EmploymentType         @default(FULL_TIME)
+  status            EmployeeStatus         @default(ACTIVE)
   /// Calendar dates, YYYY-MM-DD.
   startDate         String
   endDate           String?
   dateOfBirth       String?
-  payType           PayType            @default(SALARY)
-  payRate           Decimal            @db.Decimal(12, 2)
-  payFrequency      PayFrequency       @default(BIWEEKLY)
-  currency          String             @default("USD")
+  payType           PayType                @default(SALARY)
+  payRate           Decimal                @db.Decimal(12, 2)
+  payFrequency      PayFrequency           @default(BIWEEKLY)
+  currency          String                 @default("USD")
   addressLine       String?
   city              String?
   state             String?
   postalCode        String?
-  country           String?            @default("United States")
+  country           String?                @default("United States")
   emergencyName     String?
   emergencyPhone    String?
   emergencyRelation String?
   /// HR's own notes, never shown to the employee.
   notes             String?
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  user              User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
-  department        Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  manager           Employee?          @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
-  reports           Employee[]         @relation("EmployeeManager")
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  user              User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department        Department?            @relation("EmployeeDepartment", fields: [departmentId], references: [id], onDelete: SetNull)
+  manager           Employee?              @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports           Employee[]             @relation("EmployeeManager")
   documents         EmployeeDocument[]
   leaveRequests     LeaveRequest[]
   leaveAllowances   LeaveAllowance[]
   payslips          Payslip[]
   payments          Payment[]
+  schedule          WorkSchedule?          @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  photo             EmployeePhoto?
+  payDetails        EmployeePayDetails?
+  events            EmploymentEvent[]
+  headOf            Department[]           @relation("DepartmentHead")
+  attendance        AttendanceEvent[]
+  attendanceFixes   AttendanceCorrection[]
+  workLocations     WorkLocation[]
+  workspace         Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  @@unique([workspaceId, userId])
+  @@unique([workspaceId, employeeSeq])
+  @@unique([workspaceId, employeeNumber])
   @@index([status])
   @@index([departmentId])
   @@index([managerId])
+  @@index([workspaceId])
   @@map("employees")
+}
+
+/// The employee's profile photo (also the reference for attendance photos). Kept apart so lists never load it.
+model EmployeePhoto {
+  employeeId String   @id
+  mimeType   String
+  data       Bytes
+  updatedAt  DateTime @updatedAt
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("employee_photos")
+}
+
+enum PaymentMethodHr {
+  DIRECT_DEPOSIT
+  CHECK
+  CASH
+  OTHER
+}
+
+enum TaxFilingStatus {
+  SINGLE
+  MARRIED_JOINTLY
+  HEAD_OF_HOUSEHOLD
+}
+
+/// How the employee is paid and their tax withholding inputs (US Form W-4, 2020 or later). Payroll access only. The
+/// bank account is encrypted with INTEGRATIONS_KEY; only its last four digits are kept in clear.
+model EmployeePayDetails {
+  employeeId       String          @id
+  paymentMethod    PaymentMethodHr @default(DIRECT_DEPOSIT)
+  bankName         String?
+  bankAccountType  String?
+  /// Encrypted JSON: { accountHolder, routingNumber, accountNumber }.
+  bankEnc          String?
+  bankLast4        String?
+  filingStatus     TaxFilingStatus @default(SINGLE)
+  /// W-4 step 2 checkbox.
+  multipleJobs     Boolean         @default(false)
+  /// W-4 step 3, 4(a), 4(b) and 4(c), in dollars (yearly amounts except extra withholding, per pay period).
+  dependentsAmount Decimal         @default(0) @db.Decimal(12, 2)
+  otherIncome      Decimal         @default(0) @db.Decimal(12, 2)
+  deductionsAmount Decimal         @default(0) @db.Decimal(12, 2)
+  extraWithholding Decimal         @default(0) @db.Decimal(12, 2)
+  /// Claims exemption from federal income tax withholding.
+  exempt           Boolean         @default(false)
+  /// State or country withholding inputs, as that jurisdiction's form asks (allowances, extra amount).
+  regionAllowances Int             @default(0)
+  regionExtra      Decimal         @default(0) @db.Decimal(12, 2)
+  updatedAt        DateTime        @updatedAt
+  updatedById      String?
+  employee         Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("employee_pay_details")
+}
+
+/// A named weekly schedule. `days`: [{ day: 1-7 (Monday = 1), start: "09:00", end: "17:00" }]; days left out are off.
+model WorkSchedule {
+  id           String     @id @default(cuid())
+  workspaceId  String
+  name         String
+  /// IANA time zone; null uses the workspace's.
+  timeZone     String?
+  days         Json
+  /// Minutes after the start time before an arrival counts as late.
+  graceMinutes Int        @default(5)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  employees    Employee[]
+  workspace    Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@map("work_schedules")
+}
+
+enum EmploymentEventKind {
+  HIRED
+  JOB
+  PAY
+  STATUS
+}
+
+/// One change to an employee's employment, never edited or deleted. `changes`: [{ field, from, to }] as display
+/// text (names, not ids), so the history reads the same after a department or manager is removed. PAY events are
+/// shown only with Payroll access.
+model EmploymentEvent {
+  id            String              @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  kind          EmploymentEventKind
+  /// Calendar date the change takes effect, YYYY-MM-DD.
+  effectiveDate String
+  changes       Json
+  reason        String?
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime            @default(now())
+  employee      Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace     Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId, createdAt])
+  @@index([workspaceId])
+  @@map("employment_events")
+}
+
+/// Who saw or changed sensitive HR data (pay, bank details, tax inputs, photos), never edited or deleted.
+model HrAuditLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  employeeId  String?
+  actorId     String?
+  actorName   String?
+  /// e.g. "bank.viewed", "payDetails.updated", "pay.changed", "status.changed", "photo.updated".
+  action      String
+  details     Json?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([employeeId])
+  @@map("hr_audit_logs")
+}
+
+enum AttendanceKind {
+  CLOCK_IN
+  MEAL_START
+  MEAL_END
+  BREAK_START
+  BREAK_END
+  CLOCK_OUT
+}
+
+/// One punch on the time clock. Never edited or deleted: an approved correction adds new events and marks the ones it
+/// replaces or removes with its id (`voidedById`); marked events no longer count but stay in the record.
+model AttendanceEvent {
+  id            String                @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  kind          AttendanceKind
+  /// When it happened: the server's time, or the time given by an approved correction.
+  at            DateTime
+  /// The employee's time zone then, and for a CLOCK_IN the calendar date of the shift it starts (YYYY-MM-DD).
+  timeZone      String
+  workDate      String?
+  /// On a CLOCK_IN, minutes after the schedule's start (0 within the grace period); null: no schedule that day.
+  lateMinutes   Int?
+  /// Where, when the browser shared it. Coordinates in degrees, accuracy in metres.
+  latitude      Float?
+  longitude     Float?
+  accuracy      Float?
+  /// INSIDE or OUTSIDE the allowed places, UNKNOWN when the location was not shared; null when no place applies.
+  placeStatus   String?
+  /// The nearest allowed place and how far it was, as text kept even if the place changes later.
+  placeName     String?
+  placeDistance Int?
+  ip            String?
+  /// e.g. "Chrome on Windows", and the browser's full description.
+  device        String?
+  userAgent     String?
+  /// The correction that added this event (null: a punch on the clock), and the punch it replaces.
+  correctionId  String?
+  replacesId    String?
+  /// The correction that replaced or removed this event.
+  voidedById    String?
+  createdAt     DateTime              @default(now())
+  employee      Employee              @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace     Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  correction    AttendanceCorrection? @relation("CorrectionAdded", fields: [correctionId], references: [id], onDelete: Cascade)
+  voidedBy      AttendanceCorrection? @relation("CorrectionVoided", fields: [voidedById], references: [id], onDelete: SetNull)
+  photo         AttendancePhoto?
+
+  @@index([employeeId, at])
+  @@index([workspaceId, at])
+  @@map("attendance_events")
+}
+
+/// The live photo taken with a punch. Kept apart so lists never load it.
+model AttendancePhoto {
+  eventId  String          @id
+  mimeType String
+  data     Bytes
+  event    AttendanceEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("attendance_photos")
+}
+
+enum CorrectionStatus {
+  PENDING
+  APPROVED
+  REFUSED
+  CANCELLED
+}
+
+enum CorrectionReason {
+  FORGOT
+  NO_CAMERA
+  DEVICE
+  WRONG_TIME
+  OTHER
+}
+
+/// A request to fix a day's punches, approved or refused as a whole. `changes`: [{ type: "ADD", kind, at } |
+/// { type: "MOVE", eventId, at } | { type: "REMOVE", eventId }], each with the original kind and time for the record.
+model AttendanceCorrection {
+  id              String            @id @default(cuid())
+  workspaceId     String
+  employeeId      String
+  /// The day it is about, YYYY-MM-DD.
+  workDate        String
+  changes         Json
+  reason          CorrectionReason
+  explanation     String
+  status          CorrectionStatus  @default(PENDING)
+  requestedById   String?
+  requestedByName String?
+  decidedById     String?
+  decidedByName   String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  createdAt       DateTime          @default(now())
+  employee        Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace       Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  added           AttendanceEvent[] @relation("CorrectionAdded")
+  voided          AttendanceEvent[] @relation("CorrectionVoided")
+
+  @@index([workspaceId, status])
+  @@index([employeeId, createdAt])
+  @@map("attendance_corrections")
+}
+
+/// A place where people may clock in: an office (everyone who works there), or one employee's approved remote place.
+/// A punch elsewhere is flagged, never refused.
+model WorkLocation {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  name         String
+  latitude     Float
+  longitude    Float
+  radiusMeters Int       @default(150)
+  /// Set: an approved remote place of this employee. Null: an office.
+  employeeId   String?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  employee     Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("work_locations")
 }
 
 enum EmployeeDocumentCategory {
@@ -1054,7 +1541,8 @@ model EmployeeDocument {
 /// A kind of time off (PTO, sick, unpaid…), with the days each employee gets per calendar year.
 model LeaveType {
   id          String           @id @default(cuid())
-  name        String           @unique
+  workspaceId String
+  name        String
   paid        Boolean          @default(true)
   /// Days a year; 0 = no limit is tracked (e.g. unpaid leave).
   daysPerYear Decimal          @default(0) @db.Decimal(5, 1)
@@ -1064,6 +1552,9 @@ model LeaveType {
   requests    LeaveRequest[]
   allowances  LeaveAllowance[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
   @@map("leave_types")
 }
 
@@ -1089,6 +1580,7 @@ enum LeaveStatus {
 
 model LeaveRequest {
   id           String      @id @default(cuid())
+  workspaceId  String
   employeeId   String
   leaveTypeId  String
   /// Calendar dates, YYYY-MM-DD, both included.
@@ -1105,9 +1597,11 @@ model LeaveRequest {
   employee     Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   leaveType    LeaveType   @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
   decidedBy    User?       @relation("LeaveDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  workspace    Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([employeeId, startDate])
   @@index([status])
+  @@index([workspaceId])
   @@map("leave_requests")
 }
 
@@ -1119,6 +1613,7 @@ enum PayRunStatus {
 /// A pay period's payroll records. DRAFT while HR fills it in; FINALIZED locks it and publishes the payslips.
 model PayRun {
   id           String       @id @default(cuid())
+  workspaceId  String
   /// Calendar dates, YYYY-MM-DD.
   periodStart  String
   periodEnd    String
@@ -1131,33 +1626,38 @@ model PayRun {
   createdAt    DateTime     @default(now())
   createdBy    User?        @relation("PayRunCreator", fields: [createdById], references: [id], onDelete: SetNull)
   payslips     Payslip[]
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([periodEnd])
+  @@index([workspaceId])
   @@map("pay_runs")
 }
 
 /// One employee's pay for a pay run. `lines`: [{ kind: "EARNING" | "DEDUCTION", label, amount }]. Amounts are what
 /// HR enters; the CRM does not calculate taxes.
 model Payslip {
-  id         String   @id @default(cuid())
-  payRunId   String
-  employeeId String
+  id          String    @id @default(cuid())
+  workspaceId String
+  payRunId    String
+  employeeId  String
   /// Hourly employees: hours worked in the period.
-  hours      Decimal? @db.Decimal(7, 2)
-  lines      Json
-  gross      Decimal  @db.Decimal(12, 2)
-  deductions Decimal  @db.Decimal(12, 2)
-  net        Decimal  @db.Decimal(12, 2)
+  hours       Decimal?  @db.Decimal(7, 2)
+  lines       Json
+  gross       Decimal   @db.Decimal(12, 2)
+  deductions  Decimal   @db.Decimal(12, 2)
+  net         Decimal   @db.Decimal(12, 2)
   /// Copied when the run is created, so later changes to the employee do not alter past payslips.
-  jobTitle   String
-  payType    PayType
-  payRate    Decimal  @db.Decimal(12, 2)
-  updatedAt  DateTime @updatedAt
-  payRun     PayRun   @relation(fields: [payRunId], references: [id], onDelete: Cascade)
-  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  jobTitle    String
+  payType     PayType
+  payRate     Decimal   @db.Decimal(12, 2)
+  updatedAt   DateTime  @updatedAt
+  payRun      PayRun    @relation(fields: [payRunId], references: [id], onDelete: Cascade)
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([payRunId, employeeId])
   @@index([employeeId])
+  @@index([workspaceId])
   @@map("payslips")
 }
 
@@ -1196,6 +1696,7 @@ enum PaymentMethod {
 
 model Payment {
   id              String          @id @default(cuid())
+  workspaceId     String
   /// Shown to people and on the customer's email as P-<number>.
   number          Int             @unique @default(autoincrement())
   party           PaymentParty
@@ -1235,10 +1736,12 @@ model Payment {
   customer        Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
   employee        Employee?       @relation(fields: [employeeId], references: [id], onDelete: SetNull)
   createdBy       User?           @relation("PaymentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([party, createdAt])
   @@index([customerId])
   @@index([employeeId])
   @@index([status])
+  @@index([workspaceId])
   @@map("payments")
 }

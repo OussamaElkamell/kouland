@@ -67,21 +67,29 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient();
   try {
     const passwordHash = await hashPassword(parsed.data.password);
+    // The account becomes an owner and an administrator of the primary workspace (made if there is none yet).
+    const workspace =
+      (await prisma.workspace.findFirst({ where: { isArchived: false }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] })) ??
+      (await prisma.workspace.create({ data: { name: "Kouland Technology", slug: "kouland", isPrimary: true, legalName: "Kouland Technology, Inc" } }));
     const existing = await prisma.user.findUnique({ where: { email: parsed.data.email }, select: { id: true } });
-    if (existing) {
-      await prisma.$transaction([
-        prisma.user.update({
+    const user = existing
+      ? await prisma.user.update({
           where: { id: existing.id },
-          data: { name: parsed.data.name, passwordHash, role: "ADMIN", isActive: true, allPlatforms: true },
-        }),
-        prisma.session.deleteMany({ where: { userId: existing.id } }),
-      ]);
-      console.log(`Updated ${parsed.data.email}: administrator, new password set, signed out everywhere.`);
+          data: { name: parsed.data.name, passwordHash, isActive: true, isOwner: true, lastWorkspaceId: workspace.id },
+        })
+      : await prisma.user.create({
+          data: { email: parsed.data.email, name: parsed.data.name, passwordHash, isOwner: true, lastWorkspaceId: workspace.id },
+        });
+    await prisma.workspaceMember.upsert({
+      where: { workspaceId_userId: { workspaceId: workspace.id, userId: user.id } },
+      create: { workspaceId: workspace.id, userId: user.id, role: "ADMIN", allPlatforms: true },
+      update: { role: "ADMIN", allPlatforms: true, isActive: true },
+    });
+    if (existing) {
+      await prisma.session.deleteMany({ where: { userId: existing.id } });
+      console.log(`Updated ${parsed.data.email}: account owner, administrator of ${workspace.name}, new password set, signed out everywhere.`);
     } else {
-      await prisma.user.create({
-        data: { email: parsed.data.email, name: parsed.data.name, passwordHash, role: "ADMIN", allPlatforms: true },
-      });
-      console.log(`Created administrator ${parsed.data.email}. Sign in at /admin/login.`);
+      console.log(`Created ${parsed.data.email}: account owner and administrator of ${workspace.name}. Sign in at /admin/login.`);
     }
   } finally {
     await prisma.$disconnect();

@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Field, Input } from "@kouland/ui";
 import { useLoad, useSubmit } from "@/admin/hooks";
 import { saveCrmLocale } from "@/admin/locale";
+import { pinWorkspace } from "@/admin/workspace";
 import { ErrorNotice, FormError, LoadingRows } from "@/admin/ui";
 import { api } from "@/lib/api";
 
@@ -41,6 +42,7 @@ function ChoosePassword() {
     const user = await submit(() => api.auth.useLink(token, password));
     if (!user) return;
     saveCrmLocale(user.locale);
+    pinWorkspace(user.workspace.id);
     router.replace("/admin");
     router.refresh();
   }

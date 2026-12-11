@@ -14,7 +14,7 @@ import type { Request, Response } from "express";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { CurrentUser, type AuthUser } from "./auth-user";
 import { AuthService } from "./auth.service";
-import { Crm } from "./crm.guard";
+import { Crm, workspaceHeader } from "./crm.guard";
 import { LinkService } from "./link.service";
 import { SessionService } from "./session.service";
 
@@ -56,8 +56,8 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<SessionUser> {
     const { id } = await this.auth.checkCredentials(body.email, body.password);
-    const user = await this.sessions.create(id, request.headers["user-agent"], response);
-    return this.auth.me(user);
+    const account = await this.sessions.create(id, request.headers["user-agent"], response);
+    return this.auth.signedIn(account, workspaceHeader(request.headers), response);
   }
 
   @Post("logout")

@@ -7,6 +7,7 @@ import { findCustomerByPhone } from "../common/phone-match";
 import { decryptSecret, safeEqual } from "../common/secrets";
 import { isUniqueViolation } from "../common/prisma-errors";
 import { PrismaService } from "../prisma/prisma.service";
+import { currentWorkspaceId } from "../workspace/context";
 
 /** A signed call older or newer than this is refused, so a captured call cannot be replayed later. */
 const TOLERANCE_SECONDS = 5 * 60;
@@ -118,7 +119,7 @@ export class PlatformSyncService {
     entry: { eventId: string; type: string; status: "PROCESSED" | "FAILED"; error?: string; payload: unknown; customerId?: string | null; created?: boolean },
   ) {
     await this.prisma.platformEvent.create({
-      data: {
+      data: { workspaceId: currentWorkspaceId(),
         platformId,
         eventId: entry.eventId,
         type: entry.type,
@@ -137,7 +138,7 @@ export class PlatformSyncService {
     if (payload.type === "event") {
       const occurredAt = payload.event.occurredAt ? new Date(payload.event.occurredAt) : null;
       await this.prisma.activity.create({
-        data: {
+        data: { workspaceId: currentWorkspaceId(),
           customerId,
           type: "PLATFORM_EVENT",
           body: payload.event.details,
@@ -205,7 +206,7 @@ export class PlatformSyncService {
     const displayName = (input.type === "COMPANY" ? input.companyName || input.name || fullName : input.name || fullName || input.companyName) || input.email || input.externalId;
     const customer = await this.prisma.$transaction(async (tx) => {
       const row = await tx.customer.create({
-        data: {
+        data: { workspaceId: currentWorkspaceId(),
           type: input.type,
           displayName: displayName.slice(0, 160),
           firstName: input.firstName,

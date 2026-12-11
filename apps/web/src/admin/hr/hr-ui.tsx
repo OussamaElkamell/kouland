@@ -1,26 +1,31 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  COUNTRY_CODES,
   EMPLOYEE_STATUSES,
   EMPLOYMENT_TYPES_HR,
   PAY_FREQUENCIES,
   PAY_TYPES,
+  US_STATES,
+  WORK_ARRANGEMENTS,
   type EmployeeDetail,
   type EmployeeInput,
+  type EmployeeSummary,
   type LeaveBalance,
   type LeaveRequest,
 } from "@kouland/contracts";
 import { Field, Input, Textarea } from "@kouland/ui";
 import { DateInput } from "@/components/date-input";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
+import { useCan } from "@/admin/session";
 import { Badge, FormError, Select, type Tone } from "@/admin/ui";
 import { api } from "@/lib/api";
 
-export const EMPLOYEE_STATUS_TONE: Record<(typeof EMPLOYEE_STATUSES)[number], Tone> = { ACTIVE: "success", ON_LEAVE: "warning", TERMINATED: "neutral" };
+export const EMPLOYEE_STATUS_TONE: Record<(typeof EMPLOYEE_STATUSES)[number], Tone> = { ACTIVE: "success", ON_LEAVE: "warning", SUSPENDED: "error", TERMINATED: "neutral" };
 export const LEAVE_STATUS_TONE: Record<LeaveRequest["status"], Tone> = { PENDING: "warning", APPROVED: "success", REFUSED: "error", CANCELLED: "neutral" };
 
 /** Money with cents, as on a payslip. */
@@ -63,7 +68,9 @@ type Values = Record<keyof Omit<EmployeeInput, "payRate">, string> & { payRate: 
 function initial(employee?: EmployeeDetail): Values {
   return {
     firstName: employee?.firstName ?? "",
+    middleName: employee?.middleName ?? "",
     lastName: employee?.lastName ?? "",
+    preferredName: employee?.preferredName ?? "",
     workEmail: employee?.workEmail ?? "",
     personalEmail: employee?.personalEmail ?? "",
     phone: employee?.phone ?? "",
@@ -71,14 +78,16 @@ function initial(employee?: EmployeeDetail): Values {
     departmentId: employee?.department?.id ?? "",
     managerId: employee?.manager?.id ?? "",
     userId: employee?.user?.id ?? "",
+    scheduleId: employee?.schedule?.id ?? "",
     employmentType: employee?.employmentType ?? "FULL_TIME",
-    status: employee?.status ?? "ACTIVE",
+    workArrangement: employee?.workArrangement ?? "OFFICE",
     startDate: employee?.startDate ?? "",
-    endDate: employee?.endDate ?? "",
     dateOfBirth: employee?.dateOfBirth ?? "",
-    payType: employee?.payType ?? "SALARY",
-    payRate: employee ? String(employee.payRate) : "",
-    payFrequency: employee?.payFrequency ?? "BIWEEKLY",
+    taxCountry: employee?.taxCountry ?? "US",
+    taxRegion: employee?.taxRegion ?? "",
+    payType: "SALARY",
+    payRate: "",
+    payFrequency: "BIWEEKLY",
     addressLine: employee?.addressLine ?? "",
     city: employee?.city ?? "",
     state: employee?.state ?? "",
@@ -91,20 +100,52 @@ function initial(employee?: EmployeeDetail): Values {
   };
 }
 
-/** HR creates or edits an employee record. */
+/** Country names in the CRM's language, sorted, for the payroll jurisdiction. */
+export function useCountries() {
+  const locale = useLocale();
+  return useMemo(() => {
+    const names = new Intl.DisplayNames([locale], { type: "region" });
+    return COUNTRY_CODES.map((code) => ({ value: code, label: names.of(code) ?? code })).sort((a, b) => a.label.localeCompare(b.label, locale));
+  }, [locale]);
+}
+
+/** "United States · OK" */
+export function useJurisdiction() {
+  const locale = useLocale();
+  return (country: string, region: string | null) => {
+    const name = new Intl.DisplayNames([locale], { type: "region" }).of(country) ?? country;
+    return region ? `${name} · ${region}` : name;
+  };
+}
+
+/**
+ * HR creates or edits an employee record. New records start Active. Pay is set here only when creating, and only by
+ * someone with Payroll edit access; after that it changes from the record page, so every change is dated.
+ */
 export function EmployeeForm({ employee }: { employee?: EmployeeDetail }) {
   const t = useTranslations("hr");
   const tc = useTranslations("common");
   const router = useRouter();
+  const { can } = useCan();
+  const countries = useCountries();
   const options = useLoad(() => api.hr.employeeOptions(employee?.id), [employee?.id]);
   const form = useSubmit();
   const [values, setValues] = useState<Values>(() => initial(employee));
   const set = (key: keyof Values) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
   const input = (key: keyof Values) => (e: { target: { value: string } }) => set(key)(e.target.value);
+  const setsPay = !employee && can("PAYROLL", "EDIT");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const body = { ...values, departmentId: values.departmentId || null, managerId: values.managerId || null, userId: values.userId || null } as unknown as EmployeeInput;
+    const body = {
+      ...values,
+      departmentId: values.departmentId || null,
+      managerId: values.managerId || null,
+      userId: values.userId || null,
+      scheduleId: values.scheduleId || null,
+      taxRegion: values.taxRegion || null,
+      ...(setsPay ? {} : { payRate: null }),
+    } as unknown as EmployeeInput;
     const saved = await form.submit(() => (employee ? api.hr.updateEmployee(employee.id, body) : api.hr.createEmployee(body)));
     if (saved) router.push(`/admin/hr/employees/${saved.id}`);
   }
@@ -120,8 +161,8 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDetail }) {
       <DateInput id={`e-${key}`} value={values[key]} onChange={set(key)} invalid={!!err(key)} />
     </Field>
   );
-  const select = (key: keyof Values, label: string, items: Array<{ value: string; label: string }>, empty?: string) => (
-    <Field htmlFor={`e-${key}`} label={label} error={err(key)}>
+  const select = (key: keyof Values, label: string, items: Array<{ value: string; label: string }>, empty?: string, hint?: string) => (
+    <Field htmlFor={`e-${key}`} label={label} hint={hint} error={err(key)}>
       <Select id={`e-${key}`} value={values[key]} onChange={set(key)} invalid={!!err(key)}>
         {empty !== undefined && <option value="">{empty}</option>}
         {items.map((item) => (
@@ -138,13 +179,18 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDetail }) {
     <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
       <FormError message={form.formError} />
       <Section title={t("form.identity")}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {text("firstName", t("fields.firstName"))}
+        <p className="field-hint -mt-2 mb-4">{employee ? t("form.numberIs", { number: employee.employeeNumber }) : t("form.numberHint")}</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {text("firstName", t("fields.firstName"), { hint: t("form.legalHint") })}
+          {text("middleName", t("fields.middleName"), { optional: true })}
           {text("lastName", t("fields.lastName"))}
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {text("preferredName", t("fields.preferredName"), { optional: true, hint: t("form.preferredHint") })}
+          {date("dateOfBirth", t("fields.dateOfBirth"), true)}
           {text("workEmail", t("fields.workEmail"), { type: "email", optional: true })}
           {text("personalEmail", t("fields.personalEmail"), { type: "email", optional: true })}
           {text("phone", t("fields.phone"), { type: "tel", placeholder: "+19185550123", optional: true })}
-          {date("dateOfBirth", t("fields.dateOfBirth"), true)}
         </div>
       </Section>
       <Section title={t("form.job")}>
@@ -153,21 +199,34 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDetail }) {
           {select("departmentId", t("fields.department"), (o?.departments ?? []).map((d) => ({ value: d.id, label: d.name })), t("none"))}
           {select("managerId", t("fields.manager"), (o?.employees ?? []).map((e) => ({ value: e.id, label: e.name })), t("none"))}
           {select("employmentType", t("fields.employmentType"), EMPLOYMENT_TYPES_HR.map((v) => ({ value: v, label: t(`employmentType.${v}`) })))}
-          {select("status", t("fields.status"), EMPLOYEE_STATUSES.map((v) => ({ value: v, label: t(`status.${v}`) })))}
+          {select("workArrangement", t("fields.workArrangement"), WORK_ARRANGEMENTS.map((v) => ({ value: v, label: t(`workArrangement.${v}`) })))}
+          {select("scheduleId", t("fields.schedule"), (o?.schedules ?? []).map((d) => ({ value: d.id, label: d.name })), t("noSchedule"), t("form.scheduleHint"))}
           {select("userId", t("fields.account"), (o?.accounts ?? []).map((a) => ({ value: a.id, label: `${a.name} · ${a.email}` })), t("noAccount"))}
           {date("startDate", t("fields.startDate"))}
-          {date("endDate", t("fields.endDate"), true)}
         </div>
         <p className="field-hint mt-3">{t("form.accountHint")}</p>
+        {employee && <p className="field-hint mt-1">{t("form.statusHint")}</p>}
       </Section>
-      <Section title={t("form.pay")}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {select("payType", t("fields.payType"), PAY_TYPES.map((v) => ({ value: v, label: t(`payType.${v}`) })))}
-          {text("payRate", values.payType === "HOURLY" ? t("fields.hourlyRate") : t("fields.annualSalary"), { type: "number", placeholder: values.payType === "HOURLY" ? "25.00" : "65000" })}
-          {select("payFrequency", t("fields.payFrequency"), PAY_FREQUENCIES.map((v) => ({ value: v, label: t(`payFrequency.${v}`) })))}
+      <Section title={t("form.jurisdiction")}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {select("taxCountry", t("fields.taxCountry"), countries)}
+          {values.taxCountry === "US"
+            ? select("taxRegion", t("fields.taxState"), US_STATES.map((v) => ({ value: v, label: v })), t("none"))
+            : text("taxRegion", t("fields.taxRegion"), { optional: true })}
         </div>
-        <p className="field-hint mt-3">{t("form.payHint")}</p>
+        <p className="field-hint mt-3">{t("form.jurisdictionHint")}</p>
       </Section>
+      {setsPay && (
+        <Section title={t("form.pay")}>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {select("payType", t("fields.payType"), PAY_TYPES.map((v) => ({ value: v, label: t(`payType.${v}`) })))}
+            {text("payRate", values.payType === "HOURLY" ? t("fields.hourlyRate") : t("fields.annualSalary"), { type: "number", placeholder: values.payType === "HOURLY" ? "25.00" : "65000" })}
+            {select("payFrequency", t("fields.payFrequency"), PAY_FREQUENCIES.map((v) => ({ value: v, label: t(`payFrequency.${v}`) })))}
+          </div>
+          <p className="field-hint mt-3">{t("form.payCreateHint")}</p>
+        </Section>
+      )}
+      {!employee && !setsPay && <p className="field-hint">{t("form.payLaterHint")}</p>}
       <Section title={t("form.address")}>
         <div className="grid gap-4 sm:grid-cols-2">
           {text("addressLine", t("fields.addressLine"), { optional: true })}
@@ -201,22 +260,40 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDetail }) {
   );
 }
 
-/** Employees · Time off · Payroll, at the top of every HR page. */
-export function HrTabs({ active }: { active: "employees" | "time-off" | "payroll" }) {
+/** The employee's photo, or their initials when there is none. `src` is the photo address when they have one. */
+export function EmployeeAvatar({ employee, src, size = "md" }: { employee: Pick<EmployeeSummary, "firstName" | "lastName" | "preferredName">; src?: string | null; size?: "sm" | "md" | "lg" }) {
+  const box = size === "lg" ? "h-20 w-20 text-2xl" : size === "sm" ? "h-8 w-8 text-xs" : "h-9 w-9 text-sm";
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element -- served by the API with the session cookie
+    return <img src={src} alt="" className={`${box} flex-none rounded-full object-cover`} />;
+  }
+  return (
+    <span className={`${box} flex flex-none items-center justify-center rounded-full bg-brand/10 font-bold text-brand-text`} aria-hidden="true">
+      {(employee.preferredName || employee.firstName).slice(0, 1).toUpperCase()}
+      {employee.lastName.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+/** Employees · Attendance · Time off · Payroll · Settings, at the top of every HR page; each needs its own access. */
+export function HrTabs({ active }: { active: "employees" | "attendance" | "time-off" | "payroll" | "settings" }) {
   const t = useTranslations("hr");
+  const { can } = useCan();
   const tabs = [
-    { id: "employees", href: "/admin/hr" },
-    { id: "time-off", href: "/admin/hr/time-off" },
-    { id: "payroll", href: "/admin/hr/payroll" },
+    ...(can("HR", "VIEW") ? [{ id: "employees", href: "/admin/hr" } as const] : []),
+    ...(can("ATTENDANCE", "VIEW") ? [{ id: "attendance", href: "/admin/hr/attendance" } as const] : []),
+    ...(can("HR", "VIEW") ? [{ id: "time-off", href: "/admin/hr/time-off" } as const] : []),
+    ...(can("PAYROLL", "VIEW") ? [{ id: "payroll", href: "/admin/hr/payroll" } as const] : []),
+    ...(can("HR", "VIEW") ? [{ id: "settings", href: "/admin/hr/settings" } as const] : []),
   ] as const;
   return (
-    <nav className="mb-6 flex gap-1 border-b" aria-label={t("title")}>
+    <nav className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b" aria-label={t("title")}>
       {tabs.map((tab) => (
         <Link
           key={tab.id}
           href={tab.href}
           aria-current={active === tab.id ? "page" : undefined}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${active === tab.id ? "border-brand text-text" : "border-transparent text-text-muted hover:text-text"}`}
+          className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${active === tab.id ? "border-brand text-text" : "border-transparent text-text-muted hover:text-text"}`}
         >
           {t(`tabs.${tab.id}`)}
         </Link>

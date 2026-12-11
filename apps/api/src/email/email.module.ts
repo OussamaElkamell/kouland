@@ -18,7 +18,9 @@ import { AdminOnly, Crm, RequireAccess } from "../auth/crm.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { appUrl } from "../common/urls";
 import { CustomersModule } from "../customers/customers.module";
-import { EmailService } from "./email.service";
+import { EmailService, readState } from "./email.service";
+import { SessionService } from "../auth/session.service";
+import { enterWorkspace } from "../workspace/context";
 
 /** Settings → Emails: administrators connect the shared inboxes and choose who uses them. */
 @Controller("email")
@@ -27,7 +29,10 @@ import { EmailService } from "./email.service";
 export class EmailSettingsController {
   private readonly logger = new Logger(EmailSettingsController.name);
 
-  constructor(private readonly email: EmailService) {}
+  constructor(
+    private readonly email: EmailService,
+    private readonly sessions: SessionService,
+  ) {}
 
   @Get("settings")
   settings(): Promise<EmailSettings> {
@@ -67,15 +72,20 @@ export class EmailSettingsController {
     @Query("error") denied: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
-    const back = `${appUrl()}/admin/settings/emails`;
-    if (denied) return res.redirect(`${back}?inbox=denied`);
+    // The provider's return address cannot carry the workspace: it is in the signed state (checked by finish()).
+    const wanted = readState(state).w;
+    const back = `${appUrl()}/admin/settings/emails?ws=${encodeURIComponent(wanted ?? "")}&`;
+    if (denied) return res.redirect(`${back}inbox=denied`);
     try {
-      await this.email.finish(user, provider, code, state);
-      res.redirect(`${back}?inbox=connected`);
+      const member = wanted === user.workspaceId ? user : await this.sessions.inWorkspace(user, wanted);
+      if (!member || member.role !== "ADMIN") throw new Error("You are no longer an administrator of this workspace.");
+      enterWorkspace(member.workspaceId);
+      await this.email.finish(member, provider, code, state);
+      res.redirect(`${back}inbox=connected`);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "error";
       this.logger.warn(`Inbox connection by ${user.email} failed: ${reason}`);
-      res.redirect(`${back}?inbox=error&reason=${encodeURIComponent(reason.slice(0, 200))}`);
+      res.redirect(`${back}inbox=error&reason=${encodeURIComponent(reason.slice(0, 200))}`);
     }
   }
 }

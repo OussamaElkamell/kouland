@@ -4,9 +4,10 @@ import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { DOCUMENT_ACCEPT, DOCUMENT_CATEGORIES, type EmployeeDetail, type LeaveBalance } from "@kouland/contracts";
+import { DOCUMENT_ACCEPT, DOCUMENT_CATEGORIES, type EmployeeDetail, type EmployeeStatus, type LeaveBalance } from "@kouland/contracts";
 import { Field, Icon, Input } from "@kouland/ui";
-import { Balances, EMPLOYEE_STATUS_TONE, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
+import { EmployeePhoto, HistorySection, PayCard, PayDetailsCard, statusActions, StatusDialog } from "@/admin/hr/employee-sections";
+import { Balances, EMPLOYEE_STATUS_TONE, LeaveDates, LeaveStatusBadge, Section, useJurisdiction, useMoney } from "@/admin/hr/hr-ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { EmployeePayments } from "@/admin/payments/employee-payments";
 import { useCan } from "@/admin/session";
@@ -22,10 +23,19 @@ export default function EmployeePage() {
   const { can } = useCan();
   const employee = useLoad(() => api.hr.employee(id), [id]);
   const timeOff = useLoad(() => api.hr.employeeTimeOff(id), [id]);
-  const payslips = useLoad(() => api.hr.employeePayslips(id), [id]);
+  const seesPay = can("PAYROLL", "VIEW");
+  const payslips = useLoad(() => (seesPay ? api.hr.employeePayslips(id) : Promise.resolve([])), [id, seesPay]);
+  const jurisdiction = useJurisdiction();
   const removal = useSubmit();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [allowance, setAllowance] = useState<LeaveBalance | null>(null);
+  const [statusTo, setStatusTo] = useState<EmployeeStatus | null>(null);
+  // Bumped after a change so the history reloads.
+  const [version, setVersion] = useState(0);
+  const changed = (saved: EmployeeDetail) => {
+    employee.setData(saved);
+    setVersion((v) => v + 1);
+  };
 
   const back = { href: "/admin/hr", label: t("title") };
   if (!can("HR", "VIEW")) return <ErrorNotice message={t("noAccess")} />;
@@ -57,10 +67,11 @@ export default function EmployeePage() {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {e.name}
+            {e.preferredName && <span className="text-base font-medium text-text-muted">({e.preferredName})</span>}
             <Badge tone={EMPLOYEE_STATUS_TONE[e.status]}>{t(`status.${e.status}`)}</Badge>
           </span>
         }
-        subtitle={[e.jobTitle, e.department?.name, t(`employmentType.${e.employmentType}`)].filter(Boolean).join(" · ")}
+        subtitle={[e.employeeNumber, e.jobTitle, e.department?.name, t(`employmentType.${e.employmentType}`)].filter(Boolean).join(" · ")}
         actions={
           <span className="flex flex-wrap gap-2">
             {canEdit && (
@@ -79,12 +90,35 @@ export default function EmployeePage() {
         }
       />
 
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <EmployeePhoto employee={e} canEdit={canEdit} onChange={employee.reload} />
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            {statusActions(e.status).map((status) => (
+              <button
+                key={status}
+                type="button"
+                className={status === "TERMINATED" || status === "SUSPENDED" ? "btn btn-danger-outline btn-sm" : "btn btn-outline btn-sm"}
+                onClick={() => setStatusTo(status)}
+              >
+                {t(`statusAction.${status}`)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <Section title={t("form.job")}>
             <DetailList
               items={[
+                { label: t("fields.employeeNumber"), value: e.employeeNumber },
+                { label: t("fields.legalName"), value: [e.firstName, e.middleName, e.lastName].filter(Boolean).join(" ") },
                 { label: t("fields.jobTitle"), value: e.jobTitle },
+                { label: t("fields.workArrangement"), value: t(`workArrangement.${e.workArrangement}`) },
+                { label: t("fields.schedule"), value: e.schedule?.name ?? t("noSchedule") },
+                { label: t("fields.taxJurisdiction"), value: jurisdiction(e.taxCountry, e.taxRegion) },
                 { label: t("fields.department"), value: e.department?.name },
                 { label: t("fields.manager"), value: e.manager && <Link href={`/admin/hr/employees/${e.manager.id}`} className="font-semibold text-brand-text hover:underline">{e.manager.name}</Link> },
                 { label: t("fields.reports"), value: e.reports.length ? e.reports.map((r) => r.name).join(", ") : null },
@@ -144,20 +178,16 @@ export default function EmployeePage() {
             )}
           </Section>
 
-          {can("PAYMENTS", "VIEW") && <EmployeePayments employee={{ id: e.id, name: e.name, currency: e.currency }} />}
+          <HistorySection employeeId={e.id} version={version} />
+
+          {can("PAYMENTS", "VIEW") && seesPay && <EmployeePayments employee={{ id: e.id, name: e.name, currency: e.currency }} />}
         </div>
 
         <aside className="flex flex-col gap-6">
-          <Section title={t("form.pay")}>
-            <DetailList
-              items={[
-                { label: t("fields.payType"), value: t(`payType.${e.payType}`) },
-                { label: e.payType === "HOURLY" ? t("fields.hourlyRate") : t("fields.annualSalary"), value: money(e.payRate, e.currency) },
-                { label: t("fields.payFrequency"), value: t(`payFrequency.${e.payFrequency}`) },
-              ]}
-            />
-          </Section>
+          {seesPay && <PayCard employee={e} canEdit={can("PAYROLL", "EDIT")} onSaved={changed} />}
+          {seesPay && <PayDetailsCard employee={e} canEdit={can("PAYROLL", "EDIT")} />}
           <Documents employee={e} canEdit={canEdit} onChange={employee.reload} />
+          {seesPay && (
           <Section title={t("payslips")}>
             {!payslips.data ? (
               <LoadingRows rows={2} />
@@ -177,6 +207,7 @@ export default function EmployeePage() {
               </ul>
             )}
           </Section>
+          )}
         </aside>
       </div>
 
@@ -188,6 +219,17 @@ export default function EmployeePage() {
           onSaved={() => {
             setAllowance(null);
             void timeOff.reload();
+          }}
+        />
+      )}
+      {statusTo && (
+        <StatusDialog
+          employee={e}
+          status={statusTo}
+          onClose={() => setStatusTo(null)}
+          onSaved={(saved) => {
+            setStatusTo(null);
+            changed(saved);
           }}
         />
       )}

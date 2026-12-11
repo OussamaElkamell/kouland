@@ -21,6 +21,10 @@ import { ActivityService } from "../customers/activity.service";
 import { CustomerAccess } from "../customers/customer-access";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { currentWorkspaceId, runInWorkspace } from "../workspace/context";
+import { workspaceForWebsite } from "../workspace/resolve";
+import { membersWithAccess } from "../workspace/members";
+import { workspaceMembers } from "../workspace/members";
 
 export const TICKET_SUMMARY_SELECT = {
   id: true,
@@ -140,7 +144,7 @@ export class TicketsService {
     await this.checkLinks(user, input);
     const ticket = await this.prisma.$transaction(async (tx) => {
       const created = await tx.ticket.create({
-        data: { ...input, source: "STAFF", createdById: user.id },
+        data: { workspaceId: currentWorkspaceId(), ...input, source: "STAFF", createdById: user.id },
         select: { id: true, number: true, subject: true, customerId: true },
       });
       if (created.customerId) {
@@ -157,6 +161,12 @@ export class TicketsService {
 
   /** The "Report an issue" form on kouland.com. Linked to the customer whose email matches, if any. */
   async createFromWebsite(input: z.output<typeof supportRequestSchema>): Promise<SupportReceipt> {
+    // The request goes to the workspace that owns the chosen platform, or the primary workspace.
+    const workspaceId = await workspaceForWebsite(this.prisma, input.platformId);
+    return runInWorkspace(workspaceId, () => this.saveFromWebsite(input));
+  }
+
+  private async saveFromWebsite(input: z.output<typeof supportRequestSchema>): Promise<SupportReceipt> {
     if (input.platformId && !(await this.prisma.platform.findFirst({ where: { id: input.platformId, isActive: true }, select: { id: true } }))) {
       throw badRequest("platformId", "This service does not exist.");
     }
@@ -166,7 +176,7 @@ export class TicketsService {
     });
     const ticket = await this.prisma.$transaction(async (tx) => {
       const created = await tx.ticket.create({
-        data: {
+        data: { workspaceId: currentWorkspaceId(),
           subject: input.subject,
           description: input.description,
           platformId: input.platformId,
@@ -326,8 +336,7 @@ export class TicketsService {
       const ok = await this.prisma.user.findFirst({
         where: {
           id: links.assigneeId,
-          isActive: true,
-          OR: [{ role: "ADMIN" }, { permissions: { some: { area: "TICKETS", level: { in: ["EDIT", "MANAGE"] } } } }],
+          ...membersWithAccess("TICKETS"),
         },
         select: { id: true },
       });
@@ -340,7 +349,7 @@ export class TicketsService {
     const rows =
       kind === "department"
         ? await this.prisma.department.findMany({ where: { id: { in: wanted } }, select: { id: true, name: true } })
-        : await this.prisma.user.findMany({ where: { id: { in: wanted } }, select: { id: true, name: true } });
+        : await this.prisma.user.findMany({ where: { id: { in: wanted }, ...workspaceMembers() }, select: { id: true, name: true } });
     return new Map(rows.map((row) => [row.id, row.name]));
   }
 }

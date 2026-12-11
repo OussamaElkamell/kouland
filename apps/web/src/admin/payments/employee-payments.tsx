@@ -24,7 +24,7 @@ export function EmployeePayments({ employee }: { employee: { id: string; name: s
           <h2 className="font-display text-lg font-bold">{t("title")}</h2>
           <p className="text-xs text-text-muted">{t("employeeSectionHint")}</p>
         </div>
-        {can("PAYMENTS", "EDIT") && can("HR", "EDIT") && (
+        {can("PAYMENTS", "EDIT") && can("PAYROLL", "EDIT") && (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setCreating(true)}>
             <Icon name="plus" className="h-4 w-4" />
             {t("recordPayment")}

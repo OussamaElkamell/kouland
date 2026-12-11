@@ -7,6 +7,7 @@ import { ApiError } from "@kouland/api-client";
 import { levelAllows, type AccessLevel, type PermissionArea, type SessionUser } from "@kouland/contracts";
 import { api } from "@/lib/api";
 import { saveCrmLocale } from "./locale";
+import { pinWorkspace, takeWorkspaceFromUrl } from "./workspace";
 
 interface SessionContext {
   user: SessionUser;
@@ -28,6 +29,8 @@ export function useCan() {
   const { user } = useSession();
   return {
     isAdmin: user.role === "ADMIN",
+    /** Account owners create and archive workspaces. */
+    isOwner: user.isOwner,
     can: (area: PermissionArea, level: AccessLevel) => levelAllows(user.access[area], level),
   };
 }
@@ -44,7 +47,10 @@ export function SessionProvider({ children, fallback }: { children: ReactNode; f
 
   const load = useCallback(async () => {
     try {
+      takeWorkspaceFromUrl();
       const me = await api.auth.me();
+      // The tab keeps working in this workspace, even if another tab switches.
+      pinWorkspace(me.workspace.id);
       setUser(me);
       // The account's language wins over this browser's cookie (e.g. first sign-in on another computer).
       if (me.locale !== locale) {

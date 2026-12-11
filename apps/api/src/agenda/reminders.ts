@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { runInWorkspace } from "../workspace/context";
 
 const EVERY_MS = 60_000;
 
@@ -28,7 +29,15 @@ export class ReminderWorker implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
+  /** Sends every workspace's due reminders, each inside its own workspace. */
   async run(now = new Date()): Promise<number> {
+    const workspaces = await this.prisma.workspace.findMany({ where: { isArchived: false }, select: { id: true } });
+    let sent = 0;
+    for (const workspace of workspaces) sent += await runInWorkspace(workspace.id, () => this.runIn(now));
+    return sent;
+  }
+
+  private async runIn(now: Date): Promise<number> {
     let sent = 0;
     const tasks = await this.prisma.task.findMany({
       where: { status: "PENDING", remindAt: { lte: now }, reminderSentAt: null, assigneeId: { not: null } },

@@ -8,20 +8,26 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { CustomersModule } from "../customers/customers.module";
 import { IntegrationService } from "./integration.service";
 import { PlatformSyncService } from "./platform-sync.service";
+import { PrismaService } from "../prisma/prisma.service";
+import { enterWorkspaceOfPlatform } from "../workspace/resolve";
 
 /** Public: where platforms send their events. Authenticated by the signature, not by a CRM session. */
 @Controller("webhooks/platforms")
 export class PlatformWebhookController {
-  constructor(private readonly sync: PlatformSyncService) {}
+  constructor(
+    private readonly sync: PlatformSyncService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Post(":platformId")
   @HttpCode(200)
   @Throttle({ default: { ttl: 60_000, limit: 1200 } })
-  receive(
+  async receive(
     @Param("platformId") platformId: string,
     @Req() req: RawBodyRequest<Request>,
     @Headers(WEBHOOK_SIGNATURE_HEADER.toLowerCase()) signature?: string,
   ): Promise<WebhookReceipt> {
+    await enterWorkspaceOfPlatform(this.prisma, platformId);
     return this.sync.receive(platformId, req.rawBody, signature);
   }
 }

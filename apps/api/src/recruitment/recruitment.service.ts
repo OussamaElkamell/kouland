@@ -14,6 +14,7 @@ import {
 import type { z } from "zod";
 import type { AuthUser } from "../auth/auth-user";
 import { PrismaService } from "../prisma/prisma.service";
+import { membersWithAccess } from "../workspace/members";
 
 const SUMMARY_SELECT = {
   id: true,
@@ -135,7 +136,7 @@ export class RecruitmentService {
     let assignee: { id: string; name: string } | null = null;
     if (input.assigneeId) {
       assignee = await this.prisma.user.findFirst({
-        where: { id: input.assigneeId, isActive: true, OR: [{ role: "ADMIN" }, { permissions: { some: { area: "RECRUITMENT", level: { in: ["EDIT", "MANAGE"] } } } }] },
+        where: { id: input.assigneeId, ...membersWithAccess("RECRUITMENT") },
         select: { id: true, name: true },
       });
       if (!assignee) throw new BadRequestException({ statusCode: 400, message: "This person cannot look after applications.", fieldErrors: { assigneeId: ["invalid"] } });

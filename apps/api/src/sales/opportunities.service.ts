@@ -22,6 +22,8 @@ import { CustomerAccess } from "../customers/customer-access";
 import { CustomersService } from "../customers/customers.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { membersWithAccess } from "../workspace/members";
+import { currentWorkspaceId } from "../workspace/context";
 
 const SUMMARY_SELECT = {
   id: true,
@@ -176,7 +178,7 @@ export class OpportunitiesService {
         await this.activity.record({ customerId, type: "PLATFORM_LINKED", userId: user.id, data: { platform: platform.name } }, tx);
       }
       const opportunity = await tx.opportunity.create({
-        data: {
+        data: { workspaceId: currentWorkspaceId(),
           title: input.title,
           customerId,
           platformId,
@@ -265,7 +267,7 @@ export class OpportunitiesService {
     const opportunity = await this.visible(user, opportunityId);
     return this.prisma.$transaction(async (tx) => {
       const row = await tx.proposal.create({
-        data: { ...input, ...this.proposalDates(input.status, null, null), opportunityId, createdById: user.id },
+        data: { workspaceId: currentWorkspaceId(), ...input, ...this.proposalDates(input.status, null, null), opportunityId, createdById: user.id },
         select: PROPOSAL_SELECT,
       });
       await this.activity.record(
@@ -389,8 +391,7 @@ export class OpportunitiesService {
     const owner = await this.prisma.user.findFirst({
       where: {
         id: ownerId,
-        isActive: true,
-        OR: [{ role: "ADMIN" }, { permissions: { some: { area: "SALES", level: { in: ["EDIT", "MANAGE"] } } } }],
+        ...membersWithAccess("SALES"),
       },
       select: { id: true },
     });

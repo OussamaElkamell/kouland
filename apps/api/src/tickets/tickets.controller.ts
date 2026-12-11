@@ -18,6 +18,7 @@ import { Crm, RequireAccess } from "../auth/crm.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { PrismaService } from "../prisma/prisma.service";
 import { TicketsService } from "./tickets.service";
+import { runUnscoped } from "../workspace/context";
 
 @Controller("tickets")
 @Crm()
@@ -78,7 +79,14 @@ export class SupportController {
   /** The services a visitor can pick (active platforms; names only). */
   @Get("platforms")
   platforms(): Promise<Array<{ id: string; name: string }>> {
-    return this.prisma.platform.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } });
+    // Every workspace's active platforms: the request goes to the workspace of the platform chosen.
+    return runUnscoped(() =>
+      this.prisma.platform.findMany({
+        where: { isActive: true, workspace: { isArchived: false } },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true, name: true },
+      }),
+    );
   }
 
   /** Limited to 5 requests a minute per IP address. */

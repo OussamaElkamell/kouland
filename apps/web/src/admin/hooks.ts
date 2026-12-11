@@ -104,6 +104,9 @@ export function useFormat() {
       value ? new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeZone: value.length === 10 ? "UTC" : undefined }).format(new Date(value)) : "—",
     dateTime: (value: string | null | undefined) =>
       value ? new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—",
+    /** The time (and date) in a given time zone rather than the browser's. */
+    timeIn: (value: string, timeZone: string) => new Intl.DateTimeFormat(dateLocale, { timeStyle: "short", timeZone }).format(new Date(value)),
+    dateTimeIn: (value: string, timeZone: string) => new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value)),
     time: (value: string) => new Intl.DateTimeFormat(dateLocale, { timeStyle: "short" }).format(new Date(value)),
     month: (value: string) => new Intl.DateTimeFormat(dateLocale, { month: "short" }).format(new Date(value)),
     money: (value: number | null | undefined, currency = "USD") =>

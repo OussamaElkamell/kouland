@@ -32,12 +32,12 @@ export default function PayRunPage() {
   const [confirm, setConfirm] = useState<"finalize" | "delete" | null>(null);
 
   const back = { href: "/admin/hr/payroll", label: t("tabs.payroll") };
-  if (!can("HR", "VIEW")) return <ErrorNotice message={t("noAccess")} />;
+  if (!can("PAYROLL", "VIEW")) return <ErrorNotice message={t("noAccess")} />;
   if (run.error) return <ErrorNotice message={run.error.message} onRetry={run.reload} />;
   if (!run.data) return <LoadingRows rows={8} />;
   const r: PayRunDetail = run.data;
   const draft = r.status === "DRAFT";
-  const canEdit = can("HR", "EDIT") && draft;
+  const canEdit = can("PAYROLL", "EDIT") && draft;
 
   return (
     <>
@@ -56,13 +56,14 @@ export default function PayRunPage() {
               <Icon name="document" className="h-4 w-4" />
               {t("exportCsv")}
             </a>
-            {draft && can("HR", "MANAGE") && (
+            {draft && can("PAYROLL", "MANAGE") && (
               <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setConfirm("delete")}>
                 <Icon name="trash" className="h-4 w-4" />
                 {t("delete")}
               </button>
             )}
-            {canEdit && (
+            {/* Approving and finalizing is separate from preparing: Payroll "manage". */}
+            {draft && can("PAYROLL", "MANAGE") && (
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setConfirm("finalize")}>
                 <Icon name="check" className="h-4 w-4" />
                 {t("finalize")}

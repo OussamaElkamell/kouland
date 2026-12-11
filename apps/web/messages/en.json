@@ -523,8 +523,6 @@
       "email": "Email",
       "emailHint": "Use the email you gave us as a customer, so we find your account.",
       "phone": "Phone",
-      "platform": "Which service?",
-      "platformUnsure": "I'm not sure",
       "subject": "Subject",
       "description": "What is happening?",
       "descriptionHint": "What you see, since when, and anything you already tried.",
@@ -535,7 +533,6 @@
         "name": "Enter your name (at least 2 characters).",
         "email": "Enter a valid email address.",
         "phone": "This phone number is too long.",
-        "platformId": "Choose a service from the list.",
         "subject": "Give your request a short subject.",
         "description": "Tell us a little more (at least 10 characters).",
         "tooMany": "Too many requests. Please wait a minute and try again.",
@@ -549,5 +546,11 @@
         "again": "Report another issue"
       }
     }
+  },
+  "websitePlatform": {
+    "label": "Which platform is this about?",
+    "choose": "Choose a platform",
+    "other": "Other / not sure",
+    "error": "Choose a platform, or Other."
   }
 }

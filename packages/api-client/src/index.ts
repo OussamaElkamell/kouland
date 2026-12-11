@@ -9,6 +9,27 @@ import {
   employeeOptionsSchema,
   employeeProfileSchema,
   employeeSummarySchema,
+  employmentEventSchema,
+  payDetailsSchema,
+  bankAccountSchema,
+  workScheduleSchema,
+  attendanceBoardSchema,
+  attendanceCorrectionSchema,
+  attendanceDaySchema,
+  myAttendanceSchema,
+  workLocationSchema,
+  type AttendanceDaysQuery,
+  type CorrectionDecisionInput,
+  type CorrectionInput,
+  type CorrectionRecordInput,
+  type PunchInput,
+  type WorkLocationInput,
+  hrSettingsSchema,
+  type HrSettingsInput,
+  type PayChangeInput,
+  type PayDetailsInput,
+  type StatusChangeInput,
+  type WorkScheduleInput,
   leaveBalanceSchema,
   leaveRequestSchema,
   leaveTypeSchema,
@@ -37,6 +58,8 @@ import {
   inboxMessagesSchema,
   myInboxesSchema,
   phoneSettingsSchema,
+  phoneNumberSchema,
+  type PhoneNumberInput,
   paymentSchema,
   paymentSetupSchema,
   myPaymentSchema,
@@ -89,6 +112,12 @@ import {
   proposalSchema,
   sessionUserSchema,
   userSchema,
+  currentWorkspaceSchema,
+  createdWorkspaceSchema,
+  workspaceSchema,
+  type CreateWorkspaceInput,
+  type OnboardingStep,
+  type UpdateWorkspaceInput,
   type AppointmentInput,
   type AppointmentListQuery,
   type ChangePasswordInput,
@@ -130,6 +159,8 @@ export class ApiError extends Error {
     message: string,
     /** Per-field validation messages, when the API rejected the input. */
     readonly fieldErrors: Record<string, string[]> = {},
+    /** A machine-readable reason, e.g. "workspaceUnavailable". */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -140,6 +171,13 @@ export interface ApiClientOptions {
   /** API root including the `/api` prefix, e.g. `http://localhost:4100/api`. */
   baseUrl: string;
   fetch?: typeof fetch;
+  /**
+   * The workspace (id or slug) the browser tab works in, sent with every request as X-Workspace and added as `?ws=`
+   * to addresses the browser opens itself. Read on each request, so the tab can switch workspaces.
+   */
+  workspace?: () => string | null | undefined;
+  /** Called when the API refuses the tab's workspace (closed, archived, or the account left it). */
+  onWorkspaceUnavailable?: () => void;
 }
 
 interface Parser<T> {
@@ -163,17 +201,29 @@ function queryString(query: object = {}): string {
 /** A JSON body, or a multipart form (for file uploads; the browser sets its Content-Type). */
 type RequestBody = { json: unknown } | { form: FormData };
 
-export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClientOptions) {
+export function createApiClient({ baseUrl, fetch: fetchImpl = fetch, workspace, onWorkspaceUnavailable }: ApiClientOptions) {
   const root = baseUrl.replace(/\/+$/, "");
+
+  /** An address the browser opens itself (downloads, mailbox sign-in), in the tab's workspace. */
+  function browserUrl(path: string): string {
+    const ws = workspace?.();
+    return `${root}${path}${ws ? `${path.includes("?") ? "&" : "?"}ws=${encodeURIComponent(ws)}` : ""}`;
+  }
 
   async function request<T>(method: string, path: string, parser: Parser<T>, body?: RequestBody): Promise<T> {
     let response: Response;
+    const ws = workspace?.();
+    const headers: Record<string, string> = {
+      ...(body && "json" in body ? { "Content-Type": "application/json" } : {}),
+      ...(ws ? { "X-Workspace": ws } : {}),
+    };
     try {
       response = await fetchImpl(`${root}${path}`, {
         method,
         // The CRM signs in with an httpOnly cookie set by the API; the browser must send it with each call.
         credentials: "include",
-        headers: body && "json" in body ? { "Content-Type": "application/json" } : undefined,
+        // None for file uploads: the browser sets the multipart Content-Type itself.
+        headers: Object.keys(headers).length > 0 ? headers : undefined,
         body: body === undefined ? undefined : "json" in body ? JSON.stringify(body.json) : body.form,
       });
     } catch {
@@ -182,8 +232,9 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
     const data: unknown = await response.json().catch(() => undefined);
     if (!response.ok) {
       const error = apiErrorSchema.safeParse(data);
+      if (error.success && error.data.code === "workspaceUnavailable") onWorkspaceUnavailable?.();
       throw error.success
-        ? new ApiError(error.data.statusCode, error.data.message, error.data.fieldErrors)
+        ? new ApiError(error.data.statusCode, error.data.message, error.data.fieldErrors, error.data.code)
         : new ApiError(response.status, "Something went wrong. Please try again.");
     }
     return parser.parse(data);
@@ -228,6 +279,19 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       update: (id: string, input: UpdateUserInput) => request("PATCH", `/users/${id}`, userSchema, { json: input }),
       /** Emails a new invitation, or a link to choose a new password. */
       sendLink: (id: string) => request("POST", `/users/${id}/link`, linkReceiptSchema),
+    },
+    /** Account owners: every workspace. */
+    workspaces: {
+      list: () => request("GET", "/workspaces", z.array(workspaceSchema)),
+      create: (input: CreateWorkspaceInput) => request("POST", "/workspaces", createdWorkspaceSchema, { json: input }),
+      update: (id: string, input: UpdateWorkspaceInput) => request("PATCH", `/workspaces/${id}`, workspaceSchema, { json: input }),
+    },
+    /** The workspace this tab works in. */
+    workspace: {
+      get: () => request("GET", "/workspace", currentWorkspaceSchema),
+      update: (input: UpdateWorkspaceInput) => request("PATCH", "/workspace", currentWorkspaceSchema, { json: input }),
+      /** Marks a setup step done or skipped. */
+      completeStep: (step: OnboardingStep) => request("POST", "/workspace/onboarding", currentWorkspaceSchema, { json: { step } }),
     },
     platforms: {
       /** `all`: include inactive platforms (administrators). */
@@ -302,7 +366,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       updateInbox: (id: string, input: UpdateInboxInput) => request("PATCH", `/email/inboxes/${id}`, noContent, { json: input }),
       removeInbox: (id: string) => request("DELETE", `/email/inboxes/${id}`, noContent),
       /** Address to open in the browser (not fetched) to connect or reconnect an inbox. */
-      connectUrl: (provider: "google" | "microsoft", query?: ConnectInboxQuery) => `${root}/email/connect/${provider}${queryString(query)}`,
+      connectUrl: (provider: "google" | "microsoft", query?: ConnectInboxQuery) => browserUrl(`/email/connect/${provider}${queryString(query)}`),
       /** The inboxes the signed-in person may use. */
       inboxes: () => request("GET", "/email/inboxes", myInboxesSchema),
       messages: (inboxId: string, query?: InboxMessagesQuery) => request("GET", `/email/inboxes/${inboxId}/messages${queryString(query)}`, inboxMessagesSchema),
@@ -319,6 +383,29 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       createEmployee: (input: EmployeeInput) => request("POST", "/hr/employees", employeeDetailSchema, { json: input }),
       updateEmployee: (id: string, input: EmployeeInput) => request("PUT", `/hr/employees/${id}`, employeeDetailSchema, { json: input }),
       removeEmployee: (id: string) => request("DELETE", `/hr/employees/${id}`, noContent),
+      /** Activates, puts on leave, suspends or terminates; recorded in the history. */
+      changeStatus: (id: string, input: StatusChangeInput) => request("POST", `/hr/employees/${id}/status`, employeeDetailSchema, { json: input }),
+      /** A dated pay change (Payroll edit), recorded in the history. */
+      changePay: (id: string, input: PayChangeInput) => request("POST", `/hr/employees/${id}/pay`, employeeDetailSchema, { json: input }),
+      history: (id: string) => request("GET", `/hr/employees/${id}/history`, z.array(employmentEventSchema)),
+      payDetails: (id: string) => request("GET", `/hr/employees/${id}/pay-details`, payDetailsSchema),
+      updatePayDetails: (id: string, input: PayDetailsInput) => request("PUT", `/hr/employees/${id}/pay-details`, payDetailsSchema, { json: input }),
+      /** The full bank account (Payroll edit); every look is recorded. */
+      revealBank: (id: string) => request("POST", `/hr/employees/${id}/pay-details/bank`, bankAccountSchema),
+      /** Address of the profile photo, for an <img> (not fetched); `version` busts the browser cache after a change. */
+      photoUrl: (id: string, version?: string | number) => browserUrl(`/hr/employees/${id}/photo${version ? `?v=${encodeURIComponent(String(version))}` : ""}`),
+      uploadPhoto: (id: string, file: Blob, fileName = "photo.jpg") => {
+        const form = new FormData();
+        form.append("file", file, fileName);
+        return request("PUT", `/hr/employees/${id}/photo`, noContent, { form });
+      },
+      removePhoto: (id: string) => request("DELETE", `/hr/employees/${id}/photo`, noContent),
+      schedules: (all = false) => request("GET", `/hr/schedules${all ? "?all=1" : ""}`, z.array(workScheduleSchema)),
+      createSchedule: (input: WorkScheduleInput) => request("POST", "/hr/schedules", workScheduleSchema, { json: input }),
+      updateSchedule: (id: string, input: WorkScheduleInput) => request("PUT", `/hr/schedules/${id}`, workScheduleSchema, { json: input }),
+      removeSchedule: (id: string) => request("DELETE", `/hr/schedules/${id}`, noContent),
+      settings: () => request("GET", "/hr/settings", hrSettingsSchema),
+      updateSettings: (input: HrSettingsInput) => request("PUT", "/hr/settings", hrSettingsSchema, { json: input }),
       employeeTimeOff: (id: string, year?: number) =>
         request("GET", `/hr/employees/${id}/time-off${queryString({ year })}`, z.object({ balances: z.array(leaveBalanceSchema), requests: z.array(leaveRequestSchema) })),
       setAllowance: (id: string, input: AllowanceInput) => request("PUT", `/hr/employees/${id}/allowances`, noContent, { json: input }),
@@ -331,7 +418,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
         return request("POST", `/hr/employees/${id}/documents`, employeeDocumentSchema, { form });
       },
       /** Address of a document, to open in the browser (not fetched). */
-      documentUrl: (id: string, documentId: string, download = false) => `${root}/hr/employees/${id}/documents/${documentId}${download ? "?download=1" : ""}`,
+      documentUrl: (id: string, documentId: string, download = false) => browserUrl(`/hr/employees/${id}/documents/${documentId}${download ? "?download=1" : ""}`),
       removeDocument: (id: string, documentId: string) => request("DELETE", `/hr/employees/${id}/documents/${documentId}`, noContent),
       leaveTypes: (all = false) => request("GET", `/hr/leave/types${all ? "?all=1" : ""}`, z.array(leaveTypeSchema)),
       createLeaveType: (input: LeaveTypeInput) => request("POST", "/hr/leave/types", leaveTypeSchema, { json: input }),
@@ -346,11 +433,39 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       finalizePayRun: (id: string) => request("POST", `/hr/pay-runs/${id}/finalize`, payRunDetailSchema),
       removePayRun: (id: string) => request("DELETE", `/hr/pay-runs/${id}`, noContent),
       /** Address of the pay run's CSV, to open in the browser (not fetched). */
-      payRunExportUrl: (id: string) => `${root}/hr/pay-runs/${id}/export`,
+      payRunExportUrl: (id: string) => browserUrl(`/hr/pay-runs/${id}/export`),
       payslip: (id: string) => request("GET", `/hr/payslips/${id}`, payslipSchema),
       updatePayslip: (id: string, input: PayslipInput) => request("PUT", `/hr/payslips/${id}`, payslipSchema, { json: input }),
       me: () => request("GET", "/hr/me", myHrSchema),
       updateMe: (input: SelfUpdateInput) => request("PATCH", "/hr/me", employeeProfileSchema, { json: input }),
+      /** Address of the signed-in person's own profile photo (not fetched). */
+      myPhotoUrl: (version?: string | number) => browserUrl(`/hr/me/photo${version ? `?v=${encodeURIComponent(String(version))}` : ""}`),
+      /** A team member's photo, for their manager or department head (not fetched). */
+      teamPhotoUrl: (id: string) => browserUrl(`/hr/me/team/${id}/photo`),
+      /** The signed-in person's time clock. */
+      myAttendance: () => request("GET", "/hr/me/attendance", myAttendanceSchema),
+      /** Clock in, meal, break or clock out, with the live photo. */
+      punch: (input: PunchInput, photo: Blob) => {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(input)) if (value !== null && value !== undefined) form.append(key, String(value));
+        form.append("file", photo, "photo.jpg");
+        return request("POST", "/hr/me/attendance", myAttendanceSchema, { form });
+      },
+      requestCorrection: (input: CorrectionInput) => request("POST", "/hr/me/attendance/corrections", attendanceCorrectionSchema, { json: input }),
+      cancelCorrection: (id: string) => request("POST", `/hr/me/attendance/corrections/${id}/cancel`, noContent),
+      /** Attendance of everyone (Attendance access) or of the person's team. */
+      attendanceBoard: () => request("GET", "/hr/attendance/board", attendanceBoardSchema),
+      attendanceDays: (query: AttendanceDaysQuery) => request("GET", `/hr/attendance/days${queryString(query)}`, z.array(attendanceDaySchema)),
+      /** Address of a punch's photo, for an <img> (not fetched). */
+      attendancePhotoUrl: (eventId: string) => browserUrl(`/hr/attendance/events/${eventId}/photo`),
+      corrections: (view: "pending" | "all" = "pending") => request("GET", `/hr/attendance/corrections${queryString({ view })}`, z.array(attendanceCorrectionSchema)),
+      /** The manager or HR corrects an employee's day; it applies at once. */
+      recordCorrection: (input: CorrectionRecordInput) => request("POST", "/hr/attendance/corrections", attendanceCorrectionSchema, { json: input }),
+      decideCorrection: (id: string, input: CorrectionDecisionInput) => request("POST", `/hr/attendance/corrections/${id}/decision`, attendanceCorrectionSchema, { json: input }),
+      workLocations: () => request("GET", "/hr/attendance/locations", z.array(workLocationSchema)),
+      createWorkLocation: (input: WorkLocationInput) => request("POST", "/hr/attendance/locations", workLocationSchema, { json: input }),
+      updateWorkLocation: (id: string, input: WorkLocationInput) => request("PUT", `/hr/attendance/locations/${id}`, workLocationSchema, { json: input }),
+      removeWorkLocation: (id: string) => request("DELETE", `/hr/attendance/locations/${id}`, noContent),
       requestTimeOff: (input: LeaveRequestInput) => request("POST", "/hr/me/time-off", leaveRequestSchema, { json: input }),
     },
     /** Job applications from the website's careers form (Recruitment access). */
@@ -358,7 +473,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       list: (query?: ApplicationListQuery) => request("GET", `/recruitment/applications${queryString(query)}`, applicationListSchema),
       get: (id: string) => request("GET", `/recruitment/applications/${id}`, applicationDetailSchema),
       /** Address of the CV, to open in the browser (not fetched); `download` saves it instead of showing it. */
-      cvUrl: (id: string, download = false) => `${root}/recruitment/applications/${id}/cv${download ? "?download=1" : ""}`,
+      cvUrl: (id: string, download = false) => browserUrl(`/recruitment/applications/${id}/cv${download ? "?download=1" : ""}`),
       update: (id: string, input: UpdateApplicationInput) => request("PATCH", `/recruitment/applications/${id}`, applicationDetailSchema, { json: input }),
       addNote: (id: string, input: ApplicationNoteInput) => request("POST", `/recruitment/applications/${id}/notes`, applicationEventSchema, { json: input }),
       remove: (id: string) => request("DELETE", `/recruitment/applications/${id}`, noContent),
@@ -370,12 +485,12 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
       startBrowser: (input: StartCallInput) => request("POST", "/calls/browser", callSchema, { json: input }),
       update: (id: string, input: UpdateCallInput) => request("PATCH", `/calls/${id}`, callSchema, { json: input }),
       /** Address of a call's voicemail (MP3), for an <audio> player (not fetched). */
-      voicemailUrl: (id: string) => `${root}/calls/${id}/voicemail`,
+      voicemailUrl: (id: string) => browserUrl(`/calls/${id}/voicemail`),
       transferTargets: () => request("GET", "/calls/transfer-targets", transferTargetsSchema),
       /** Puts the caller on hold with music and rings the department or person; the first to answer takes it. */
       transfer: (id: string, input: TransferCallInput) => request("POST", `/calls/${id}/transfer`, callSchema, { json: input }),
       /** Address of a call's recording (MP3), for an <audio> player (not fetched). */
-      recordingUrl: (id: string) => `${root}/calls/${id}/recording`,
+      recordingUrl: (id: string) => browserUrl(`/calls/${id}/recording`),
     },
     sms: {
       list: (query?: SmsListQuery) => request("GET", `/sms${queryString(query)}`, pageOf(smsSchema)),
@@ -399,6 +514,10 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch }: ApiClient
     phoneSettings: {
       get: () => request("GET", "/settings/phone", phoneSettingsSchema),
       update: (input: UpdatePhoneSettingsInput) => request("PUT", "/settings/phone", phoneSettingsSchema, { json: input }),
+      /** The workspace's numbers: each for no platform (the main line), one, or several. */
+      createNumber: (input: PhoneNumberInput) => request("POST", "/settings/phone/numbers", phoneNumberSchema, { json: input }),
+      updateNumber: (id: string, input: PhoneNumberInput) => request("PATCH", `/settings/phone/numbers/${id}`, phoneNumberSchema, { json: input }),
+      removeNumber: (id: string) => request("DELETE", `/settings/phone/numbers/${id}`, noContent),
     },
     opportunities: {
       list: (query?: OpportunityListQuery) => request("GET", `/opportunities${queryString(query)}`, pageOf(opportunitySummarySchema)),

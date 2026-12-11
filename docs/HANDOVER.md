@@ -41,17 +41,29 @@ and releases in [RELEASE.md](RELEASE.md).
 
 ## HR in short
 
-1. HR → Time off → Types of time off: create PTO, sick leave, unpaid leave… with days a year.
-2. HR → Add employee: job, manager, pay, and their CRM account (this gives them My HR).
-3. Time off: employees ask on My HR, their manager (or HR) decides.
-4. Payroll: HR → Payroll → New pay run for each period, check the payslips, add deductions, **Finalize**. Employees
-   see their payslips on My HR; **Export CSV** is for the accountant or payroll provider. The CRM does not calculate
-   taxes.
+1. HR → Settings: the employee ID prefix (EMP- by default) and the weekly work schedules.
+2. HR → Time off → Types of time off: create PTO, sick leave, unpaid leave… with days a year.
+3. HR → Add employee: legal name, job, manager, work arrangement (office, remote, hybrid), schedule, payroll tax
+   jurisdiction and their CRM account (this gives them My HR). Each employee gets an ID automatically.
+4. On the employee's page: photo, **Put on leave / Suspend / Terminate / Reactivate** (with date and reason), **Change
+   pay** (dated), pay details (payment method, bank account stored encrypted, W-4), and the employment history.
+   Every change is kept; nothing in the history is ever edited.
+5. Access: **HR** covers records, time off and schedules; **Payroll** covers salaries, bank and tax details and pay
+   runs. Payroll "view and edit" prepares pay runs; only Payroll "view, edit and delete" (and administrators) can
+   finalize them. Settings → Departments: a department head sees the department on My HR and decides its time off.
+6. Time off: employees ask on My HR; their manager, their department head or HR decides.
+7. Attendance: employees clock in and out, and start and end meals and breaks, on My HR. Each time needs a live photo;
+   the time is the server's. HR → Attendance shows who is working now, past days, corrections to decide and **Work
+   locations** (times recorded elsewhere are marked, not refused). Managers see their team from My HR. Recorded times
+   are never edited: a correction replaces them and keeps the originals. Access: the **Attendance** area (people who
+   had HR got the same level).
+8. Payroll: HR → Payroll → New pay run for each period, check the payslips, add deductions, **Finalize**. Employees
+   see their payslips on My HR; **Export CSV** is for the accountant. Taxes are not calculated yet (planned).
 
 ## When someone leaves
 
 - Settings → Accounts: untick **Active**. They are signed out everywhere and cannot sign in.
-- HR: set their status to **Former employee** (keeps their records). Delete the record only on an erasure request.
+- HR: **Terminate** on their page, with the last day (keeps their records and history). Delete the record only on an erasure request.
 - Recruitment: **Delete** removes an application and its CV for good, for erasure requests.
 
 ## Getting help with the code

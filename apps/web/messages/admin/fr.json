@@ -44,7 +44,21 @@
       "remindAfterStart": "Le rappel doit être avant le début.",
       "phone": "Saisissez le numéro au format international, ex. +33612345678.",
       "myPhoneMissing": "Ajoutez d'abord votre numéro sur votre page de compte.",
-      "reconnect": "Reconnectez votre boîte mail sur votre page de compte."
+      "reconnect": "Reconnectez votre boîte mail sur votre page de compte.",
+      "noNumber": "Ajoutez d'abord un numéro à cet espace de travail (Paramètres → Téléphone).",
+      "noExtension": "Votre compte n'a pas encore de poste : demandez à un administrateur.",
+      "unchanged": "Rien n'a changé.",
+      "inUse": "Encore utilisé.",
+      "notNow": "Ce n’est pas possible maintenant. Fermez et vérifiez votre statut actuel.",
+      "alreadyRecorded": "C’est déjà enregistré.",
+      "notActive": "Seuls les employés actifs peuvent pointer.",
+      "alreadyCorrected": "Une de ces heures a déjà été corrigée. Fermez et recommencez.",
+      "alreadyWaiting": "Une correction pour ce jour est déjà en attente.",
+      "alreadyDecided": "C’est déjà traité.",
+      "future": "Une heure est dans le futur.",
+      "sequence": "Ces heures ne vont pas ensemble. Vérifiez l’ordre : arrivée, repas et pauses (début puis fin), départ.",
+      "tooLarge": "Le fichier est trop volumineux.",
+      "wrongType": "Ce type de fichier n’est pas accepté."
     }
   },
   "nav": {
@@ -78,7 +92,9 @@
     "hr": "RH",
     "myHr": "Mes RH",
     "tour": "Faire la visite",
-    "payments": "Paiements"
+    "payments": "Paiements",
+    "workspaces": "Espaces de travail",
+    "workspaceSettings": "Espace de travail"
   },
   "login": {
     "title": "Connexion à Kouland CRM",
@@ -420,7 +436,9 @@
       "RECRUITMENT": "Recrutement",
       "HR": "RH",
       "PHONE": "Téléphone",
-      "PAYMENTS": "Paiements"
+      "PAYMENTS": "Paiements",
+      "PAYROLL": "Paie",
+      "ATTENDANCE": "Présence"
     },
     "level": {
       "NONE": "Aucun accès",
@@ -460,7 +478,15 @@
     "departmentsHint": "Donne à la personne les boîtes partagées de ces départements.",
     "departmentsAdminHint": "Les administrateurs voient déjà toutes les boîtes. Un département ici les fait sonner quand un appelant le choisit dans le menu téléphonique.",
     "emailsAccessHint": "E-mails : les boîtes que la personne voit se choisissent sur chaque boîte, ou par les départements ci-dessous.",
-    "emailsAccessLink": "Paramètres → E-mails"
+    "emailsAccessLink": "Paramètres → E-mails",
+    "addedTitle": "Ajouté à cet espace de travail",
+    "addedBody": "{name} a déjà un compte. Cette personne peut maintenant ouvrir {workspace} depuis le menu des espaces de travail, avec les accès choisis.",
+    "extensionTitle": "Poste téléphonique (FreePBX)",
+    "extension": "Poste",
+    "extensionHint": "Le poste FreePBX que les appels de cette personne font sonner, par ex. 1001. Vide : aucun.",
+    "extensionPassword": "Mot de passe du poste",
+    "extensionPasswordHint": "Son secret SIP dans FreePBX : le CRM s'en sert pour répondre et appeler dans le navigateur.",
+    "extensionPasswordSaved": "Enregistré. N'en saisissez un nouveau que pour le changer."
   },
   "account": {
     "title": "Mon compte",
@@ -650,7 +676,11 @@
     "name": "Nom",
     "description": "Description",
     "sortOrder": "Ordre",
-    "active": "Actif"
+    "active": "Actif",
+    "head": "Responsable du service",
+    "headHint": "Voit les employés du service dans Mon espace RH et décide de leurs congés.",
+    "noHead": "Aucun responsable",
+    "headValue": "Responsable : {name}"
   },
   "dashboard": {
     "title": "Bienvenue, {name}",
@@ -824,7 +854,112 @@
       "voicemailHint": "L'appelant peut laisser un message de 2 minutes maximum. Il apparaît sur l'appel dans le CRM, avec une notification aux personnes qui auraient répondu.",
       "voicemailPrompt": "Message de la messagerie",
       "voicemailPromptHint": "Laissez vide pour le message standard (« Personne ne peut prendre votre appel pour le moment. Laissez un message après le bip… »)."
-    }
+    },
+    "provider": {
+      "twilio": "Twilio",
+      "freepbx": "FreePBX"
+    },
+    "serverNumberSpare": "Numéro du serveur (utilisé si cet espace de travail n'a pas de numéro)",
+    "numbers": {
+      "title": "Numéros",
+      "add": "Ajouter un numéro",
+      "edit": "Modifier le numéro",
+      "hint": "Les appels et SMS vers ces numéros arrivent dans cet espace de travail. Un numéro peut servir à toute l'entreprise (ligne principale), à une plateforme ou à plusieurs. Les appels et SMS sortants affichent le numéro de la plateforme du client, sinon le numéro par défaut. Dans Twilio, dirigez les adresses voix et SMS de chaque numéro (à gauche) vers le CRM.",
+      "empty": "Aucun numéro pour l'instant : le numéro du serveur sert de ligne principale.",
+      "default": "Par défaut",
+      "mainLine": "Ligne principale (aucune plateforme)",
+      "onePlatform": "Pour une plateforme :",
+      "menu": "L'appelant choisit la plateforme :",
+      "recognize": "Appelant reconnu, sinon il choisit :",
+      "number": "Numéro",
+      "numberHint": "Au format international, par ex. +13125550100. Ce doit être un numéro de votre compte Twilio (ou de votre trunk FreePBX).",
+      "label": "Nom",
+      "labelHint": "Par ex. Ligne commerciale.",
+      "platforms": "Plateformes",
+      "platformsHint": "Aucune : la ligne principale. Une : les appels et SMS concernent cette plateforme. Plusieurs : choisissez ci-dessous comment trier les appelants.",
+      "modeTitle": "Avec plusieurs plateformes",
+      "mode": {
+        "MENU": {
+          "title": "Demander à l'appelant",
+          "body": "« Pour KoulandHost, tapez 1… » avant tout le reste."
+        },
+        "RECOGNIZE": {
+          "title": "Reconnaître l'appelant",
+          "body": "Un client connu d'une seule de ces plateformes y va directement ; les autres choisissent."
+        }
+      },
+      "makeDefault": "Numéro par défaut pour les appels et SMS sortants",
+      "removeTitle": "Retirer ce numéro ?",
+      "removeBody": "Les appels et SMS vers {number} n'arriveront plus dans cet espace de travail. Le numéro reste dans votre compte Twilio.",
+      "platformPrompt": "Enregistrement du menu des plateformes",
+      "platformPromptHint": "FreePBX : l'enregistrement système qui annonce les plateformes de ce numéro dans l'ordre (« Pour KoulandHost, tapez 1… »), par ex. custom/platforms. Sans lui, l'appelant ne choisit pas de plateforme.",
+      "hintPbx": "Les appels et SMS vers ces numéros arrivent dans cet espace de travail. Un numéro peut servir à toute l'entreprise (ligne principale), à une plateforme ou à plusieurs. Les appels et SMS sortants affichent le numéro de la plateforme du client, sinon le numéro par défaut. Dans FreePBX, dirigez la route entrante de chaque numéro vers le CRM (à gauche) ; dans Twilio, gardez son adresse SMS."
+    },
+    "pbx": {
+      "status": {
+        "connected": "Connecté",
+        "disconnected": "Non connecté",
+        "notConfigured": "Non configuré"
+      },
+      "statusHint": {
+        "connected": "Le CRM est connecté à votre serveur FreePBX et gère les appels qu'il lui transmet.",
+        "disconnected": "Le CRM n'arrive pas à joindre votre serveur FreePBX pour le moment. Il réessaie ; vérifiez l'adresse, l'utilisateur ARI et le pare-feu.",
+        "notConfigured": "Définissez FREEPBX_ARI_URL, FREEPBX_ARI_USERNAME, FREEPBX_ARI_PASSWORD et FREEPBX_TRUNK_DIAL sur le serveur, puis redémarrez-le."
+      },
+      "setupTitle": "Configuration sur le PBX",
+      "setup": {
+        "ari": "Settings → Asterisk REST Interface Users : créez l'utilisateur avec lequel le CRM se connecte. Le nom d'application du CRM est « {app} ».",
+        "dialplan": "Ajoutez les lignes ci-dessous à extensions_custom.conf (Admin → Config Edit), puis appliquez la configuration.",
+        "route": "Admin → Custom Destinations : ajoutez la cible ci-dessous et faites-y pointer chaque route entrante (vos numéros).",
+        "trunk": "Connections → Trunks : le trunk SIP Twilio de vos numéros. FREEPBX_TRUNK_DIAL indique au CRM comment appeler par ce trunk.",
+        "extensions": "Applications → Extensions : un poste par personne, à indiquer ensuite sur son compte dans Paramètres → Comptes. Pour les appels dans le navigateur, activez WebRTC sur le poste."
+      },
+      "routeTarget": "Cible de la destination personnalisée",
+      "browserOn": "Les personnes ayant un poste et son mot de passe peuvent répondre et appeler depuis le CRM dans leur navigateur.",
+      "browserOff": "Définissez FREEPBX_WSS_URL et FREEPBX_SIP_DOMAIN sur le serveur pour répondre et appeler depuis le navigateur.",
+      "smsTitle": "SMS",
+      "smsHint": "Les SMS passent toujours par votre numéro Twilio. Dans Twilio, gardez cette adresse comme webhook « A message comes in » du numéro."
+    },
+    "prompts": {
+      "title": "Enregistrements",
+      "hint": "FreePBX joue des enregistrements, pas du texte. Importez chacun dans Admin → System Recordings et saisissez son nom ici (par ex. custom/main-menu). Vide : le message anglais d'Asterisk quand il existe.",
+      "recorded": {
+        "label": "Annonce d'enregistrement",
+        "hint": "« Cet appel peut être enregistré » : joué en premier quand les appels sont enregistrés. Aucun : non joué.",
+        "placeholder": "custom/recorded"
+      },
+      "menu": {
+        "label": "Menu des services",
+        "hint": "L'accueil et chaque choix du menu téléphonique (« Pour les ventes, tapez 1… »). Aucun : le menu est passé.",
+        "placeholder": "custom/main-menu"
+      },
+      "hold": {
+        "label": "Attente de transfert",
+        "hint": "Joué avant la musique d'attente pendant un transfert.",
+        "placeholder": "pls-hold-while-try"
+      },
+      "voicemail": {
+        "label": "Annonce de messagerie",
+        "hint": "Invite l'appelant à laisser un message après le bip.",
+        "placeholder": "vm-intro"
+      },
+      "thanks": {
+        "label": "Après le message",
+        "hint": "Joué une fois le message laissé.",
+        "placeholder": "vm-goodbye"
+      },
+      "nobody": {
+        "label": "Personne de disponible",
+        "hint": "Joué quand personne n'a répondu et que la messagerie est désactivée.",
+        "placeholder": "vm-nobodyavail"
+      },
+      "invalid": {
+        "label": "Mauvaise touche",
+        "hint": "Joué avant de répéter un menu.",
+        "placeholder": "option-is-invalid"
+      }
+    },
+    "subtitleFreepbx": "Les appels passent par le serveur FreePBX de l'entreprise, les SMS par son numéro Twilio."
   },
   "phone": {
     "title": "Téléphone",
@@ -918,7 +1053,8 @@
       "transferNobody": "Personne d'autre ne peut prendre d'appels : donnez d'abord à quelqu'un l'accès au téléphone (Voir et modifier).",
       "transferring": "Transfert en cours… l'appelant est en attente.",
       "transferFailed": "L'appel n'a pas pu être transféré.",
-      "transferredBy": "Transféré par {name}"
+      "transferredBy": "Transféré par {name}",
+      "pbxLost": "Connexion au système téléphonique perdue. Reconnexion…"
     },
     "dialer": {
       "newCall": "Nouvel appel",
@@ -1127,25 +1263,30 @@
     "tabs": {
       "employees": "Employés",
       "time-off": "Congés",
-      "payroll": "Paie"
+      "payroll": "Paie",
+      "settings": "Paramètres",
+      "attendance": "Présence"
     },
     "views": {
       "current": "Actuels",
       "ACTIVE": "Actifs",
       "ON_LEAVE": "En congé",
       "TERMINATED": "Anciens",
-      "all": "Tous"
+      "all": "Tous",
+      "SUSPENDED": "Suspendus"
     },
     "status": {
       "ACTIVE": "Actif",
       "ON_LEAVE": "En congé",
-      "TERMINATED": "Ancien employé"
+      "TERMINATED": "Ancien employé",
+      "SUSPENDED": "Suspendu"
     },
     "employmentType": {
       "FULL_TIME": "Temps plein",
       "PART_TIME": "Temps partiel",
       "CONTRACTOR": "Prestataire",
-      "INTERN": "Stagiaire"
+      "INTERN": "Stagiaire",
+      "TEMPORARY": "Temporaire"
     },
     "payType": {
       "SALARY": "Salaire annuel",
@@ -1208,7 +1349,17 @@
       "emergencyName": "Contact d’urgence",
       "emergencyPhone": "Son téléphone",
       "emergencyRelation": "Lien",
-      "notes": "Notes"
+      "notes": "Notes",
+      "employeeNumber": "Matricule",
+      "legalName": "Nom légal",
+      "middleName": "Deuxième prénom",
+      "preferredName": "Prénom d'usage",
+      "workArrangement": "Mode de travail",
+      "schedule": "Horaire de travail",
+      "taxCountry": "Pays",
+      "taxState": "État",
+      "taxRegion": "Région ou province",
+      "taxJurisdiction": "Juridiction fiscale de la paie"
     },
     "form": {
       "identity": "Identité",
@@ -1220,7 +1371,16 @@
       "notes": "Notes RH",
       "notesHint": "Seuls les RH voient ces notes.",
       "accountHint": "Liez le compte CRM de l’employé pour qu’il utilise Mes RH (congés, fiches de paie, ses coordonnées).",
-      "payHint": "Les numéros de sécurité sociale et coordonnées bancaires ne sont pas conservés dans le CRM : ils restent chez le prestataire de paie."
+      "numberHint": "Un matricule est attribué automatiquement à l'enregistrement.",
+      "numberIs": "Matricule : {number}",
+      "legalHint": "Comme sur les documents officiels.",
+      "preferredHint": "S'il utilise un autre prénom au travail.",
+      "scheduleHint": "Servira à repérer les retards et les absences.",
+      "statusHint": "Pour mettre en congé, suspendre, licencier ou réactiver, utilisez les boutons de la fiche de l'employé.",
+      "jurisdiction": "Juridiction fiscale de la paie",
+      "jurisdictionHint": "Là où s'appliquent les impôts sur la paie de l'employé. Elle détermine les règles fiscales utilisées.",
+      "payCreateHint": "Les changements de salaire se font ensuite depuis la fiche de l'employé, avec leur date d'effet.",
+      "payLaterHint": "Le salaire est fixé par une personne ayant l'accès Paie, depuis la fiche de l'employé."
     },
     "addEmployee": "Ajouter un employé",
     "editEmployee": "Modifier {name}",
@@ -1228,7 +1388,7 @@
     "delete": "Supprimer",
     "deleteTitle": "Supprimer la fiche de {name} ?",
     "deleteBody": "Ses documents, congés et fiches de paie sont supprimés définitivement. Pour garder l’historique, passez plutôt son statut à Ancien employé.",
-    "searchPlaceholder": "Rechercher par nom, poste ou e-mail",
+    "searchPlaceholder": "Rechercher par nom, matricule, poste ou e-mail",
     "anyDepartment": "Tous les départements",
     "empty": "Aucun employé pour l’instant",
     "emptyBody": "Ajoutez les employés de Kouland pour suivre ici leurs fiches, congés et paie.",
@@ -1343,7 +1503,177 @@
     "hoursValue": "{hours} heures",
     "total": "Total",
     "netPay": "Net à payer",
-    "payslipFooter": "Fiche de paie de Kouland Technology, Inc. À conserver."
+    "payslipFooter": "Fiche de paie de Kouland Technology, Inc. À conserver.",
+    "workArrangement": {
+      "OFFICE": "Au bureau",
+      "REMOTE": "À distance",
+      "HYBRID": "Hybride"
+    },
+    "paymentMethod": {
+      "DIRECT_DEPOSIT": "Virement",
+      "CHECK": "Chèque",
+      "CASH": "Espèces",
+      "OTHER": "Autre"
+    },
+    "bankAccountType": {
+      "CHECKING": "Compte courant",
+      "SAVINGS": "Compte épargne"
+    },
+    "filingStatus": {
+      "SINGLE": "Célibataire ou marié déclarant séparément",
+      "MARRIED_JOINTLY": "Marié déclarant conjointement",
+      "HEAD_OF_HOUSEHOLD": "Chef de famille"
+    },
+    "noSchedule": "Aucun horaire",
+    "yes": "Oui",
+    "no": "Non",
+    "photo": {
+      "add": "Ajouter une photo",
+      "change": "Changer la photo",
+      "remove": "Retirer la photo",
+      "hint": "Une photo nette du visage. Elle servira à vérifier les photos de pointage."
+    },
+    "statusAction": {
+      "ACTIVE": "Réactiver",
+      "ON_LEAVE": "Mettre en congé",
+      "SUSPENDED": "Suspendre",
+      "TERMINATED": "Mettre fin au contrat",
+      "ACTIVETitle": "Réactiver {name}",
+      "ON_LEAVETitle": "Mettre {name} en congé",
+      "SUSPENDEDTitle": "Suspendre {name}",
+      "TERMINATEDTitle": "Mettre fin au contrat de {name}",
+      "ACTIVEBody": "L'employé redevient actif. S'il était parti, sa date de fin est effacée.",
+      "ON_LEAVEBody": "Pour une longue absence, comme un congé parental ou maladie. Les congés courants passent par les demandes de congé.",
+      "SUSPENDEDBody": "L'employé reste enregistré mais est suspendu jusqu'à sa réactivation.",
+      "TERMINATEDBody": "L'employé quitte l'entreprise à cette date, qui devient sa date de fin. Sa fiche et son historique sont conservés."
+    },
+    "effectiveDate": "Date d'effet",
+    "reasonLabel": "Motif",
+    "reasonHint": "Conservé dans l'historique de l'employé.",
+    "payReasonHint": "Par exemple : augmentation annuelle, promotion.",
+    "payChangeNotice": "Le nouveau salaire s'applique dès maintenant. L'historique garde l'ancien salaire et la date.",
+    "changePay": "Modifier le salaire",
+    "changePayTitle": "Modifier le salaire de {name}",
+    "payNotSet": "Le salaire n'est pas encore fixé.",
+    "payDetails": {
+      "title": "Détails de paie",
+      "editTitle": "Détails de paie de {name}",
+      "howPaid": "Mode de paiement",
+      "method": "Moyen de paiement",
+      "bank": "Compte bancaire",
+      "bankAccount": "Compte bancaire",
+      "bankName": "Banque",
+      "accountType": "Type de compte",
+      "noBank": "Aucun enregistré",
+      "show": "Afficher",
+      "hide": "Masquer",
+      "recorded": "Chaque affichage du compte complet est enregistré.",
+      "keepBank": "Garder le compte enregistré (se terminant par {last4})",
+      "newBank": "Saisir un nouveau compte",
+      "removeBank": "Supprimer le compte",
+      "holder": "Titulaire du compte",
+      "routing": "Numéro d'acheminement (routing)",
+      "account": "Numéro de compte",
+      "bankCode": "Code banque ou SWIFT",
+      "iban": "Numéro de compte ou IBAN",
+      "w4": "Retenue fédérale (formulaire W-4)",
+      "filingStatus": "Situation fiscale",
+      "exempt": "Exempté de retenue",
+      "exemptLabel": "Demande l'exemption de retenue",
+      "multipleJobs": "Plusieurs emplois ou conjoint qui travaille (étape 2)",
+      "dependents": "Montant pour personnes à charge (étape 3)",
+      "dependentsHint": "Montant annuel de l'étape 3.",
+      "otherIncome": "Autres revenus (étape 4a)",
+      "otherIncomeHint": "Montant annuel.",
+      "deductions": "Déductions (étape 4b)",
+      "deductionsHint": "Montant annuel.",
+      "extraWithholding": "Retenue supplémentaire (étape 4c)",
+      "extraHint": "Par période de paie.",
+      "stateTitle": "Retenue de l'État",
+      "countryTitle": "Retenue locale",
+      "regionAllowances": "Abattements",
+      "regionExtra": "Retenue supplémentaire par période de paie",
+      "hint": "Seules les personnes ayant l'accès Paie voient ces informations. Le compte bancaire est chiffré.",
+      "encrypted": "Le compte bancaire est chiffré et visible seulement des personnes ayant l'accès Paie. Chaque modification est enregistrée."
+    },
+    "history": {
+      "title": "Historique d'emploi",
+      "empty": "Aucun changement pour l'instant.",
+      "kind": {
+        "HIRED": "Embauche",
+        "JOB": "Changement de poste",
+        "PAY": "Changement de salaire",
+        "STATUS": "Changement de statut"
+      },
+      "effective": "à compter du {date}",
+      "by": "{name} · {date}",
+      "system": "Kouland CRM"
+    },
+    "historyField": {
+      "legalName": "Nom légal",
+      "jobTitle": "Poste",
+      "department": "Service",
+      "manager": "Responsable",
+      "employmentType": "Type de contrat",
+      "workArrangement": "Mode de travail",
+      "schedule": "Horaire",
+      "startDate": "Date d'entrée",
+      "taxJurisdiction": "Juridiction fiscale",
+      "status": "Statut",
+      "endDate": "Date de fin",
+      "payType": "Type de rémunération",
+      "payRate": "Montant",
+      "payFrequency": "Fréquence de paie"
+    },
+    "settings": {
+      "subtitle": "Matricules et horaires de travail.",
+      "numbers": "Matricules",
+      "prefix": "Préfixe",
+      "prefixHint": "Les nouveaux matricules ressemblent à {example}. Les matricules existants ne changent jamais.",
+      "saved": "Enregistré."
+    },
+    "schedules": {
+      "title": "Horaires de travail",
+      "intro": "Les horaires hebdomadaires attribués aux employés. Le pointage s'en servira pour repérer les retards et les absences.",
+      "add": "Ajouter un horaire",
+      "editTitle": "Modifier l'horaire",
+      "empty": "Aucun horaire pour l'instant",
+      "emptyBody": "Créez-en un, par exemple « Bureau 9 h – 17 h ».",
+      "weekly": "{hours} h par semaine",
+      "grace": "{minutes} min de tolérance",
+      "noDays": "Aucun jour travaillé",
+      "deleteTitle": "Supprimer {name} ?",
+      "deleteBody": "Personne n'utilise cet horaire. Il sera supprimé.",
+      "name": "Nom",
+      "namePlaceholder": "Bureau 9 h – 17 h",
+      "graceLabel": "Tolérance (minutes)",
+      "graceHint": "Une arrivée dans ce délai n'est pas un retard.",
+      "timeZone": "Fuseau horaire",
+      "timeZoneHint": "Laissez vide pour utiliser celui de l'espace de travail.",
+      "days": "Jours travaillés",
+      "start": "Début",
+      "end": "Fin",
+      "off": "Repos",
+      "activeLabel": "Actif (peut être attribué aux employés)"
+    },
+    "weekday": {
+      "1": "lun.",
+      "2": "mar.",
+      "3": "mer.",
+      "4": "jeu.",
+      "5": "ven.",
+      "6": "sam.",
+      "7": "dim."
+    },
+    "weekdayLong": {
+      "1": "Lundi",
+      "2": "Mardi",
+      "3": "Mercredi",
+      "4": "Jeudi",
+      "5": "Vendredi",
+      "6": "Samedi",
+      "7": "Dimanche"
+    }
   },
   "myHr": {
     "title": "Mes RH",
@@ -1366,7 +1696,8 @@
     "myPayments": "Mes paiements",
     "myPaymentsHint": "Primes, remboursements et autres paiements hors paie.",
     "noPayments": "Aucun paiement pour le moment.",
-    "paymentOnItsWay": "En cours"
+    "paymentOnItsWay": "En cours",
+    "myTeam": "Mon équipe"
   },
   "quickSearch": {
     "button": "Rechercher ou aller à…",
@@ -1576,5 +1907,290 @@
     "recordPayment": "Enregistrer un paiement",
     "recordTitle": "Enregistrer un paiement à {name}",
     "employeeSectionHint": "Primes, remboursements et autres paiements hors paie."
+  },
+  "workspaces": {
+    "current": "Espace de travail",
+    "manage": "Gérer les espaces de travail",
+    "title": "Espaces de travail",
+    "subtitle": "Chaque espace de travail est une entreprise distincte, avec ses clients, son équipe, ses plateformes et ses réglages.",
+    "add": "Nouvel espace de travail",
+    "edit": "Modifier l'espace de travail",
+    "create": "Créer l'espace de travail",
+    "ownerOnly": "Seuls les propriétaires du compte peuvent gérer les espaces de travail.",
+    "adminOnly": "Seuls les administrateurs peuvent modifier cet espace de travail.",
+    "thisTab": "Ouvert ici",
+    "primary": "Principal",
+    "archived": "Archivé",
+    "setupPending": "Configuration inachevée",
+    "counts": "{members, plural, one {# membre} other {# membres}} · {customers, plural, one {# client} other {# clients}} · {platforms, plural, one {# plateforme} other {# plateformes}}",
+    "open": "Ouvrir",
+    "makePrimary": "Rendre principal",
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "primaryHelp": "Les demandes du site marquées « Autre » (sans plateforme précise) vont à l'espace de travail principal.",
+    "name": "Nom de l'entreprise",
+    "slug": "Adresse courte",
+    "slugHint": "Lettres minuscules, chiffres et tirets. Utilisée dans les liens.",
+    "slugHintNew": "Créée à partir du nom si elle reste vide.",
+    "legalName": "Raison sociale",
+    "legalNameHint": "Affichée sur les fiches de paie et les pages de paiement.",
+    "timeZone": "Fuseau horaire",
+    "currency": "Devise",
+    "currencyHint": "Code à trois lettres, par ex. USD ou EUR.",
+    "adminTitle": "Administrateur",
+    "adminHelp": "La personne qui configure cet espace de travail. Laissez vide pour le configurer vous-même.",
+    "adminEmail": "E-mail de l'administrateur",
+    "adminName": "Nom de l'administrateur",
+    "createdTitle": "Espace de travail créé",
+    "createdBody": "{name} est prêt. Son administrateur sera guidé dans la configuration lors de sa première visite.",
+    "inviteSent": "L'invitation a été envoyée par e-mail à l'administrateur.",
+    "adminAdded": "L'administrateur a déjà un compte et peut ouvrir l'espace de travail dès maintenant.",
+    "inviteNotSent": "L'invitation n'a pas pu être envoyée par e-mail. Transmettez ce lien à l'administrateur autrement :",
+    "inviteLink": "Lien d'invitation",
+    "openNew": "L'ouvrir",
+    "settingsTitle": "Espace de travail",
+    "settingsSubtitle": "Le nom, l'adresse, le fuseau horaire et la devise de cette entreprise.",
+    "setupBanner": "{count, plural, one {Il reste # étape de configuration} other {Il reste # étapes de configuration}} pour cet espace de travail.",
+    "continueSetup": "Continuer la configuration",
+    "confirm": {
+      "archive": {
+        "title": "Archiver {name} ?",
+        "body": "Personne ne pourra ouvrir {name} avant sa restauration. Ses données sont conservées, et ses formulaires du site et son téléphone ne reçoivent plus de demandes.",
+        "action": "Archiver"
+      },
+      "restore": {
+        "title": "Restaurer {name} ?",
+        "body": "Ses membres pourront de nouveau ouvrir {name}.",
+        "action": "Restaurer"
+      },
+      "primary": {
+        "title": "Faire de {name} l'espace de travail principal ?",
+        "body": "Les demandes du site sans plateforme précise iront à {name}.",
+        "action": "Rendre principal"
+      }
+    }
+  },
+  "setup": {
+    "title": "Configurer {name}",
+    "subtitle": "Quelques étapes pour préparer cette entreprise. Chacune peut être ignorée et faite plus tard.",
+    "adminOnly": "Seuls les administrateurs peuvent configurer cet espace de travail.",
+    "open": "Ouvrir",
+    "markDone": "Marquer comme fait",
+    "skip": "Passer pour l'instant",
+    "saveContinue": "Enregistrer et continuer",
+    "doneLabel": "(fait)",
+    "finishedTitle": "Configuration terminée",
+    "finishedBody": "Tout peut encore être modifié plus tard dans les Réglages.",
+    "toDashboard": "Aller au tableau de bord",
+    "steps": {
+      "details": {
+        "title": "Informations de l'entreprise",
+        "body": "Nom, raison sociale, fuseau horaire et devise."
+      },
+      "platforms": {
+        "title": "Plateformes",
+        "body": "Ajoutez les sites et applications de cette entreprise, pour classer clients, tickets et formulaires du site par plateforme."
+      },
+      "departments": {
+        "title": "Services",
+        "body": "Les équipes qui reçoivent les tickets et les appels, par ex. Support ou Facturation."
+      },
+      "team": {
+        "title": "Équipe",
+        "body": "Invitez les personnes qui travaillent dans cette entreprise et choisissez ce que chacune peut faire."
+      },
+      "phone": {
+        "title": "Téléphone",
+        "body": "Choisissez les numéros de l'entreprise, ses horaires et qui répond aux appels."
+      },
+      "emails": {
+        "title": "Boîtes partagées",
+        "body": "Connectez les boîtes mail de l'entreprise, comme support@ ou ventes@."
+      }
+    }
+  },
+  "attendance": {
+    "clock": "Pointeuse",
+    "subtitle": "Qui travaille en ce moment, les jours passés et les corrections.",
+    "teamTitle": "Présence de l’équipe",
+    "teamAttendance": "Présence",
+    "teamAttendanceWaiting": "{count, plural, one {# correction à traiter} other {# corrections à traiter}}",
+    "myHr": "Mon espace RH",
+    "noAccess": "Vous n’avez pas accès à la présence.",
+    "views": {
+      "live": "En direct",
+      "history": "Historique",
+      "corrections": "Corrections",
+      "locations": "Lieux de travail"
+    },
+    "state": {
+      "OUT": "Non pointé",
+      "WORKING": "Au travail",
+      "MEAL": "En pause repas",
+      "BREAK": "En pause"
+    },
+    "kind": {
+      "CLOCK_IN": "Arrivée",
+      "MEAL_START": "Début du repas",
+      "MEAL_END": "Fin du repas",
+      "BREAK_START": "Début de pause",
+      "BREAK_END": "Fin de pause",
+      "CLOCK_OUT": "Départ"
+    },
+    "action_": {
+      "CLOCK_IN": "Pointer l’arrivée",
+      "MEAL_START": "Partir manger",
+      "MEAL_END": "Retour du repas",
+      "BREAK_START": "Prendre une pause",
+      "BREAK_END": "Finir la pause",
+      "CLOCK_OUT": "Pointer le départ"
+    },
+    "since": "depuis {time}",
+    "todaySchedule": "Prévu aujourd’hui : {start}–{end}",
+    "noScheduleToday": "Rien de prévu aujourd’hui.",
+    "cannotClock": "Seuls les employés actifs peuvent pointer. Contactez les RH si c’est une erreur.",
+    "forgotClockOut": "Vous n’avez pas pointé votre départ le {date}.",
+    "askCorrection": "Demander une correction",
+    "myAttendance": "Ma présence",
+    "noDays": "Rien d’enregistré ces deux dernières semaines.",
+    "myCorrections": "Mes demandes de correction",
+    "withdraw": "Retirer",
+    "takePhoto": "Prendre la photo",
+    "retake": "Reprendre",
+    "confirm": "Confirmer : {action}",
+    "photoTaken": "La photo prise",
+    "cameraStarting": "Démarrage de la caméra. Autorisez-la si le navigateur le demande.",
+    "camera": {
+      "denied": "La caméra est bloquée",
+      "none": "Aucune caméra trouvée",
+      "busy": "La caméra n’a pas pu démarrer",
+      "unsupported": "Ce navigateur ne peut pas utiliser la caméra"
+    },
+    "cameraHelp": {
+      "denied": "Autorisez la caméra pour ce site dans les réglages du navigateur, puis réessayez.",
+      "none": "Utilisez un téléphone, une tablette ou un ordinateur avec caméra, ou demandez une correction.",
+      "busy": "Fermez les autres applications qui utilisent la caméra, puis réessayez.",
+      "unsupported": "Utilisez un navigateur à jour avec une adresse sécurisée (https)."
+    },
+    "privacy": "Enregistrés avec la photo : l’heure, votre appareil et son adresse internet, et votre position si vous l’autorisez. Vos responsables et les RH peuvent les voir.",
+    "lateBy": "Retard {minutes} min",
+    "missingClockOut": "Départ non pointé",
+    "missingCount": "{count, plural, one {# départ manquant} other {# départs manquants}}",
+    "pendingCount": "{count, plural, one {# correction} other {# corrections}}",
+    "place": {
+      "INSIDE": "Sur un lieu de travail",
+      "OUTSIDE": "Hors des lieux de travail",
+      "UNKNOWN": "Position non partagée"
+    },
+    "placeNear": "à {meters} m de {name}",
+    "placeLabel": "Lieu",
+    "coordinates": "Coordonnées",
+    "time": "Heure",
+    "device": "Appareil",
+    "ip": "Adresse internet",
+    "noPhoto": "Pas de photo.",
+    "addedByCorrection": "Ajouté par une correction approuvée : pas de photo.",
+    "voidedNote": "Une correction l’a remplacé ou retiré. Il est conservé mais ne compte plus.",
+    "photoOf": "Photo de {name}",
+    "board": {
+      "WORKING": "Au travail",
+      "MEAL": "Pause repas",
+      "BREAK": "En pause",
+      "LATE": "En retard",
+      "ABSENT": "Absent",
+      "EXPECTED": "Attendu",
+      "FINISHED": "Terminé",
+      "ON_LEAVE": "En congé",
+      "DAY_OFF": "Jour de repos",
+      "NOT_IN": "Non pointé"
+    },
+    "filter": {
+      "all": "Tout le monde",
+      "working": "Au travail",
+      "onBreak": "En pause",
+      "late": "En retard",
+      "absent": "Absents",
+      "away": "En congé",
+      "attention": "À vérifier"
+    },
+    "noEmployees": "Aucun employé",
+    "nobody": "Personne en ce moment.",
+    "employee": "Employé",
+    "everyone": "Tout le monde",
+    "from": "Du",
+    "to": "Au",
+    "noHistory": "Rien d’enregistré ces jours-là",
+    "rangeError": "Choisissez 31 jours au plus, le début avant la fin.",
+    "correct": "Corriger",
+    "correctDay": "Corriger un jour",
+    "requestTitle": "Demander une correction",
+    "recordTitle": "Corriger la journée de {name}",
+    "day": "Jour",
+    "timesOn": "Heures du {date}",
+    "timesIn": "Heures en {zone}.",
+    "noPunches": "Rien n’a été enregistré ce jour-là.",
+    "action": "Action",
+    "nextDay": "lendemain",
+    "remove": "Retirer",
+    "keep": "Garder",
+    "addTime": "Ajouter une heure",
+    "nothingChanged": "Modifiez, ajoutez ou retirez d’abord une heure.",
+    "timeMissing": "Indiquez toutes les heures.",
+    "reasonLabel": "Motif",
+    "reason": {
+      "FORGOT": "Oubli",
+      "NO_CAMERA": "Pas de caméra",
+      "DEVICE": "Problème d’appareil",
+      "WRONG_TIME": "Heure incorrecte",
+      "OTHER": "Autre"
+    },
+    "explanation": "Que s’est-il passé ?",
+    "requestHint": "Votre responsable ou les RH l’approuvent. Les heures d’origine sont conservées.",
+    "recordHint": "Elle s’applique tout de suite, à votre nom. Les heures d’origine sont conservées.",
+    "sendRequest": "Envoyer la demande",
+    "applyCorrection": "Appliquer",
+    "changeAdd": "Ajouter {kind} à {time}",
+    "changeMove": "{kind} : {from} → {time}",
+    "changeRemove": "Retirer {kind} à {from}",
+    "correctionStatus": {
+      "PENDING": "En attente",
+      "APPROVED": "Approuvée",
+      "REFUSED": "Refusée",
+      "CANCELLED": "Retirée"
+    },
+    "decidedBy": "{name}, {date}",
+    "correctionViews": {
+      "pending": "À traiter",
+      "all": "Toutes"
+    },
+    "noPending": "Rien à traiter",
+    "noCorrections": "Aucune correction",
+    "approve": "Approuver",
+    "refuse": "Refuser",
+    "approveTitle": "Approuver cette correction ?",
+    "refuseTitle": "Refuser cette correction ?",
+    "noteToEmployee": "Note à l’employé",
+    "locations": "Lieux de travail",
+    "locationsIntro": "Les pointages hors de ces lieux sont signalés, jamais refusés. Le personnel sur site est comparé aux bureaux, le personnel à distance à ses propres lieux approuvés.",
+    "noLocations": "Aucun lieu de travail",
+    "noLocationsBody": "Tant qu’il n’y en a pas, les positions ne sont pas vérifiées.",
+    "addLocation": "Ajouter un lieu",
+    "editLocation": "Modifier le lieu",
+    "office": "Bureau",
+    "remoteOf": "{name} (à distance)",
+    "inactive": "Inactif",
+    "radius": "Rayon en mètres",
+    "radiusHint": "Les téléphones se trompent souvent de 20 à 50 m : 100 m ou plus convient mieux.",
+    "radiusValue": "{meters} m autour",
+    "locationName": "Nom",
+    "locationFor": "Pour",
+    "locationForHint": "Un bureau est pour tous ceux qui travaillent sur site ; ou choisissez le lieu à distance approuvé d’un employé.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "useMyPosition": "Utiliser ma position actuelle",
+    "noPosition": "Votre navigateur n’a pas partagé de position.",
+    "locationActive": "Actif",
+    "deleteLocation": "Supprimer {name} ?",
+    "deleteLocationBody": "Les pointages passés conservent leur trace."
   }
 }

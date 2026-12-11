@@ -9,7 +9,7 @@ describe("PaymentsService.mine", () => {
 
   function service(employee: { id: string } | null, rows: unknown[] = []) {
     const prisma = {
-      employee: { findUnique: jest.fn().mockResolvedValue(employee) },
+      employee: { findFirst: jest.fn().mockResolvedValue(employee) },
       payment: { findMany: jest.fn().mockResolvedValue(rows) },
     };
     const payments = new PaymentsService(prisma as unknown as PrismaService, {} as never, {} as never, {} as never, {} as never);
@@ -19,7 +19,7 @@ describe("PaymentsService.mine", () => {
   it("is empty when the account isn't linked to an employee", async () => {
     const { payments, prisma } = service(null);
     await expect(payments.mine(user)).resolves.toEqual([]);
-    expect(prisma.employee.findUnique).toHaveBeenCalledWith({ where: { userId: "user-1" }, select: { id: true } });
+    expect(prisma.employee.findFirst).toHaveBeenCalledWith({ where: { userId: "user-1" }, select: { id: true } });
     expect(prisma.payment.findMany).not.toHaveBeenCalled();
   });
 

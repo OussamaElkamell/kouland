@@ -5,12 +5,13 @@ import { useTranslations } from "next-intl";
 import { ApiError } from "@kouland/api-client";
 import { createContactMessageSchema, type CreateContactMessageInput } from "@kouland/contracts";
 import { Field, Icon, Input, Textarea } from "@kouland/ui";
+import { WebsitePlatformSelect } from "@/components/website-platform-select";
 import { api } from "@/lib/api";
 
 type FieldName = keyof CreateContactMessageInput;
 type Status = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "failed"; reason: "tooMany" | "network" | "generic" };
 
-const EMPTY: Record<FieldName, string> = { name: "", email: "", phone: "", company: "", subject: "", message: "" };
+const EMPTY: Record<FieldName, string> = { name: "", email: "", phone: "", company: "", platformId: "", subject: "", message: "" };
 const FIELDS = Object.keys(EMPTY) as FieldName[];
 
 /**
@@ -27,7 +28,7 @@ export function ContactForm() {
   const [invalid, setInvalid] = useState<Set<FieldName>>(new Set());
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
-  const errorFor = (name: FieldName) => (invalid.has(name) ? t(`errors.${name}`) : undefined);
+  const errorFor = (name: Exclude<FieldName, "platformId">) => (invalid.has(name) ? t(`errors.${name}`) : undefined);
   const control = (name: FieldName) => ({
     id: `contact-${name}`,
     name,
@@ -96,6 +97,12 @@ export function ContactForm() {
           <Input {...control("company")} autoComplete="organization" />
         </Field>
       </div>
+      <WebsitePlatformSelect
+        id="contact-platformId"
+        value={values.platformId}
+        invalid={invalid.has("platformId")}
+        onChange={(platformId) => setValues((current) => ({ ...current, platformId }))}
+      />
       <Field htmlFor="contact-subject" label={t("subject")} optionalLabel={optional} error={errorFor("subject")}>
         <Input {...control("subject")} />
       </Field>

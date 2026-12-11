@@ -5,5 +5,7 @@ export const apiErrorSchema = z.object({
   statusCode: z.number().int(),
   message: z.string(),
   fieldErrors: z.record(z.array(z.string())).optional(),
+  /** A machine-readable reason, e.g. "workspaceUnavailable" (the browser tab's workspace can no longer be opened). */
+  code: z.string().optional(),
 });
 export type ApiErrorBody = z.infer<typeof apiErrorSchema>;

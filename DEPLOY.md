@@ -239,6 +239,8 @@ each provider you use:
 
 ## Phone (Twilio)
 
+`PHONE_PROVIDER=twilio` (the default). For the company's own FreePBX server, see "Phone (FreePBX)" below.
+
 1. In Twilio, buy or port the company number. Put the Account SID, the Auth Token and the number (`+1…`) in
    `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_PHONE_NUMBER`, and redeploy the API.
 2. In the CRM, **Settings → Phone** shows three addresses. In the Twilio console (Phone Numbers → Manage → Active
@@ -272,6 +274,40 @@ With these, the CRM open in a browser is a phone: it rings for incoming calls (A
 Who rings: a known customer's call rings their employee's phone and browser together, then the default number with
 the browsers of everyone who can edit customers (10 phones and browsers at most). Unknown numbers go straight to that
 second step.
+
+## Phone (FreePBX)
+
+With `PHONE_PROVIDER=freepbx`, calls go through the company's FreePBX server and the CRM runs them through Asterisk's
+REST Interface (ARI): menus, who rings, voicemail, transfers and recordings work as with Twilio and are set in the
+CRM. The Twilio numbers can stay at Twilio, connected to FreePBX by a Twilio **Elastic SIP trunk**; texts then stay on
+Twilio (`SMS_PROVIDER=twilio`, the default; keep each number's **A message comes in** address as above).
+
+1. **ARI user.** FreePBX → Settings → **Asterisk REST Interface Users**: add a user. Put Asterisk's HTTPS address
+   (`https://pbx.example.com:8089`), the user and its password in `FREEPBX_ARI_URL`, `FREEPBX_ARI_USERNAME` and
+   `FREEPBX_ARI_PASSWORD`. The API must reach that port: allow the API's address in the PBX firewall.
+2. **Trunk.** Connections → Trunks: the Twilio SIP trunk. Set `FREEPBX_TRUNK_DIAL` to how Asterisk calls a number
+   through it, e.g. `PJSIP/{number}@twilio` (the trunk's name in FreePBX). Twilio only lets the trunk show its own
+   numbers, so phones rung outside the PBX show the business number called.
+3. **Dialplan.** Admin → Config Edit → `extensions_custom.conf`: add the lines shown on **Settings → Phone** (context
+   `kouland-crm-in`), then **Apply Config**. Admin → **Custom Destinations**: add `kouland-crm-in,s,1`, and point each
+   **Inbound Route** (one per number) to it.
+4. **Extensions.** Applications → Extensions: one PJSIP extension per person. In the CRM, Settings → Accounts → edit
+   the person → **Phone extension**: its number and its secret.
+5. **Recordings.** Admin → System Recordings: record or upload the menu ("For sales, press 1…"), the recording notice
+   and, if wanted, the platform menu of each number with several platforms. Enter their names on **Settings → Phone →
+   Recordings** (and on the number). Empty boxes use Asterisk's own English messages where there are some.
+6. Set `PHONE_PROVIDER=freepbx` and redeploy the API. **Settings → Phone** shows "FreePBX: Connected".
+
+### Calls in the browser (FreePBX)
+
+On each extension, turn on **WebRTC** (Advanced → Enable WebRTC defaults), and make sure Asterisk's HTTPS server has
+a real certificate (Settings → Certificate Management). Set `FREEPBX_WSS_URL` (e.g. `wss://pbx.example.com:8089/ws`)
+and `FREEPBX_SIP_DOMAIN` (`pbx.example.com`) and redeploy. People with an extension then turn on **Calls in this
+browser**; the CRM signs in as their extension, rings with it (with their desk phone or mobile app on the same
+extension), and answers by itself the PBX's call when they click **Call**.
+
+Calls in progress are run from the API's memory: if the API restarts during a call, that call stays on the PBX without
+the CRM (it is not recorded as finished).
 
 ## Payments (Square)
 

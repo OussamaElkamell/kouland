@@ -17,6 +17,7 @@ import { isUniqueViolation, notFound } from "../common/prisma-errors";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { bad, decimal, employeeRef, fullName, hasHr } from "./hr-common";
+import { currentWorkspaceId } from "../workspace/context";
 
 const REQUEST_SELECT = {
   id: true,
@@ -65,7 +66,7 @@ export class LeaveService {
 
   async saveType(id: string | null, input: z.output<typeof leaveTypeInputSchema>): Promise<LeaveType> {
     try {
-      const row = id ? await this.prisma.leaveType.update({ where: { id }, data: input }) : await this.prisma.leaveType.create({ data: input });
+      const row = id ? await this.prisma.leaveType.update({ where: { id }, data: input }) : await this.prisma.leaveType.create({ data: { ...input, workspaceId: currentWorkspaceId() } });
       return toType(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException({ statusCode: 409, message: "A type of time off with this name already exists.", fieldErrors: { name: ["taken"] } });
@@ -116,14 +117,28 @@ export class LeaveService {
 
   /** Requests waiting for this person as the manager of the employees who asked. */
   async waitingFor(user: AuthUser): Promise<LeaveRequest[]> {
-    const rows = await this.prisma.leaveRequest.findMany({ where: { status: "PENDING", employee: { manager: { userId: user.id } } }, orderBy: { startDate: "asc" }, select: REQUEST_SELECT });
+    // Their reports' requests, and their department's when they head it (never their own).
+    const rows = await this.prisma.leaveRequest.findMany({
+      where: {
+        status: "PENDING",
+        employee: {
+          AND: [
+            { OR: [{ manager: { userId: user.id } }, { department: { head: { userId: user.id } } }] },
+            // Not their own; employees without an account (userId null) count as "not theirs".
+            { OR: [{ userId: null }, { userId: { not: user.id } }] },
+          ],
+        },
+      },
+      orderBy: { startDate: "asc" },
+      select: REQUEST_SELECT,
+    });
     return rows.map(toRequest);
   }
 
   /** A request by the employee themselves (`self`) or entered by HR for an employee. */
   async create(user: AuthUser, input: z.output<typeof leaveRequestInputSchema>, self: boolean): Promise<LeaveRequest> {
     const employee = self
-      ? await this.prisma.employee.findUnique({ where: { userId: user.id }, select: { id: true, firstName: true, lastName: true, status: true, manager: { select: { userId: true } } } })
+      ? await this.prisma.employee.findFirst({ where: { userId: user.id }, select: { id: true, firstName: true, lastName: true, status: true, manager: { select: { userId: true } } } })
       : input.employeeId
         ? await this.prisma.employee.findUnique({ where: { id: input.employeeId }, select: { id: true, firstName: true, lastName: true, status: true, manager: { select: { userId: true } } } })
         : null;
@@ -136,7 +151,7 @@ export class LeaveService {
     });
     if (overlap) throw bad("startDate", "There is already time off on these dates.", "overlap");
     const row = await this.prisma.leaveRequest.create({
-      data: { employeeId: employee.id, leaveTypeId: type.id, startDate: input.startDate, endDate: input.endDate, days: weekdaysBetween(input.startDate, input.endDate), reason: input.reason },
+      data: { workspaceId: currentWorkspaceId(), employeeId: employee.id, leaveTypeId: type.id, startDate: input.startDate, endDate: input.endDate, days: weekdaysBetween(input.startDate, input.endDate), reason: input.reason },
       select: REQUEST_SELECT,
     });
     // The manager decides; without one (or for HR's own entries), the people who can edit HR.
@@ -152,14 +167,17 @@ export class LeaveService {
     return toRequest(row);
   }
 
-  /** The employee's manager or HR (edit) approves or refuses. Nobody decides their own request, except administrators. */
+  /**
+   * The employee's manager, the head of their department or HR (edit) approves or refuses. Nobody decides their own
+   * request, except administrators.
+   */
   async decide(user: AuthUser, id: string, input: z.output<typeof leaveDecisionSchema>): Promise<LeaveRequest> {
     const request = await this.prisma.leaveRequest.findUnique({
       where: { id },
-      select: { status: true, startDate: true, leaveType: { select: { name: true } }, employee: { select: { userId: true, manager: { select: { userId: true } } } } },
+      select: { status: true, startDate: true, leaveType: { select: { name: true } }, employee: { select: { userId: true, manager: { select: { userId: true } }, department: { select: { head: { select: { userId: true } } } } } } },
     });
     if (!request) throw notFound("Request");
-    const isManager = request.employee.manager?.userId === user.id;
+    const isManager = request.employee.manager?.userId === user.id || request.employee.department?.head?.userId === user.id;
     const isSelf = request.employee.userId === user.id;
     if (!(isManager || hasHr(user, "EDIT")) || (isSelf && user.role !== "ADMIN")) throw new ForbiddenException("You cannot decide this request.");
     if (request.status !== "PENDING") throw bad("status", "This request was already decided.");

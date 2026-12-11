@@ -33,7 +33,16 @@ const send = jest.fn();
 /** Stands in for the global PrismaModule, so the tests need no database. */
 @Global()
 @Module({
-  providers: [{ provide: PrismaService, useValue: { jobApplication: { create } } }],
+  providers: [{ provide: PrismaService, useValue: {
+        jobApplication: { create },
+        // The "tech" area is the platform p_tech, run by workspace w2.
+        platform: {
+          findFirst: async ({ where }: { where: { id?: string; slug?: { in: string[] } } }) =>
+            where.slug?.in.includes("koulandtech") || where.id === "p_tech" ? { id: "p_tech", workspaceId: "w2" } : null,
+        },
+        workspace: { findFirst: async () => ({ id: "w1" }) },
+      },
+    },],
   exports: [PrismaService],
 })
 class FakePrismaModule {}
@@ -71,6 +80,8 @@ describe("POST /api/careers/applications", () => {
     expect(response.body).toEqual({ id: "app_1", createdAt: "2026-11-17T10:00:00.000Z" });
     const data = create.mock.calls[0][0].data;
     expect(data).toMatchObject({ email: "awa@example.com", area: "tech", locale: "fr", cvMimeType: "application/pdf", cvSize: pdf.length });
+    // The "tech" area belongs to the workspace that runs that platform.
+    expect(data.workspaceId).toBe("w2");
     expect(Buffer.compare(data.cvData, pdf)).toBe(0);
     expect(data).not.toHaveProperty("consent");
     expect(data.consentAt).toBeInstanceOf(Date);

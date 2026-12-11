@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { websitePlatformSchema } from "../contact";
 import { ERROR_CODES, idSchema, optionalText, pageQuery, platformRefSchema, refSchema, text } from "./common";
 
 export const TICKET_STATUSES = ["OPEN", "IN_PROGRESS", "WAITING_ON_CUSTOMER", "RESOLVED", "CLOSED"] as const;
@@ -25,6 +26,8 @@ export const departmentInputSchema = z.object({
   description: optionalText(300),
   isActive: z.boolean().default(true),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  /** The employee who heads the department (HR); left out: unchanged, null: none. */
+  headId: idSchema.nullable().optional(),
 });
 export type DepartmentInput = z.input<typeof departmentInputSchema>;
 
@@ -35,6 +38,7 @@ export const departmentSchema = z.object({
   isActive: z.boolean(),
   sortOrder: z.number().int(),
   openTickets: z.number().int(),
+  head: refSchema.nullable().default(null),
 });
 export type Department = z.infer<typeof departmentSchema>;
 
@@ -130,7 +134,8 @@ export const supportRequestSchema = z.object({
   name: z.string().trim().min(2, ERROR_CODES.required).max(120, ERROR_CODES.tooLong),
   email: z.string().trim().toLowerCase().min(1, ERROR_CODES.required).max(254, ERROR_CODES.tooLong).email(ERROR_CODES.email),
   phone: optionalText(40),
-  platformId: nullableId,
+  /** A platform id, or "other" (parsed to null): the ticket goes to the workspace that runs the platform. */
+  platformId: websitePlatformSchema,
   subject: z.string().trim().min(3, ERROR_CODES.required).max(160, ERROR_CODES.tooLong),
   description: z.string().trim().min(10, ERROR_CODES.tooShort).max(5000, ERROR_CODES.tooLong),
 });

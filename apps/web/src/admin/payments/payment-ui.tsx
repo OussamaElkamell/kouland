@@ -100,7 +100,7 @@ function PaymentRow({
   const action = useSubmit();
   const [dialog, setDialog] = useState<"paid" | "send" | "cancel" | "delete" | null>(null);
   const [copied, setCopied] = useState(false);
-  const canEdit = can("PAYMENTS", "EDIT") && (payment.party === "CUSTOMER" || can("HR", "EDIT"));
+  const canEdit = can("PAYMENTS", "EDIT") && (payment.party === "CUSTOMER" || can("PAYROLL", "EDIT"));
   const pending = payment.status === "PENDING";
   const href = payment.customer ? `/admin/customers/${payment.customer.id}` : payment.employee ? `/admin/hr/employees/${payment.employee.id}` : null;
 
@@ -210,7 +210,7 @@ function PaymentRow({
             {t("cancelPayment")}
           </button>
         )}
-        {can("PAYMENTS", "MANAGE") && (payment.party === "CUSTOMER" || can("HR", "EDIT")) && (
+        {can("PAYMENTS", "MANAGE") && (payment.party === "CUSTOMER" || can("PAYROLL", "EDIT")) && (
           <button type="button" className="btn btn-ghost btn-sm !px-2 text-error" aria-label={tc("delete")} onClick={() => setDialog("delete")}>
             <Icon name="trash" className="h-4 w-4" />
           </button>
@@ -426,7 +426,7 @@ export function NewPaymentModal({
   const { can } = useCan();
   const { user } = useSession();
   const form = useSubmit();
-  const canEmployees = !customer && !employee && can("HR", "EDIT");
+  const canEmployees = !customer && !employee && can("PAYROLL", "EDIT");
   const startParty: PaymentParty = employee ? "EMPLOYEE" : "CUSTOMER";
   const startCurrency = employee?.currency ?? "USD";
   const squareReady = Boolean(setup?.square.enabled);

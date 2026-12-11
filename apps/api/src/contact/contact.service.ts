@@ -3,6 +3,8 @@ import { ConfigService } from "@nestjs/config";
 import type { ContactMessageReceipt, CreateContactMessage } from "@kouland/contracts";
 import { MailSender } from "../mail/mail-sender";
 import { PrismaService } from "../prisma/prisma.service";
+import { currentWorkspaceId, runInWorkspace } from "../workspace/context";
+import { workspaceForWebsite } from "../workspace/resolve";
 import { buildContactEmail } from "./contact-email";
 
 @Injectable()
@@ -20,22 +22,32 @@ export class ContactService {
    * visitor as reply-to. The message is saved first, so an email failure never loses it or fails the request.
    */
   async create(input: CreateContactMessage): Promise<ContactMessageReceipt> {
+    // The message goes to the workspace that runs the chosen platform, or the primary one for "Other".
+    const workspaceId = await workspaceForWebsite(this.prisma, input.platformId);
+    return runInWorkspace(workspaceId, () => this.save(input));
+  }
+
+  private async save(input: CreateContactMessage): Promise<ContactMessageReceipt> {
     const saved = await this.prisma.contactMessage.create({
-      data: input,
+      data: { ...input, workspaceId: currentWorkspaceId() },
       select: { id: true, createdAt: true },
     });
-    await this.notifyInbox(saved.id, input, saved.createdAt);
+    const [workspace, platform] = await Promise.all([
+      this.prisma.workspace.findUnique({ where: { id: currentWorkspaceId() }, select: { name: true } }),
+      input.platformId ? this.prisma.platform.findFirst({ where: { id: input.platformId }, select: { name: true } }) : null,
+    ]);
+    await this.notifyInbox(saved.id, input, saved.createdAt, workspace ? { workspace: workspace.name, platform: platform?.name ?? null } : undefined);
     return { id: saved.id, createdAt: saved.createdAt.toISOString() };
   }
 
-  private async notifyInbox(id: string, input: CreateContactMessage, receivedAt: Date): Promise<void> {
+  private async notifyInbox(id: string, input: CreateContactMessage, receivedAt: Date, about?: { workspace: string; platform: string | null }): Promise<void> {
     const inbox = this.config.get<string>("CONTACT_INBOX_EMAIL");
     if (!inbox) {
       this.logger.warn(`Contact message ${id} saved but not emailed: CONTACT_INBOX_EMAIL is not set.`);
       return;
     }
     try {
-      const email = buildContactEmail(input, receivedAt);
+      const email = buildContactEmail(input, receivedAt, about);
       await this.mail.send({
         to: [{ email: inbox, name: "Kouland Technology" }],
         replyTo: { email: input.email, name: input.name },

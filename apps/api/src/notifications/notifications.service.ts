@@ -5,6 +5,8 @@ import { crmLocaleSchema, type NotificationList } from "@kouland/contracts";
 import { MailSender } from "../mail/mail-sender";
 import { PrismaService } from "../prisma/prisma.service";
 import { buildNotificationEmail, formatWhen, type EmailedType } from "./notification-email";
+import { workspaceMembers } from "../workspace/members";
+import { currentWorkspaceId } from "../workspace/context";
 
 const EMAILED: readonly NotificationType[] = ["TICKET_ASSIGNED", "TASK_ASSIGNED", "APPOINTMENT_ASSIGNED", "TASK_REMINDER", "APPOINTMENT_REMINDER"];
 const LEVELS_AT_LEAST: Record<AccessLevel, AccessLevel[]> = { VIEW: ["VIEW", "EDIT", "MANAGE"], EDIT: ["EDIT", "MANAGE"], MANAGE: ["MANAGE"] };
@@ -39,11 +41,12 @@ export class NotificationsService {
     if (ids.length === 0) return;
     try {
       const users = await this.prisma.user.findMany({
-        where: { id: { in: ids }, isActive: true },
+        // Only members of the workspace the notification is about.
+        where: { id: { in: ids }, ...workspaceMembers() },
         select: { id: true, email: true, name: true, locale: true },
       });
       await this.prisma.notification.createMany({
-        data: users.map((user) => ({ userId: user.id, type: input.type, data: input.data as Prisma.InputJsonObject, link: input.link })),
+        data: users.map((user) => ({ workspaceId: currentWorkspaceId(), userId: user.id, type: input.type, data: input.data as Prisma.InputJsonObject, link: input.link })),
       });
       if (EMAILED.includes(input.type) && this.config.get<string>("BREVO_API_KEY")) {
         await Promise.all(users.map((user) => this.email(user, input)));
@@ -59,8 +62,7 @@ export class NotificationsService {
    */
   async peopleWithAccess(area: PermissionArea, level: AccessLevel, platformId: string | null): Promise<string[]> {
     const rows = await this.prisma.user.findMany({
-      where: {
-        isActive: true,
+      where: workspaceMembers({
         OR: [
           { role: "ADMIN" },
           {
@@ -68,7 +70,7 @@ export class NotificationsService {
             OR: [{ allPlatforms: true }, ...(platformId ? [{ platforms: { some: { platformId } } }] : [])],
           },
         ],
-      },
+      }),
       select: { id: true },
     });
     return rows.map((row) => row.id);
@@ -100,7 +102,7 @@ export class NotificationsService {
     const locale = crmLocaleSchema.catch("en").parse(user.locale);
     const data = Object.fromEntries(Object.entries(input.data).map(([key, value]) => [key, value === null ? "" : String(value)]));
     data.when = formatWhen(data.when, locale);
-    const email = buildNotificationEmail({ type: input.type as EmailedType, locale, name: user.name, data, url: `${this.appUrl()}${input.link}` });
+    const email = buildNotificationEmail({ type: input.type as EmailedType, locale, name: user.name, data, url: withWorkspace(`${this.appUrl()}${input.link}`) });
     try {
       await this.mail.send({ to: [{ email: user.email, name: user.name }], subject: email.subject, html: email.html, text: email.text, tag: `crm-${input.type.toLowerCase()}` });
     } catch (error) {
@@ -112,4 +114,9 @@ export class NotificationsService {
     const configured = this.config.get<string>("APP_URL") || (this.config.get<string>("CORS_ORIGINS") ?? "").split(",")[0];
     return configured?.trim().replace(/\/+$/, "") || "http://localhost:3100";
   }
+}
+
+/** Links in emails open the CRM in the workspace the notification is about. */
+function withWorkspace(url: string): string {
+  return `${url}${url.includes("?") ? "&" : "?"}ws=${encodeURIComponent(currentWorkspaceId())}`;
 }

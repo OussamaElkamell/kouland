@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ERROR_CODES, idSchema, optionalPhone, optionalText, pageQuery, phoneSchema, refSchema, text } from "./common";
+import { ERROR_CODES, idSchema, optionalPhone, optionalText, pageQuery, phoneSchema, platformRefSchema, refSchema, text } from "./common";
 
 // ---- Email: shared company inboxes (Google Workspace or Microsoft 365) ----
 
@@ -189,9 +189,88 @@ export const phoneMenuSchema = z
 export type PhoneMenu = z.output<typeof phoneMenuSchema>;
 export type PhoneMenuInput = z.input<typeof phoneMenuSchema>;
 
+/**
+ * FreePBX plays recordings, not text: each message is a FreePBX System Recording, named as Asterisk knows it
+ * (e.g. "custom/main-menu"). Letters, digits, "-", "_" and "/" only.
+ */
+export const soundNameSchema = z
+  .string()
+  .trim()
+  .max(120, ERROR_CODES.tooLong)
+  .regex(/^[A-Za-z0-9_\-/]*$/, ERROR_CODES.invalid)
+  .transform((value) => value || null);
+
+/**
+ * FreePBX recordings for what callers hear. Empty: Asterisk's own English message where there is one (voicemail,
+ * nobody available, hold, goodbye, wrong key); the menu and the recording notice have none, so without a recording
+ * the menu is skipped and the notice is not played.
+ */
+export const phonePromptsSchema = z.object({
+  /** The department menu: the greeting and every option ("For sales, press 1…"). */
+  menu: soundNameSchema.nullable().default(null),
+  /** "This call may be recorded." */
+  recorded: soundNameSchema.nullable().default(null),
+  voicemail: soundNameSchema.nullable().default(null),
+  nobody: soundNameSchema.nullable().default(null),
+  hold: soundNameSchema.nullable().default(null),
+  thanks: soundNameSchema.nullable().default(null),
+  invalid: soundNameSchema.nullable().default(null),
+});
+export type PhonePrompts = z.output<typeof phonePromptsSchema>;
+
+/** Which phone system the server uses (PHONE_PROVIDER): Twilio, or the company's own FreePBX server. */
+export const PHONE_PROVIDERS = ["twilio", "freepbx"] as const;
+export const phoneProviderSchema = z.enum(PHONE_PROVIDERS);
+export type PhoneProvider = z.infer<typeof phoneProviderSchema>;
+
+/**
+ * When a number belongs to several platforms: MENU asks the caller to choose; RECOGNIZE picks the platform of the
+ * caller's customer record, and asks only when that does not settle it.
+ */
+export const NUMBER_PLATFORM_MODES = ["MENU", "RECOGNIZE"] as const;
+export const numberPlatformModeSchema = z.enum(NUMBER_PLATFORM_MODES);
+export type NumberPlatformMode = z.infer<typeof numberPlatformModeSchema>;
+
+/**
+ * A phone number of the workspace. Linked to one platform (calls and texts are about it), several (see
+ * NumberPlatformMode), or none (the main line). Outgoing calls and texts use the number of the customer's platform,
+ * else the default number.
+ */
+export const phoneNumberSchema = z.object({
+  id: z.string(),
+  number: z.string(),
+  label: z.string().nullable(),
+  isDefault: z.boolean(),
+  platformMode: numberPlatformModeSchema,
+  platforms: z.array(platformRefSchema),
+  /** FreePBX: the recording that lists the platforms (several platforms, MENU or unrecognised callers). */
+  platformPrompt: z.string().nullable().default(null),
+});
+export type PhoneNumber = z.infer<typeof phoneNumberSchema>;
+
+/** POST /settings/phone/numbers and PATCH /settings/phone/numbers/:id */
+export const phoneNumberInputSchema = z.object({
+  number: phoneSchema,
+  label: optionalText(80),
+  isDefault: z.boolean().default(false),
+  platformMode: numberPlatformModeSchema.default("MENU"),
+  platformIds: z.array(idSchema).max(9, ERROR_CODES.invalid).default([]),
+  platformPrompt: soundNameSchema.optional(),
+});
+export type PhoneNumberInput = z.input<typeof phoneNumberInputSchema>;
+
 export const phoneSettingsSchema = z.object({
-  /** Twilio's account and number are set on the server. */
+  provider: phoneProviderSchema.default("twilio"),
+  /** FreePBX: the server is set up (FREEPBX_* variables) and the CRM is connected to it now. */
+  pbx: z
+    .object({ configured: z.boolean(), connected: z.boolean(), app: z.string(), browserCalls: z.boolean() })
+    .nullable()
+    .default(null),
+  prompts: phonePromptsSchema.default({}),
+  /** The provider's account is set up on the server. */
   configured: z.boolean(),
+  /** The workspace's numbers; empty means the server's single number (TWILIO_PHONE_NUMBER) is the main line. */
+  numbers: z.array(phoneNumberSchema).default([]),
   companyNumber: z.string().nullable(),
   /** Rings when the caller is unknown, or when the customer's employee does not answer. */
   fallbackNumber: z.string().nullable(),
@@ -219,6 +298,8 @@ export const updatePhoneSettingsSchema = z.object({
   menu: phoneMenuSchema.optional(),
   /** Left out: unchanged. */
   recordCalls: z.boolean().optional(),
+  /** FreePBX recordings; left out: unchanged. */
+  prompts: phonePromptsSchema.optional(),
 });
 export type UpdatePhoneSettingsInput = z.input<typeof updatePhoneSettingsSchema>;
 
@@ -237,6 +318,8 @@ export const callSchema = z.object({
   durationSec: z.number().int().nullable(),
   customer: refSchema.nullable(),
   user: refSchema.nullable(),
+  /** The platform the call is about: the number's platform, or the one the caller chose. */
+  platform: platformRefSchema.nullable().default(null),
   notes: z.string().nullable(),
   startedAt: z.string(),
   endedAt: z.string().nullable(),
@@ -272,15 +355,21 @@ export type TransferCallInput = z.input<typeof transferCallSchema>;
 
 /** POST /calls: rings the employee's own phone, then connects the customer. */
 /** A call to a customer, or to any number typed on the keypad (linked to the customer with that number, if any). */
-export const startCallSchema = z.object({ customerId: idSchema.nullish(), to: phoneSchema });
+/** `platformId`: call from that platform's number (else the customer's platform, else the default number). */
+export const startCallSchema = z.object({ customerId: idSchema.nullish(), to: phoneSchema, platformId: idSchema.nullish() });
 export type StartCallInput = z.input<typeof startCallSchema>;
 
-/** GET /calls/browser: what the CRM needs to be a phone in the browser (Twilio Voice SDK). */
+/**
+ * GET /calls/browser: what the CRM needs to be a phone in the browser. Twilio: a Voice SDK token. FreePBX: the
+ * account's extension, signed in over WebSocket (SIP over WSS) with its password.
+ */
 export const browserPhoneSchema = z.object({
   enabled: z.boolean(),
+  provider: phoneProviderSchema.default("twilio"),
   identity: z.string().nullable(),
   token: z.string().nullable(),
   expiresAt: z.string().nullable(),
+  sip: z.object({ wssUrl: z.string(), domain: z.string(), extension: z.string(), password: z.string() }).nullable().default(null),
 });
 export type BrowserPhone = z.infer<typeof browserPhoneSchema>;
 
@@ -309,5 +398,5 @@ export type SmsListQuery = z.input<typeof smsListQuerySchema>;
 
 /** POST /sms */
 /** An SMS to a customer, or to any number typed on the keypad (linked to the customer with that number, if any). */
-export const sendSmsSchema = z.object({ customerId: idSchema.nullish(), to: phoneSchema, body: text(1600) });
+export const sendSmsSchema = z.object({ customerId: idSchema.nullish(), to: phoneSchema, body: text(1600), platformId: idSchema.nullish() });
 export type SendSmsInput = z.input<typeof sendSmsSchema>;

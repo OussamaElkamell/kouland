@@ -1,11 +1,17 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
+import type { Response } from "express";
 import { levelAllows, type AccessLevel, type EmployeeProfile, type EmployeeSummary } from "@kouland/contracts";
 import type { AuthUser } from "../auth/auth-user";
 
 /** HR access at this level (administrators always). */
 export function hasHr(user: AuthUser, level: AccessLevel): boolean {
   return user.role === "ADMIN" || levelAllows(user.access.HR, level);
+}
+
+/** Payroll access at this level: pay, bank and tax details, pay runs (administrators always). */
+export function hasPayroll(user: AuthUser, level: AccessLevel): boolean {
+  return user.role === "ADMIN" || levelAllows(user.access.PAYROLL, level);
 }
 
 export function bad(field: string, message: string, code = "invalid"): BadRequestException {
@@ -17,9 +23,13 @@ export const round2 = (value: number) => Math.round(value * 100) / 100;
 
 export const EMPLOYEE_SUMMARY_SELECT = {
   id: true,
+  employeeNumber: true,
   firstName: true,
   lastName: true,
+  preferredName: true,
   jobTitle: true,
+  workArrangement: true,
+  photo: { select: { updatedAt: true } },
   workEmail: true,
   employmentType: true,
   status: true,
@@ -31,6 +41,10 @@ export const EMPLOYEE_SUMMARY_SELECT = {
 
 export const EMPLOYEE_PROFILE_SELECT = {
   ...EMPLOYEE_SUMMARY_SELECT,
+  middleName: true,
+  schedule: { select: { id: true, name: true } },
+  taxCountry: true,
+  taxRegion: true,
   personalEmail: true,
   phone: true,
   endDate: true,
@@ -59,10 +73,14 @@ export const employeeRef = (e: { id: string; firstName: string; lastName: string
 export function toEmployeeSummary(row: SummaryRow): EmployeeSummary {
   return {
     id: row.id,
+    employeeNumber: row.employeeNumber,
     firstName: row.firstName,
     lastName: row.lastName,
+    preferredName: row.preferredName,
     name: fullName(row),
     jobTitle: row.jobTitle,
+    workArrangement: row.workArrangement,
+    hasPhoto: row.photo !== null,
     workEmail: row.workEmail,
     department: row.department,
     manager: row.manager ? employeeRef(row.manager) : null,
@@ -73,16 +91,21 @@ export function toEmployeeSummary(row: SummaryRow): EmployeeSummary {
   };
 }
 
-export function toEmployeeProfile(row: ProfileRow): EmployeeProfile {
+/** `showPay`: false hides the salary (people without Payroll access). */
+export function toEmployeeProfile(row: ProfileRow, showPay: boolean): EmployeeProfile {
   return {
     ...toEmployeeSummary(row),
+    middleName: row.middleName,
     personalEmail: row.personalEmail,
     phone: row.phone,
     endDate: row.endDate,
     dateOfBirth: row.dateOfBirth,
-    payType: row.payType,
-    payRate: decimal(row.payRate),
-    payFrequency: row.payFrequency,
+    schedule: row.schedule,
+    taxCountry: row.taxCountry,
+    taxRegion: row.taxRegion,
+    payType: showPay ? row.payType : null,
+    payRate: showPay ? decimal(row.payRate) : null,
+    payFrequency: showPay ? row.payFrequency : null,
     currency: row.currency,
     addressLine: row.addressLine,
     city: row.city,
@@ -112,7 +135,30 @@ export interface UploadedFileLike {
   buffer: Buffer;
 }
 
+/** Image types accepted for profile photos (and later attendance photos), checked by their first bytes. */
+const IMAGE_SIGNATURES: Record<string, (b: Buffer) => boolean> = {
+  "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  "image/png": (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  "image/webp": (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP",
+};
+
+/** The image's real type from its first bytes, or null when it is not a JPEG, PNG or WebP. */
+export function imageType(buffer: Buffer): string | null {
+  return Object.entries(IMAGE_SIGNATURES).find(([, matches]) => buffer.length > 12 && matches(buffer))?.[0] ?? null;
+}
+
 export function documentMatches(file: UploadedFileLike): boolean {
   const signature = SIGNATURES[file.mimetype];
   return Boolean(signature) && signature!.every((byte, i) => file.buffer[i] === byte);
+}
+
+/** Sends a stored file to the browser, never cached. */
+export function sendFile(res: Response, file: { fileName: string; mimeType: string; data: Buffer }, download: boolean): void {
+  const name = file.fileName.replace(/[\r\n"]/g, "");
+  res.setHeader("Content-Type", file.mimeType);
+  res.setHeader("Content-Length", String(file.data.length));
+  res.setHeader("Content-Disposition", `${download ? "attachment" : "inline"}; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.end(file.data);
 }

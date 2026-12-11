@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { CookieOptions, Request, Response } from "express";
 import { noAccess, PERMISSION_AREAS, type AccessMap } from "@kouland/contracts";
 import { PrismaService } from "../prisma/prisma.service";
-import type { AuthUser } from "./auth-user";
+import type { Account, AuthUser } from "./auth-user";
 
 export const SESSION_COOKIE = "kouland_session";
 const SESSION_DAYS = 14;
@@ -36,49 +36,96 @@ export class SessionService {
   ) {}
 
   /** Starts a session, sets the cookie and returns the signed-in account. */
-  async create(userId: string, userAgent: string | undefined, response: Response): Promise<AuthUser> {
+  async create(userId: string, userAgent: string | undefined, response: Response): Promise<Account> {
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
     await this.prisma.session.create({
       data: { tokenHash: hashToken(token), userId, expiresAt, userAgent: userAgent?.slice(0, 300) },
     });
     response.cookie(SESSION_COOKIE, token, { ...this.cookieOptions(response), expires: expiresAt });
-    const user = await this.resolveToken(token);
-    if (!user) throw new Error("New session could not be read back");
-    return user;
+    const account = await this.resolveToken(token);
+    if (!account) throw new Error("New session could not be read back");
+    return account;
   }
 
   /** The account behind the request's cookie, or null when there is none, it expired or the account is inactive. */
-  async resolve(request: Pick<Request, "headers">): Promise<AuthUser | null> {
+  async resolve(request: Pick<Request, "headers">): Promise<Account | null> {
     const token = readCookie(request.headers.cookie, SESSION_COOKIE);
     return token ? this.resolveToken(token) : null;
   }
 
-  private async resolveToken(token: string): Promise<AuthUser | null> {
-    const session = await this.prisma.session.findUnique({
-      where: { tokenHash: hashToken(token) },
-      include: { user: { include: { permissions: true, platforms: { select: { platformId: true } } } } },
-    });
+  private async resolveToken(token: string): Promise<Account | null> {
+    const session = await this.prisma.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
     if (!session || session.expiresAt <= new Date() || !session.user.isActive) return null;
 
     if (Date.now() - session.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
       await this.prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
     }
     const { user } = session;
-    const access: AccessMap = noAccess();
-    for (const permission of user.permissions) access[permission.area] = permission.level;
-    if (user.role === "ADMIN") for (const area of PERMISSION_AREAS) access[area] = "MANAGE";
     return {
       id: user.id,
       email: user.email,
       name: user.name,
-      role: user.role,
       locale: user.locale,
-      access,
-      allPlatforms: user.role === "ADMIN" || user.allPlatforms,
-      platformIds: user.platforms.map((platform) => platform.platformId),
+      isOwner: user.isOwner,
+      lastWorkspaceId: user.lastWorkspaceId,
       sessionId: session.id,
     };
+  }
+
+  /**
+   * The account in a workspace: `wanted` (the id or slug the browser tab sends), or without one the last workspace it
+   * used, else its first. Null when the account may not open that workspace (or any). Owners may open every
+   * workspace, as administrators.
+   */
+  async inWorkspace(account: Account, wanted?: string | null): Promise<AuthUser | null> {
+    const memberships = await this.prisma.workspaceMember.findMany({
+      where: { userId: account.id, isActive: true, workspace: { isArchived: false } },
+      include: { permissions: true, platforms: { select: { platformId: true } }, workspace: { select: { id: true, slug: true, createdAt: true } } },
+      orderBy: { workspace: { createdAt: "asc" } },
+    });
+    const matches = (id: string, slug: string, key: string | null | undefined) => key != null && (key === id || key === slug);
+    // A tab that names its workspace gets exactly that one or nothing, never another workspace's data.
+    const member = wanted
+      ? memberships.find((m) => matches(m.workspace.id, m.workspace.slug, wanted))
+      : (memberships.find((m) => m.workspace.id === account.lastWorkspaceId) ?? memberships[0]);
+
+    if (member) {
+      const access: AccessMap = noAccess();
+      for (const permission of member.permissions) access[permission.area] = permission.level;
+      const admin = member.role === "ADMIN" || account.isOwner;
+      if (admin) for (const area of PERMISSION_AREAS) access[area] = "MANAGE";
+      return {
+        ...account,
+        workspaceId: member.workspaceId,
+        memberId: member.id,
+        role: admin ? "ADMIN" : member.role,
+        access,
+        allPlatforms: admin || member.allPlatforms,
+        platformIds: member.platforms.map((platform) => platform.platformId),
+      };
+    }
+    if (!account.isOwner) return null;
+
+    // An owner opening a workspace they are not a member of, or with no membership at all.
+    const workspaces = await this.prisma.workspace.findMany({
+      where: { isArchived: false },
+      select: { id: true, slug: true, isPrimary: true },
+      orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+    });
+    const workspace = wanted
+      ? workspaces.find((w) => matches(w.id, w.slug, wanted))
+      : (workspaces.find((w) => w.id === account.lastWorkspaceId) ?? workspaces[0]);
+    if (!workspace) return null;
+    const access: AccessMap = noAccess();
+    for (const area of PERMISSION_AREAS) access[area] = "MANAGE";
+    return { ...account, workspaceId: workspace.id, memberId: null, role: "ADMIN", access, allPlatforms: true, platformIds: [] };
+  }
+
+  /** Remembers the workspace for the next new tab. */
+  async rememberWorkspace(user: AuthUser): Promise<void> {
+    if (user.lastWorkspaceId === user.workspaceId) return;
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastWorkspaceId: user.workspaceId } });
   }
 
   async destroy(sessionId: string, response: Response): Promise<void> {

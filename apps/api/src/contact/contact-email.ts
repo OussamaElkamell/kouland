@@ -11,9 +11,15 @@ export interface ContactEmail {
  * The email the company inbox receives for a website contact message. Replies go to the visitor (set by
  * the caller as reply-to). Inline styles only: email clients ignore <style> blocks and CSS variables.
  */
-export function buildContactEmail(message: CreateContactMessage, receivedAt: Date): ContactEmail {
-  const subject = `Website message from ${message.name}${message.subject ? `: ${message.subject}` : ""}`;
+export function buildContactEmail(
+  message: CreateContactMessage,
+  receivedAt: Date,
+  /** Which business and platform the message went to ("Other" when the visitor chose no platform). */
+  about?: { workspace: string; platform: string | null },
+): ContactEmail {
+  const subject = `${about ? `[${about.workspace}] ` : ""}Website message from ${message.name}${message.subject ? `: ${message.subject}` : ""}`;
   const rows: Array<[string, string | undefined]> = [
+    ...(about ? ([["Platform", about.platform ?? "Other"], ["Workspace", about.workspace]] as Array<[string, string]>) : []),
     ["Name", message.name],
     ["Email", message.email],
     ["Phone", message.phone],

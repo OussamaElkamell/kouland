@@ -1,10 +1,32 @@
 import { z } from "zod";
-import { amount, ERROR_CODES, idSchema, optionalDate, optionalEmail, optionalPhone, optionalText, pageQuery, refSchema, text } from "./common";
+import { amount, ERROR_CODES, idSchema, optionalAmount, optionalDate, optionalEmail, optionalPhone, optionalText, pageQuery, refSchema, text } from "./common";
 
 // ---- HR: Kouland's own employees (US): records, time off and payroll records ----
 
-export const EMPLOYMENT_TYPES_HR = ["FULL_TIME", "PART_TIME", "CONTRACTOR", "INTERN"] as const;
-export const EMPLOYEE_STATUSES = ["ACTIVE", "ON_LEAVE", "TERMINATED"] as const;
+export const EMPLOYMENT_TYPES_HR = ["FULL_TIME", "PART_TIME", "TEMPORARY", "CONTRACTOR", "INTERN"] as const;
+export const EMPLOYEE_STATUSES = ["ACTIVE", "ON_LEAVE", "SUSPENDED", "TERMINATED"] as const;
+export type EmployeeStatus = (typeof EMPLOYEE_STATUSES)[number];
+export const WORK_ARRANGEMENTS = ["OFFICE", "REMOTE", "HYBRID"] as const;
+export const PAYMENT_METHODS_HR = ["DIRECT_DEPOSIT", "CHECK", "CASH", "OTHER"] as const;
+export const FILING_STATUSES = ["SINGLE", "MARRIED_JOINTLY", "HEAD_OF_HOUSEHOLD"] as const;
+export const BANK_ACCOUNT_TYPES = ["CHECKING", "SAVINGS"] as const;
+export const EMPLOYMENT_EVENT_KINDS = ["HIRED", "JOB", "PAY", "STATUS"] as const;
+/** US states, DC and territories, for the payroll tax state. */
+export const US_STATES = [
+  "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME",
+  "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI",
+  "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "PR", "GU", "VI", "AS", "MP",
+] as const;
+/** ISO 3166-1 alpha-2 country codes; names come from the browser (Intl.DisplayNames). */
+export const COUNTRY_CODES = (
+  "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC " +
+  "CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD " +
+  "GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH " +
+  "KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW " +
+  "MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC " +
+  "SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY " +
+  "UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW"
+).split(" ");
 export const PAY_TYPES = ["SALARY", "HOURLY"] as const;
 export const PAY_FREQUENCIES = ["WEEKLY", "BIWEEKLY", "SEMIMONTHLY", "MONTHLY"] as const;
 export type PayFrequency = (typeof PAY_FREQUENCIES)[number];
@@ -37,10 +59,16 @@ export function weekdaysBetween(start: string, end: string): number {
 
 export const employeeSummarySchema = z.object({
   id: z.string(),
+  /** e.g. EMP-0001, given when the record is created and never changed. */
+  employeeNumber: z.string(),
   firstName: z.string(),
   lastName: z.string(),
+  /** The name they go by, when it differs from the legal first name. */
+  preferredName: z.string().nullable(),
   name: z.string(),
   jobTitle: z.string(),
+  workArrangement: z.enum(WORK_ARRANGEMENTS),
+  hasPhoto: z.boolean(),
   workEmail: z.string().nullable(),
   department: refSchema.nullable(),
   manager: refSchema.nullable(),
@@ -66,13 +94,19 @@ export type EmployeeDocument = z.infer<typeof employeeDocumentSchema>;
 
 /** What the employee and HR both see. */
 export const employeeProfileSchema = employeeSummarySchema.extend({
+  middleName: z.string().nullable(),
   personalEmail: z.string().nullable(),
   phone: z.string().nullable(),
   endDate: z.string().nullable(),
   dateOfBirth: z.string().nullable(),
-  payType: z.enum(PAY_TYPES),
-  payRate: z.number(),
-  payFrequency: z.enum(PAY_FREQUENCIES),
+  schedule: refSchema.nullable(),
+  /** Payroll tax jurisdiction: ISO country code and, in the US, the state code. */
+  taxCountry: z.string(),
+  taxRegion: z.string().nullable(),
+  /** Pay is null for people without Payroll access (the employee always sees their own). */
+  payType: z.enum(PAY_TYPES).nullable(),
+  payRate: z.number().nullable(),
+  payFrequency: z.enum(PAY_FREQUENCIES).nullable(),
   currency: z.string(),
   addressLine: z.string().nullable(),
   city: z.string().nullable(),
@@ -93,7 +127,7 @@ export const employeeDetailSchema = employeeProfileSchema.extend({
 });
 export type EmployeeDetail = z.infer<typeof employeeDetailSchema>;
 
-export const EMPLOYEE_VIEWS = ["current", "ACTIVE", "ON_LEAVE", "TERMINATED", "all"] as const;
+export const EMPLOYEE_VIEWS = ["current", "ACTIVE", "ON_LEAVE", "SUSPENDED", "TERMINATED", "all"] as const;
 export const employeeListQuerySchema = z.object({
   ...pageQuery,
   view: z.enum(EMPLOYEE_VIEWS).default("current"),
@@ -115,29 +149,202 @@ const selfFields = {
   emergencyRelation: optionalText(60),
 };
 
-/** POST /hr/employees and PUT /hr/employees/:id (HR). */
+const nullableId = idSchema.nullish().transform((v) => v ?? null);
+
+/** Country code (upper case), and the state when the country is the US. */
+function checkJurisdiction(value: { taxCountry: string; taxRegion: string | null }, ctx: z.RefinementCtx) {
+  if (!COUNTRY_CODES.includes(value.taxCountry)) ctx.addIssue({ code: "custom", path: ["taxCountry"], message: ERROR_CODES.invalid });
+  if (value.taxCountry === "US" && value.taxRegion !== null && !(US_STATES as readonly string[]).includes(value.taxRegion)) {
+    ctx.addIssue({ code: "custom", path: ["taxRegion"], message: ERROR_CODES.invalid });
+  }
+}
+
+/**
+ * POST /hr/employees and PUT /hr/employees/:id (HR). New records start Active; the status changes through
+ * POST /hr/employees/:id/status. Pay is only read on creation and only from someone with Payroll edit access; later
+ * changes go through POST /hr/employees/:id/pay so they are dated and kept.
+ */
 export const employeeInputSchema = z
   .object({
     firstName: text(80),
+    middleName: optionalText(80),
     lastName: text(80),
+    preferredName: optionalText(80),
     workEmail: optionalEmail,
     jobTitle: text(120),
-    departmentId: idSchema.nullish().transform((v) => v ?? null),
-    managerId: idSchema.nullish().transform((v) => v ?? null),
-    userId: idSchema.nullish().transform((v) => v ?? null),
+    departmentId: nullableId,
+    managerId: nullableId,
+    userId: nullableId,
+    scheduleId: nullableId,
     employmentType: z.enum(EMPLOYMENT_TYPES_HR).default("FULL_TIME"),
-    status: z.enum(EMPLOYEE_STATUSES).default("ACTIVE"),
+    workArrangement: z.enum(WORK_ARRANGEMENTS).default("OFFICE"),
     startDate: requiredDate,
-    endDate: optionalDate,
     dateOfBirth: optionalDate,
+    taxCountry: z.string().trim().toUpperCase().default("US"),
+    taxRegion: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .max(10, ERROR_CODES.tooLong)
+      .nullish()
+      .transform((v) => v || null),
     payType: z.enum(PAY_TYPES).default("SALARY"),
-    payRate: amount,
+    payRate: optionalAmount,
     payFrequency: z.enum(PAY_FREQUENCIES).default("BIWEEKLY"),
     notes: optionalText(5000),
     ...selfFields,
   })
-  .refine((value) => !value.endDate || value.endDate >= value.startDate, { path: ["endDate"], message: ERROR_CODES.date });
+  .superRefine(checkJurisdiction);
 export type EmployeeInput = z.input<typeof employeeInputSchema>;
+
+/** POST /hr/employees/:id/status: activate, put on leave, suspend or terminate. A reason is required except to activate. */
+export const statusChangeSchema = z
+  .object({ status: z.enum(EMPLOYEE_STATUSES), effectiveDate: requiredDate, reason: optionalText(1000) })
+  .refine((value) => value.status === "ACTIVE" || value.reason !== null, { path: ["reason"], message: ERROR_CODES.required });
+export type StatusChangeInput = z.input<typeof statusChangeSchema>;
+
+/** POST /hr/employees/:id/pay (Payroll edit): a raise, a change to hourly… kept in the history. */
+export const payChangeSchema = z.object({
+  payType: z.enum(PAY_TYPES),
+  payRate: amount,
+  payFrequency: z.enum(PAY_FREQUENCIES),
+  effectiveDate: requiredDate,
+  reason: optionalText(1000),
+});
+export type PayChangeInput = z.input<typeof payChangeSchema>;
+
+export const employmentChangeSchema = z.object({ field: z.string(), from: z.string().nullable(), to: z.string().nullable() });
+export type EmploymentChange = z.infer<typeof employmentChangeSchema>;
+
+/** GET /hr/employees/:id/history: newest first. Pay changes only appear with Payroll access. */
+export const employmentEventSchema = z.object({
+  id: z.string(),
+  kind: z.enum(EMPLOYMENT_EVENT_KINDS),
+  effectiveDate: z.string(),
+  changes: z.array(employmentChangeSchema),
+  reason: z.string().nullable(),
+  createdBy: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type EmploymentEvent = z.infer<typeof employmentEventSchema>;
+
+// ---- Pay details (Payroll access) ----
+
+/** GET /hr/employees/:id/pay-details. The bank account is never sent back in full here. */
+export const payDetailsSchema = z.object({
+  paymentMethod: z.enum(PAYMENT_METHODS_HR),
+  bankName: z.string().nullable(),
+  bankAccountType: z.enum(BANK_ACCOUNT_TYPES).nullable(),
+  /** Last four digits of the account, or null when no account is saved. */
+  bankLast4: z.string().nullable(),
+  filingStatus: z.enum(FILING_STATUSES),
+  multipleJobs: z.boolean(),
+  dependentsAmount: z.number(),
+  otherIncome: z.number(),
+  deductionsAmount: z.number(),
+  extraWithholding: z.number(),
+  exempt: z.boolean(),
+  regionAllowances: z.number().int(),
+  regionExtra: z.number(),
+  updatedAt: z.string().nullable(),
+});
+export type PayDetails = z.infer<typeof payDetailsSchema>;
+
+const digits = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
+    .refine((v) => new RegExp(`^[A-Z0-9]{${min},${max}}$`).test(v), ERROR_CODES.invalid);
+
+/** The bank account in full (POST /hr/employees/:id/pay-details/bank, Payroll edit; each look is recorded). */
+export const bankAccountSchema = z.object({
+  accountHolder: text(120),
+  /** US routing number (9 digits), or the bank code / SWIFT abroad. */
+  routingNumber: digits(4, 34),
+  /** Account number, or IBAN abroad. */
+  accountNumber: digits(4, 34),
+});
+export type BankAccount = z.output<typeof bankAccountSchema>;
+
+/** PUT /hr/employees/:id/pay-details (Payroll edit). `bank`: left out keeps the saved account; null removes it. */
+export const payDetailsInputSchema = z.object({
+  paymentMethod: z.enum(PAYMENT_METHODS_HR).default("DIRECT_DEPOSIT"),
+  bankName: optionalText(120),
+  bankAccountType: z
+    .enum(BANK_ACCOUNT_TYPES)
+    .nullish()
+    .transform((v) => v ?? null),
+  bank: bankAccountSchema.nullable().optional(),
+  filingStatus: z.enum(FILING_STATUSES).default("SINGLE"),
+  multipleJobs: z.boolean().default(false),
+  dependentsAmount: amount.default(0),
+  otherIncome: amount.default(0),
+  deductionsAmount: amount.default(0),
+  extraWithholding: amount.default(0),
+  exempt: z.boolean().default(false),
+  regionAllowances: z.coerce.number().int().min(0, ERROR_CODES.invalid).max(99, ERROR_CODES.invalid).default(0),
+  regionExtra: amount.default(0),
+});
+export type PayDetailsInput = z.input<typeof payDetailsInputSchema>;
+
+// ---- Work schedules and HR settings ----
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const scheduleDaySchema = z
+  .object({
+    /** 1 = Monday … 7 = Sunday. */
+    day: z.coerce.number().int().min(1).max(7),
+    start: z.string().regex(TIME, ERROR_CODES.invalid),
+    end: z.string().regex(TIME, ERROR_CODES.invalid),
+  })
+  .refine((value) => value.end !== value.start, { path: ["end"], message: ERROR_CODES.invalid });
+export type ScheduleDay = z.infer<typeof scheduleDaySchema>;
+
+/** Minutes worked in a schedule day; an end before the start runs past midnight. */
+export function scheduleDayMinutes(day: Pick<ScheduleDay, "start" | "end">): number {
+  const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const minutes = toMinutes(day.end) - toMinutes(day.start);
+  return minutes > 0 ? minutes : minutes + 24 * 60;
+}
+
+export const workScheduleSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  timeZone: z.string().nullable(),
+  days: z.array(scheduleDaySchema),
+  graceMinutes: z.number().int(),
+  isActive: z.boolean(),
+  employeeCount: z.number().int(),
+});
+export type WorkSchedule = z.infer<typeof workScheduleSchema>;
+
+export const workScheduleInputSchema = z.object({
+  name: text(80),
+  timeZone: optionalText(60),
+  days: z
+    .array(scheduleDaySchema)
+    .max(7)
+    .refine((days) => new Set(days.map((d) => d.day)).size === days.length, ERROR_CODES.invalid),
+  graceMinutes: z.coerce.number().int().min(0, ERROR_CODES.invalid).max(240, ERROR_CODES.invalid).default(5),
+  isActive: z.boolean().default(true),
+});
+export type WorkScheduleInput = z.input<typeof workScheduleInputSchema>;
+
+/** GET/PUT /hr/settings. The prefix only applies to new employees; existing numbers never change. */
+export const hrSettingsSchema = z.object({
+  employeeNumberPrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9-]{0,10}$/, ERROR_CODES.invalid)
+    .default("EMP-"),
+});
+export type HrSettings = z.output<typeof hrSettingsSchema>;
+export type HrSettingsInput = z.input<typeof hrSettingsSchema>;
+
+export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 /** PATCH /hr/me (the employee). */
 export const selfUpdateSchema = z.object(selfFields);
@@ -312,6 +519,8 @@ export const myHrSchema = z.object({
   payslips: z.array(payslipSchema.omit({ lines: true }).extend({ lines: z.array(payslipLineSchema) })),
   /** Requests waiting for the person as a manager. */
   teamRequests: z.array(leaveRequestSchema),
+  /** People the person manages (directly or through others) and, for a department head, the department. */
+  team: z.array(employeeSummarySchema).default([]),
   leaveTypes: z.array(leaveTypeSchema),
 });
 export type MyHr = z.infer<typeof myHrSchema>;
@@ -319,6 +528,7 @@ export type MyHr = z.infer<typeof myHrSchema>;
 export const employeeOptionsSchema = z.object({
   employees: z.array(refSchema),
   departments: z.array(refSchema),
+  schedules: z.array(refSchema).default([]),
   /** CRM accounts not yet linked to an employee. */
   accounts: z.array(refSchema.extend({ email: z.string() })),
 });

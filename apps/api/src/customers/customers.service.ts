@@ -22,6 +22,7 @@ import { notFound } from "../common/prisma-errors";
 import { PrismaService } from "../prisma/prisma.service";
 import { ACTIVITY_SELECT, ActivityService, toActivity } from "./activity.service";
 import { CustomerAccess, customerScopeWhere } from "./customer-access";
+import { currentWorkspaceId } from "../workspace/context";
 
 const PLATFORM_REF = { select: { platform: { select: { id: true, name: true, slug: true, color: true, logoUrl: true } } } } as const;
 const CONTACT_SELECT = { id: true, firstName: true, lastName: true, jobTitle: true, email: true, phone: true, isPrimary: true } as const;
@@ -139,7 +140,7 @@ export class CustomersService {
   /** Creates a customer inside a transaction; also used when a prospect is registered with an opportunity. */
   async createWith(tx: Prisma.TransactionClient, user: AuthUser, fields: CustomerFields, platformIds: string[]): Promise<{ id: string }> {
     const customer = await tx.customer.create({
-      data: {
+      data: { workspaceId: currentWorkspaceId(),
         ...fields,
         displayName: customerDisplayName(fields),
         createdById: user.id,
@@ -238,7 +239,7 @@ export class CustomersService {
     const customer = await this.access.visibleCustomer(user, customerId);
     return this.prisma.$transaction(async (tx) => {
       if (input.isPrimary) await tx.contact.updateMany({ where: { customerId }, data: { isPrimary: false } });
-      const contact = await tx.contact.create({ data: { ...input, customerId }, select: CONTACT_SELECT });
+      const contact = await tx.contact.create({ data: { workspaceId: currentWorkspaceId(), ...input, customerId }, select: CONTACT_SELECT });
       const name = [contact.firstName, contact.lastName].filter(Boolean).join(" ");
       await this.activity.record({ customerId: customer.id, type: "CONTACT_ADDED", userId: user.id, data: { name } }, tx);
       return contact;

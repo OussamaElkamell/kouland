@@ -22,8 +22,8 @@ export default function PayrollPage() {
   const runs = useLoad(() => api.hr.payRuns(), []);
   const [creating, setCreating] = useState(false);
 
-  if (!can("HR", "VIEW")) return <ErrorNotice message={t("noAccess")} />;
-  const add = can("HR", "EDIT") && (
+  if (!can("PAYROLL", "VIEW")) return <ErrorNotice message={t("noAccess")} />;
+  const add = can("PAYROLL", "EDIT") && (
     <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
       <Icon name="plus" className="h-4 w-4" />
       {t("newPayRun")}

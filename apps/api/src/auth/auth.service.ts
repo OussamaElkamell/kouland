@@ -1,10 +1,13 @@
-import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
+import type { Response } from "express";
+import { enterWorkspace } from "../workspace/context";
 import { crmLocaleSchema, type ApiErrorBody, type ChangePassword, type SessionUser, type UpdateProfileInput } from "@kouland/contracts";
 import { PlatformsService } from "../platforms/platforms.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { platformScope, type AuthUser } from "./auth-user";
+import { platformScope, type Account, type AuthUser } from "./auth-user";
 import { dummyPasswordHash, hashPassword, verifyPassword } from "./password";
 import { SessionService } from "./session.service";
+import { currentWorkspace, openableWorkspaces } from "../workspace/workspace-views";
 
 @Injectable()
 export class AuthService {
@@ -23,7 +26,21 @@ export class AuthService {
     return { id: user.id };
   }
 
-  /** The signed-in account with the active platforms it may work in. */
+  /**
+   * After signing in (password or link): the account in the tab's workspace, or its last one. An account that may
+   * open no workspace is signed out again.
+   */
+  async signedIn(account: Account, wanted: string | null, response: Response): Promise<SessionUser> {
+    const user = (wanted ? await this.sessions.inWorkspace(account, wanted) : null) ?? (await this.sessions.inWorkspace(account, null));
+    if (!user) {
+      await this.sessions.destroy(account.sessionId, response);
+      throw new ForbiddenException("You do not have access to any workspace.");
+    }
+    enterWorkspace(user.workspaceId);
+    return this.me(user);
+  }
+
+  /** The signed-in account in its workspace, with the platforms it may work on and every workspace it can open. */
   async me(user: AuthUser): Promise<SessionUser> {
     const scope = platformScope(user);
     const rows = await this.prisma.platform.findMany({
@@ -34,7 +51,12 @@ export class AuthService {
     // The sidebar shows these: start looking for missing logos now rather than when someone opens the settings.
     this.platformsService.refreshStaleLogos(rows);
     const platforms = rows.map(({ websiteUrl: _website, logoCheckedAt: _checked, ...platform }) => platform);
-    const account = await this.prisma.user.findUnique({ where: { id: user.id }, select: { phone: true, employee: { select: { id: true } } } });
+    const [account, employee, workspace, workspaces] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: user.id }, select: { phone: true } }),
+      this.prisma.employee.findFirst({ where: { userId: user.id }, select: { id: true } }),
+      this.prisma.workspace.findUniqueOrThrow({ where: { id: user.workspaceId } }),
+      openableWorkspaces(this.prisma, user),
+    ]);
     return {
       id: user.id,
       email: user.email,
@@ -45,7 +67,10 @@ export class AuthService {
       access: user.access,
       allPlatforms: user.allPlatforms,
       platforms,
-      employeeId: account?.employee?.id ?? null,
+      employeeId: employee?.id ?? null,
+      isOwner: user.isOwner,
+      workspace: currentWorkspace(workspace),
+      workspaces,
     };
   }
 

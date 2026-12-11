@@ -25,6 +25,9 @@ import { decryptSecret, encryptSecret, safeEqual, sign } from "../common/secrets
 import { publicApiUrl } from "../common/urls";
 import { PrismaService } from "../prisma/prisma.service";
 import { GoogleMail, MailboxAuthError, MicrosoftMail, type MailProvider, type RawSummary } from "./providers";
+import { currentWorkspaceId } from "../workspace/context";
+import { runInWorkspace, runUnscoped } from "../workspace/context";
+import { workspaceMembers } from "../workspace/members";
 
 const STATE_TTL_MS = 10 * 60_000;
 const PAGE_SIZE = 25;
@@ -93,7 +96,7 @@ export class EmailService {
     const provider = this.provider(slug);
     if (query.shared && provider.id !== "MICROSOFT") throw new BadRequestException("Shared mailboxes are only for Microsoft 365.");
     const payload = Buffer.from(
-      JSON.stringify({ u: user.id, p: provider.id, n: randomBytes(8).toString("hex"), e: Date.now() + STATE_TTL_MS, name: query.name ?? null, shared: query.shared ?? null, inbox: query.inbox ?? null }),
+      JSON.stringify({ u: user.id, w: user.workspaceId, p: provider.id, n: randomBytes(8).toString("hex"), e: Date.now() + STATE_TTL_MS, name: query.name ?? null, shared: query.shared ?? null, inbox: query.inbox ?? null }),
     ).toString("base64url");
     return provider.authorizeUrl(`${payload}.${sign(payload)}`, this.redirectUri(provider.id));
   }
@@ -103,8 +106,8 @@ export class EmailService {
     const provider = this.provider(slug);
     const [payload, signature] = (state ?? "").split(".");
     if (!payload || !signature || !safeEqual(signature, sign(payload))) throw new BadRequestException("Invalid sign-in state.");
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { u: string; p: string; e: number; name: string | null; shared: string | null; inbox: string | null };
-    if (data.u !== user.id || data.p !== provider.id || data.e < Date.now()) throw new BadRequestException("This sign-in link expired. Try again.");
+    const data = readState(state);
+    if (data.u !== user.id || data.w !== user.workspaceId || data.p !== provider.id || data.e < Date.now()) throw new BadRequestException("This sign-in link expired. Try again.");
     if (!code) throw new BadRequestException("The inbox was not connected.");
 
     const tokens = await provider.exchange(code, this.redirectUri(provider.id));
@@ -132,17 +135,23 @@ export class EmailService {
       await this.prisma.emailInbox.update({ where: { id: data.inbox }, data: secrets });
       return;
     }
-    await this.prisma.emailInbox.upsert({
-      where: { address },
-      create: { name: data.name || address.split("@")[0]!, address, provider: provider.id, syncedUntil: new Date(Date.now() - BACKFILL_MS), ...secrets },
-      update: { provider: provider.id, ...(data.name ? { name: data.name } : {}), ...secrets },
-    });
+    try {
+      await this.prisma.emailInbox.upsert({
+        where: { address },
+        create: { workspaceId: currentWorkspaceId(), name: data.name || address.split("@")[0]!, address, provider: provider.id, syncedUntil: new Date(Date.now() - BACKFILL_MS), ...secrets },
+        update: { provider: provider.id, ...(data.name ? { name: data.name } : {}), ...secrets },
+      });
+    } catch (error) {
+      // The extension limits the lookup to this workspace, so an address taken elsewhere fails on create.
+      if (isUniqueViolation(error, "address")) throw new BadRequestException(`${address} is already connected in another workspace.`);
+      throw error;
+    }
   }
 
   async updateInbox(id: string, input: z.output<typeof updateInboxSchema>): Promise<void> {
     const userIds = [...new Set(input.userIds)];
     const departmentIds = [...new Set(input.departmentIds)];
-    if (userIds.length && (await this.prisma.user.count({ where: { id: { in: userIds } } })) !== userIds.length) throw bad("userIds", "One of the accounts does not exist.");
+    if (userIds.length && (await this.prisma.user.count({ where: { id: { in: userIds }, ...workspaceMembers() } })) !== userIds.length) throw bad("userIds", "One of the accounts does not exist.");
     if (departmentIds.length && (await this.prisma.department.count({ where: { id: { in: departmentIds } } })) !== departmentIds.length) throw bad("departmentIds", "One of the departments does not exist.");
     await this.prisma.$transaction(async (tx) => {
       const found = await tx.emailInbox.updateMany({ where: { id }, data: { name: input.name } });
@@ -403,7 +412,7 @@ export class EmailService {
 
   private async addToHistory(customerId: string, inbox: EmailInbox, message: RawSummary, date: Date): Promise<string> {
     const row = await this.prisma.activity.create({
-      data: {
+      data: { workspaceId: currentWorkspaceId(),
         customerId,
         type: message.outgoing ? "EMAIL_SENT" : "EMAIL_RECEIVED",
         createdAt: date,
@@ -420,15 +429,36 @@ export class EmailService {
     return row.id;
   }
 
+  /** Every workspace's inboxes, each synced inside its own workspace. */
   async syncAll(): Promise<void> {
-    const inboxes = await this.prisma.emailInbox.findMany({ where: { needsReconnect: false } });
+    const inboxes = await runUnscoped(() => this.prisma.emailInbox.findMany({ where: { needsReconnect: false, workspace: { isArchived: false } } }));
     for (const inbox of inboxes) {
       try {
-        await this.syncInbox(inbox);
+        await runInWorkspace(inbox.workspaceId, () => this.syncInbox(inbox));
       } catch (error) {
         this.logger.warn(`Email sync for ${inbox.address} failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
+  }
+}
+
+interface SignInState {
+  u: string;
+  w: string;
+  p: string;
+  e: number;
+  name: string | null;
+  shared: string | null;
+  inbox: string | null;
+}
+
+/** The sign-in state's content (checked against its signature by the caller). */
+export function readState(state: string | undefined): SignInState {
+  const [payload] = (state ?? "").split(".");
+  try {
+    return JSON.parse(Buffer.from(payload ?? "", "base64url").toString("utf8")) as SignInState;
+  } catch {
+    throw new BadRequestException("Invalid sign-in state.");
   }
 }
 

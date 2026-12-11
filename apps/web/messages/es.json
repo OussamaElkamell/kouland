@@ -523,8 +523,6 @@
       "email": "Correo electrónico",
       "emailHint": "Use el correo que nos dio como cliente, para que encontremos su cuenta.",
       "phone": "Teléfono",
-      "platform": "¿Qué servicio?",
-      "platformUnsure": "No estoy seguro",
       "subject": "Asunto",
       "description": "¿Qué está pasando?",
       "descriptionHint": "Lo que ve, desde cuándo y lo que ya intentó.",
@@ -535,7 +533,6 @@
         "name": "Escriba su nombre (al menos 2 caracteres).",
         "email": "Escriba un correo electrónico válido.",
         "phone": "Este número de teléfono es demasiado largo.",
-        "platformId": "Elija un servicio de la lista.",
         "subject": "Dé un asunto breve a su solicitud.",
         "description": "Cuéntenos un poco más (al menos 10 caracteres).",
         "tooMany": "Demasiadas solicitudes. Espere un minuto y vuelva a intentarlo.",
@@ -549,5 +546,11 @@
         "again": "Reportar otro problema"
       }
     }
+  },
+  "websitePlatform": {
+    "label": "¿Sobre qué plataforma es?",
+    "choose": "Elige una plataforma",
+    "other": "Otra / no estoy seguro",
+    "error": "Elige una plataforma, u Otra."
   }
 }

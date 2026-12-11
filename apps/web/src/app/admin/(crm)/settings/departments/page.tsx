@@ -6,10 +6,10 @@ import type { Department } from "@kouland/contracts";
 import { Field, Icon, Input, Textarea } from "@kouland/ui";
 import { useLoad, useSubmit } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
-import { Badge, ErrorNotice, FormError, LoadingRows, Modal, PageHeader } from "@/admin/ui";
+import { Badge, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select } from "@/admin/ui";
 import { api } from "@/lib/api";
 
-const EMPTY = { name: "", description: "", sortOrder: "0", isActive: true };
+const EMPTY = { name: "", description: "", sortOrder: "0", isActive: true, headId: "" };
 
 /** Administrators manage the departments tickets are assigned to. */
 export default function DepartmentSettingsPage() {
@@ -17,6 +17,8 @@ export default function DepartmentSettingsPage() {
   const tc = useTranslations("common");
   const { isAdmin } = useCan();
   const departments = useLoad(() => api.departments.list(true), []);
+  // Employees who can head a department (administrators always have HR access).
+  const employees = useLoad(() => api.hr.employeeOptions(), []);
   const form = useSubmit();
   const [editing, setEditing] = useState<Department | "new" | null>(null);
   const [values, setValues] = useState(EMPTY);
@@ -27,14 +29,14 @@ export default function DepartmentSettingsPage() {
     setValues(
       department === "new"
         ? { ...EMPTY, sortOrder: String((departments.data?.length ?? 0) * 10) }
-        : { name: department.name, description: department.description ?? "", sortOrder: String(department.sortOrder), isActive: department.isActive },
+        : { name: department.name, description: department.description ?? "", sortOrder: String(department.sortOrder), isActive: department.isActive, headId: department.head?.id ?? "" },
     );
     setEditing(department);
   }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const input = { ...values, sortOrder: Number(values.sortOrder) || 0 };
+    const input = { ...values, sortOrder: Number(values.sortOrder) || 0, headId: values.headId || null };
     const saved = await form.submit(() => (editing === "new" ? api.departments.create(input) : api.departments.update((editing as Department).id, input)));
     if (saved) {
       setEditing(null);
@@ -80,6 +82,7 @@ export default function DepartmentSettingsPage() {
                   </p>
                   <p className="text-xs text-text-muted">
                     {department.description ? `${department.description} · ` : ""}
+                    {department.head ? `${t("headValue", { name: department.head.name })} · ` : ""}
                     {t("openTickets", { count: department.openTickets })}
                   </p>
                 </div>
@@ -120,6 +123,16 @@ export default function DepartmentSettingsPage() {
           </Field>
           <Field htmlFor="department-description" label={t("description")} optionalLabel={tc("optional")}>
             <Textarea id="department-description" rows={2} value={values.description} onChange={(e) => setValues({ ...values, description: e.target.value })} />
+          </Field>
+          <Field htmlFor="department-head" label={t("head")} optionalLabel={tc("optional")} hint={t("headHint")} error={form.errorFor("headId")}>
+            <Select id="department-head" value={values.headId} onChange={(v) => setValues({ ...values, headId: v })}>
+              <option value="">{t("noHead")}</option>
+              {(employees.data?.employees ?? []).map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field htmlFor="department-order" label={t("sortOrder")}>
             <Input id="department-order" type="number" min={0} value={values.sortOrder} onChange={(e) => setValues({ ...values, sortOrder: e.target.value })} />

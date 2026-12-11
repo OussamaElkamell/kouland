@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Header, HttpCode, Logger, Module, Param, Patch, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Header, HttpCode, Logger, Module, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { Readable } from "node:stream";
 import { SkipThrottle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
@@ -10,6 +10,8 @@ import {
   transferCallSchema,
   updateCallSchema,
   updatePhoneSettingsSchema,
+  phoneNumberInputSchema,
+  type PhoneNumber,
   type BrowserPhone,
   type Call,
   type Page,
@@ -24,7 +26,10 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { publicApiUrl } from "../common/urls";
 import { CustomersModule } from "../customers/customers.module";
 import { PhoneService, type TwilioParams } from "./phone.service";
-import { twilioConfig, validTwilioRequest } from "./twilio";
+import { PhoneWorkspaceGuard } from "./phone-workspace.guard";
+import { FreePbxService } from "./freepbx/freepbx.service";
+import { PhoneNumbersService } from "./phone-numbers.service";
+import { twilioAccount, validTwilioRequest } from "./twilio";
 
 /**
  * Public: Twilio's webhooks for the company number. Each request must carry a valid X-Twilio-Signature (made with
@@ -32,13 +37,14 @@ import { twilioConfig, validTwilioRequest } from "./twilio";
  */
 @Controller("twilio")
 @SkipThrottle()
+@UseGuards(PhoneWorkspaceGuard)
 export class TwilioWebhookController {
   private readonly logger = new Logger(TwilioWebhookController.name);
 
   constructor(private readonly phone: PhoneService) {}
 
   private verified(req: Request): TwilioParams {
-    const config = twilioConfig();
+    const config = twilioAccount();
     const params = Object.fromEntries(Object.entries((req.body ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(v)]));
     const url = `${publicApiUrl()}${req.originalUrl}`;
     if (!config || !validTwilioRequest(config.authToken, url, params, req.header("x-twilio-signature"))) {
@@ -68,6 +74,14 @@ export class TwilioWebhookController {
   @Header("Content-Type", "text/xml")
   voiceMenu(@Req() req: Request, @Query("call") call: string, @Query("try") attempt: string): Promise<string> {
     return this.phone.menuChoice(call, Number(attempt) || 0, this.verified(req));
+  }
+
+  /** The platform menu (a number of several platforms): the key the caller pressed (or none). */
+  @Post("voice/platform")
+  @HttpCode(200)
+  @Header("Content-Type", "text/xml")
+  voicePlatform(@Req() req: Request, @Query("call") call: string, @Query("try") attempt: string): Promise<string> {
+    return this.phone.platformChoice(call, Number(attempt) || 0, this.verified(req));
   }
 
   /** The caller finished their voicemail and is still on the line. */
@@ -208,10 +222,10 @@ export class CallsController {
     return this.phone.listCalls(user, query);
   }
 
-  /** The browser phone: a Twilio Voice token for the signed-in person, or `enabled: false`. */
+  /** The browser phone: a Twilio Voice token or the person's PBX extension, or `enabled: false`. */
   @Get("browser")
   @RequireAccess("PHONE", "VIEW")
-  browserPhone(@CurrentUser() user: AuthUser): BrowserPhone {
+  browserPhone(@CurrentUser() user: AuthUser): Promise<BrowserPhone> {
     return this.phone.browserPhone(user);
   }
 
@@ -265,7 +279,8 @@ export class CallsController {
 }
 
 function streamAudio(audio: globalThis.Response, res: Response): void {
-  res.setHeader("Content-Type", "audio/mpeg");
+  // MP3 from Twilio, WAV from the PBX.
+  res.setHeader("Content-Type", audio.headers.get("content-type")?.startsWith("audio/") ? audio.headers.get("content-type")! : "audio/mpeg");
   res.setHeader("Cache-Control", "private, max-age=3600");
   const length = audio.headers.get("content-length");
   if (length) res.setHeader("Content-Length", length);
@@ -294,7 +309,10 @@ export class SmsController {
 @Crm()
 @AdminOnly()
 export class PhoneSettingsController {
-  constructor(private readonly phone: PhoneService) {}
+  constructor(
+    private readonly phone: PhoneService,
+    private readonly numbers: PhoneNumbersService,
+  ) {}
 
   @Get()
   get(): Promise<PhoneSettings> {
@@ -305,11 +323,28 @@ export class PhoneSettingsController {
   update(@Body(new ZodValidationPipe(updatePhoneSettingsSchema)) body: z.output<typeof updatePhoneSettingsSchema>): Promise<PhoneSettings> {
     return this.phone.updateSettings(body);
   }
+
+  /** The workspace's numbers, each for no platform (the main line), one, or several. */
+  @Post("numbers")
+  createNumber(@Body(new ZodValidationPipe(phoneNumberInputSchema)) body: z.output<typeof phoneNumberInputSchema>): Promise<PhoneNumber> {
+    return this.numbers.create(body);
+  }
+
+  @Patch("numbers/:id")
+  updateNumber(@Param("id") id: string, @Body(new ZodValidationPipe(phoneNumberInputSchema)) body: z.output<typeof phoneNumberInputSchema>): Promise<PhoneNumber> {
+    return this.numbers.update(id, body);
+  }
+
+  @Delete("numbers/:id")
+  @HttpCode(204)
+  removeNumber(@Param("id") id: string): Promise<void> {
+    return this.numbers.remove(id);
+  }
 }
 
 @Module({
   imports: [CustomersModule],
   controllers: [TwilioWebhookController, CallsController, SmsController, PhoneSettingsController],
-  providers: [PhoneService],
+  providers: [PhoneService, PhoneNumbersService, PhoneWorkspaceGuard, FreePbxService],
 })
 export class PhoneModule {}

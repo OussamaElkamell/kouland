@@ -7,6 +7,17 @@ import {
   documentInputSchema,
   employeeInputSchema,
   employeeListQuerySchema,
+  hrSettingsSchema,
+  payChangeSchema,
+  payDetailsInputSchema,
+  PHOTO_MAX_BYTES,
+  statusChangeSchema,
+  workScheduleInputSchema,
+  type BankAccount,
+  type EmploymentEvent,
+  type HrSettings,
+  type PayDetails,
+  type WorkSchedule,
   leaveDecisionSchema,
   leaveListQuerySchema,
   leaveRequestInputSchema,
@@ -32,21 +43,13 @@ import type { z } from "zod";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { Crm, RequireAccess } from "../auth/crm.guard";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
+import { AttendanceController, MyAttendanceController } from "./attendance.controller";
+import { AttendanceService } from "./attendance.service";
 import { EmployeesService } from "./employees.service";
-import type { UploadedFileLike } from "./hr-common";
+import { sendFile, type UploadedFileLike } from "./hr-common";
+import { HrSettingsService } from "./hr-settings.service";
 import { LeaveService } from "./leave.service";
 import { PayrollService } from "./payroll.service";
-
-/** Sends a stored file to the browser, never cached. */
-function sendFile(res: Response, file: { fileName: string; mimeType: string; data: Buffer }, download: boolean): void {
-  const name = file.fileName.replace(/[\r\n"]/g, "");
-  res.setHeader("Content-Type", file.mimeType);
-  res.setHeader("Content-Length", String(file.data.length));
-  res.setHeader("Content-Disposition", `${download ? "attachment" : "inline"}; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`);
-  res.setHeader("Cache-Control", "private, no-store");
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.end(file.data);
-}
 
 /** Employee records and documents (HR access). */
 @Controller("hr/employees")
@@ -72,20 +75,80 @@ export class EmployeesController {
 
   @Get(":id")
   @RequireAccess("HR", "VIEW")
-  get(@Param("id") id: string): Promise<EmployeeDetail> {
-    return this.employees.get(id);
+  get(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<EmployeeDetail> {
+    return this.employees.get(user, id);
   }
 
   @Post()
   @RequireAccess("HR", "EDIT")
-  create(@Body(new ZodValidationPipe(employeeInputSchema)) body: z.output<typeof employeeInputSchema>): Promise<EmployeeDetail> {
-    return this.employees.create(body);
+  create(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(employeeInputSchema)) body: z.output<typeof employeeInputSchema>): Promise<EmployeeDetail> {
+    return this.employees.create(user, body);
   }
 
   @Put(":id")
   @RequireAccess("HR", "EDIT")
-  update(@Param("id") id: string, @Body(new ZodValidationPipe(employeeInputSchema)) body: z.output<typeof employeeInputSchema>): Promise<EmployeeDetail> {
-    return this.employees.update(id, body);
+  update(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(employeeInputSchema)) body: z.output<typeof employeeInputSchema>): Promise<EmployeeDetail> {
+    return this.employees.update(user, id, body);
+  }
+
+  @Post(":id/status")
+  @RequireAccess("HR", "EDIT")
+  changeStatus(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(statusChangeSchema)) body: z.output<typeof statusChangeSchema>): Promise<EmployeeDetail> {
+    return this.employees.changeStatus(user, id, body);
+  }
+
+  @Post(":id/pay")
+  @RequireAccess("PAYROLL", "EDIT")
+  changePay(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(payChangeSchema)) body: z.output<typeof payChangeSchema>): Promise<EmployeeDetail> {
+    return this.employees.changePay(user, id, body);
+  }
+
+  @Get(":id/history")
+  @RequireAccess("HR", "VIEW")
+  history(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<EmploymentEvent[]> {
+    return this.employees.history(user, id);
+  }
+
+  @Get(":id/pay-details")
+  @RequireAccess("PAYROLL", "VIEW")
+  payDetails(@Param("id") id: string): Promise<PayDetails> {
+    return this.employees.payDetails(id);
+  }
+
+  @Put(":id/pay-details")
+  @RequireAccess("PAYROLL", "EDIT")
+  updatePayDetails(@CurrentUser() user: AuthUser, @Param("id") id: string, @Body(new ZodValidationPipe(payDetailsInputSchema)) body: z.output<typeof payDetailsInputSchema>): Promise<PayDetails> {
+    return this.employees.updatePayDetails(user, id, body);
+  }
+
+  /** POST, not GET: each look at the full account is recorded and must never be cached or prefetched. */
+  @Post(":id/pay-details/bank")
+  @HttpCode(200)
+  @RequireAccess("PAYROLL", "EDIT")
+  revealBank(@CurrentUser() user: AuthUser, @Param("id") id: string, @Res({ passthrough: true }) res: Response): Promise<BankAccount> {
+    res.setHeader("Cache-Control", "private, no-store");
+    return this.employees.revealBank(user, id);
+  }
+
+  @Get(":id/photo")
+  @RequireAccess("HR", "VIEW")
+  async photo(@Param("id") id: string, @Res() res: Response): Promise<void> {
+    sendFile(res, await this.employees.photo(id), false);
+  }
+
+  @Put(":id/photo")
+  @HttpCode(204)
+  @RequireAccess("HR", "EDIT")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: PHOTO_MAX_BYTES, files: 1, fields: 2 } }))
+  setPhoto(@CurrentUser() user: AuthUser, @Param("id") id: string, @UploadedFile() file: UploadedFileLike | undefined): Promise<void> {
+    return this.employees.setPhoto(user, id, file);
+  }
+
+  @Delete(":id/photo")
+  @HttpCode(204)
+  @RequireAccess("HR", "EDIT")
+  removePhoto(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<void> {
+    return this.employees.removePhoto(user, id);
   }
 
   @Delete(":id")
@@ -111,7 +174,7 @@ export class EmployeesController {
   }
 
   @Get(":id/payslips")
-  @RequireAccess("HR", "VIEW")
+  @RequireAccess("PAYROLL", "VIEW")
   payslips(@Param("id") id: string): Promise<Payslip[]> {
     return this.payroll.forEmployee(id, false);
   }
@@ -191,45 +254,45 @@ export class LeaveController {
   }
 }
 
-/** Payroll records (HR access); a payslip is also readable by its employee once its run is finalized. */
+/** Payroll records (Payroll access; finalizing needs Manage); a payslip is also readable by its employee once its run is finalized. */
 @Controller("hr")
 @Crm()
 export class PayrollController {
   constructor(private readonly payroll: PayrollService) {}
 
   @Get("pay-runs")
-  @RequireAccess("HR", "VIEW")
+  @RequireAccess("PAYROLL", "VIEW")
   list(): Promise<PayRunSummary[]> {
     return this.payroll.list();
   }
 
   @Get("pay-runs/:id")
-  @RequireAccess("HR", "VIEW")
+  @RequireAccess("PAYROLL", "VIEW")
   get(@Param("id") id: string): Promise<PayRunDetail> {
     return this.payroll.get(id);
   }
 
   @Post("pay-runs")
-  @RequireAccess("HR", "EDIT")
+  @RequireAccess("PAYROLL", "EDIT")
   create(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(payRunInputSchema)) body: z.output<typeof payRunInputSchema>): Promise<PayRunDetail> {
     return this.payroll.create(user, body);
   }
 
   @Post("pay-runs/:id/finalize")
-  @RequireAccess("HR", "EDIT")
+  @RequireAccess("PAYROLL", "MANAGE")
   finalize(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<PayRunDetail> {
     return this.payroll.finalize(user, id);
   }
 
   @Delete("pay-runs/:id")
   @HttpCode(204)
-  @RequireAccess("HR", "MANAGE")
+  @RequireAccess("PAYROLL", "MANAGE")
   remove(@Param("id") id: string): Promise<void> {
     return this.payroll.remove(id);
   }
 
   @Get("pay-runs/:id/export")
-  @RequireAccess("HR", "VIEW")
+  @RequireAccess("PAYROLL", "VIEW")
   async export(@Param("id") id: string, @Res() res: Response): Promise<void> {
     const file = await this.payroll.exportCsv(id);
     sendFile(res, { fileName: file.fileName, mimeType: "text/csv; charset=utf-8", data: Buffer.from(file.csv, "utf8") }, true);
@@ -241,7 +304,7 @@ export class PayrollController {
   }
 
   @Put("payslips/:id")
-  @RequireAccess("HR", "EDIT")
+  @RequireAccess("PAYROLL", "EDIT")
   updatePayslip(@Param("id") id: string, @Body(new ZodValidationPipe(payslipInputSchema)) body: z.output<typeof payslipInputSchema>): Promise<Payslip> {
     return this.payroll.updatePayslip(id, body);
   }
@@ -261,9 +324,25 @@ export class MyHrController {
   async get(@CurrentUser() user: AuthUser): Promise<MyHr> {
     const employee = await this.employees.mine(user);
     const [teamRequests, leaveTypes] = await Promise.all([this.leave.waitingFor(user), this.leave.types()]);
-    if (!employee) return { employee: null, balances: [], requests: [], payslips: [], teamRequests, leaveTypes };
-    const [balances, requests, payslips] = await Promise.all([this.leave.balances(employee.id), this.leave.forEmployee(employee.id), this.payroll.forEmployee(employee.id, true)]);
-    return { employee, balances, requests, payslips, teamRequests, leaveTypes };
+    if (!employee) return { employee: null, balances: [], requests: [], payslips: [], teamRequests, team: [], leaveTypes };
+    const [balances, requests, payslips, team] = await Promise.all([
+      this.leave.balances(employee.id),
+      this.leave.forEmployee(employee.id),
+      this.payroll.forEmployee(employee.id, true),
+      this.employees.team(user),
+    ]);
+    return { employee, balances, requests, payslips, teamRequests, team, leaveTypes };
+  }
+
+  @Get("photo")
+  async photo(@CurrentUser() user: AuthUser, @Res() res: Response): Promise<void> {
+    sendFile(res, await this.employees.photoFor(user, null), false);
+  }
+
+  /** A team member's photo, for their manager or department head. */
+  @Get("team/:id/photo")
+  async teamPhoto(@CurrentUser() user: AuthUser, @Param("id") id: string, @Res() res: Response): Promise<void> {
+    sendFile(res, await this.employees.photoFor(user, id), false);
   }
 
   @Patch()
@@ -277,8 +356,52 @@ export class MyHrController {
   }
 }
 
+/** HR settings (employee numbers) and work schedules. */
+@Controller("hr")
+@Crm()
+export class HrSettingsController {
+  constructor(private readonly settings: HrSettingsService) {}
+
+  @Get("settings")
+  @RequireAccess("HR", "VIEW")
+  get(): Promise<HrSettings> {
+    return this.settings.get();
+  }
+
+  @Put("settings")
+  @RequireAccess("HR", "EDIT")
+  update(@Body(new ZodValidationPipe(hrSettingsSchema)) body: HrSettings): Promise<HrSettings> {
+    return this.settings.update(body);
+  }
+
+  @Get("schedules")
+  @RequireAccess("HR", "VIEW")
+  schedules(@Query("all") all?: string): Promise<WorkSchedule[]> {
+    return this.settings.schedules(Boolean(all));
+  }
+
+  @Post("schedules")
+  @RequireAccess("HR", "EDIT")
+  createSchedule(@Body(new ZodValidationPipe(workScheduleInputSchema)) body: z.output<typeof workScheduleInputSchema>): Promise<WorkSchedule> {
+    return this.settings.saveSchedule(null, body);
+  }
+
+  @Put("schedules/:id")
+  @RequireAccess("HR", "EDIT")
+  updateSchedule(@Param("id") id: string, @Body(new ZodValidationPipe(workScheduleInputSchema)) body: z.output<typeof workScheduleInputSchema>): Promise<WorkSchedule> {
+    return this.settings.saveSchedule(id, body);
+  }
+
+  @Delete("schedules/:id")
+  @HttpCode(204)
+  @RequireAccess("HR", "MANAGE")
+  removeSchedule(@Param("id") id: string): Promise<void> {
+    return this.settings.removeSchedule(id);
+  }
+}
+
 @Module({
-  controllers: [EmployeesController, LeaveController, PayrollController, MyHrController],
-  providers: [EmployeesService, LeaveService, PayrollService],
+  controllers: [MyAttendanceController, AttendanceController, EmployeesController, LeaveController, PayrollController, MyHrController, HrSettingsController],
+  providers: [EmployeesService, LeaveService, PayrollService, HrSettingsService, AttendanceService],
 })
 export class HrModule {}

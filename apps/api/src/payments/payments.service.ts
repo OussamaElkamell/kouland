@@ -19,7 +19,7 @@ import { notFound } from "../common/prisma-errors";
 import { publicApiUrl } from "../common/urls";
 import { ActivityService } from "../customers/activity.service";
 import { CustomerAccess, customerScopeWhere } from "../customers/customer-access";
-import { bad, decimal, fullName, hasHr } from "../hr/hr-common";
+import { bad, decimal, fullName, hasPayroll } from "../hr/hr-common";
 import { MailSender } from "../mail/mail-sender";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -34,6 +34,7 @@ import {
   validSquareRequest,
   type SquarePaymentEvent,
 } from "./square";
+import { currentWorkspaceId, enterWorkspace, runUnscoped } from "../workspace/context";
 
 const PAYMENT_SELECT = {
   id: true,
@@ -102,7 +103,7 @@ const SQUARE_WEBHOOK_PATH = "/api/webhooks/square";
  * Payments. Customers are asked to pay with a Square payment link (Square's webhook marks it paid) or payments are
  * recorded by hand; payments to employees outside payroll are recorded by hand. Needs PAYMENTS access (the
  * controller checks the level); customer payments follow the account's platforms like customers do, and payments to
- * employees also need HR access (VIEW to see them, EDIT to record them).
+ * employees also need Payroll access (VIEW to see them, EDIT to record them).
  */
 @Injectable()
 export class PaymentsService {
@@ -132,7 +133,7 @@ export class PaymentsService {
   private visible(user: AuthUser): Prisma.PaymentWhereInput {
     // Payments of a deleted customer (customer null) are only shown to accounts that see every platform.
     const customers: Prisma.PaymentWhereInput = platformScope(user) ? { party: "CUSTOMER", customer: { is: customerScopeWhere(user) } } : { party: "CUSTOMER" };
-    return hasHr(user, "VIEW") ? { OR: [customers, { party: "EMPLOYEE" }] } : customers;
+    return hasPayroll(user, "VIEW") ? { OR: [customers, { party: "EMPLOYEE" }] } : customers;
   }
 
   private async find(user: AuthUser, id: string): Promise<PaymentRow & { squareOrderId: string | null; customerId: string | null; employeeId: string | null }> {
@@ -146,7 +147,7 @@ export class PaymentsService {
 
   /** Recording or changing a payment to an employee also needs HR (EDIT). */
   private checkEmployeeEdit(user: AuthUser, party: "CUSTOMER" | "EMPLOYEE"): void {
-    if (party === "EMPLOYEE" && !hasHr(user, "EDIT")) throw new ForbiddenException("Payments to employees also need HR access (View and edit).");
+    if (party === "EMPLOYEE" && !hasPayroll(user, "EDIT")) throw new ForbiddenException("Payments to employees also need Payroll access (View and edit).");
   }
 
   async list(user: AuthUser, query: z.output<typeof paymentListQuerySchema>): Promise<Page<Payment>> {
@@ -179,7 +180,7 @@ export class PaymentsService {
    * HR access needed. Pending and paid ones, newest first.
    */
   async mine(user: AuthUser): Promise<MyPayment[]> {
-    const employee = await this.prisma.employee.findUnique({ where: { userId: user.id }, select: { id: true } });
+    const employee = await this.prisma.employee.findFirst({ where: { userId: user.id }, select: { id: true } });
     if (!employee) return [];
     const rows = await this.prisma.payment.findMany({
       where: { party: "EMPLOYEE", employeeId: employee.id, status: { not: "CANCELLED" } },
@@ -235,7 +236,7 @@ export class PaymentsService {
 
     const created = await this.prisma.$transaction(async (tx) => {
       const row = await tx.payment.create({
-        data: {
+        data: { workspaceId: currentWorkspaceId(),
           party: input.party,
           customerId,
           employeeId,
@@ -420,8 +421,11 @@ export class PaymentsService {
     }
     const payment = event.data?.object?.payment;
     if (!event.type?.startsWith("payment.") || payment?.status !== "COMPLETED" || !payment.order_id) return;
-    const row = await this.prisma.payment.findUnique({ where: { squareOrderId: payment.order_id }, select: { id: true, status: true } });
+    // Square knows nothing of workspaces: the order belongs to one payment, which is in one workspace.
+    const orderId = payment.order_id;
+    const row = await runUnscoped(() => this.prisma.payment.findUnique({ where: { squareOrderId: orderId }, select: { id: true, status: true, workspaceId: true } }));
     if (!row || row.status !== "PENDING") return;
+    enterWorkspace(row.workspaceId);
     await this.paidOnSquare(row.id, { paymentId: payment.id ?? null, receiptUrl: payment.receipt_url ?? null });
   }
 }

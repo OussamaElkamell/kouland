@@ -8,15 +8,27 @@ import { MailSender } from "../mail/mail-sender";
 import { PrismaService } from "../prisma/prisma.service";
 import { ContactModule } from "./contact.module";
 
-const valid = { name: "Awa Diallo", email: "Awa@Example.com", message: "I need hosting for my shop." };
+const valid = { name: "Awa Diallo", email: "Awa@Example.com", platformId: "other", message: "I need hosting for my shop." };
 
 const create = jest.fn();
 const send = jest.fn();
+/** Platforms the website can choose: p_host belongs to workspace w2. */
+const platformFindFirst = jest.fn(async ({ where }: { where: { id: string } }) =>
+  where.id === "p_host" ? { id: "p_host", workspaceId: "w2", name: "KoulandHost" } : null,
+);
 
 /** Stands in for the global PrismaModule, so the tests need no database. */
 @Global()
 @Module({
-  providers: [{ provide: PrismaService, useValue: { contactMessage: { create } } }],
+  providers: [{ provide: PrismaService, useValue: {
+        contactMessage: { create },
+        platform: { findFirst: platformFindFirst },
+        workspace: {
+          findFirst: async () => ({ id: "w1" }),
+          findUnique: async ({ where }: { where: { id: string } }) => ({ name: where.id === "w2" ? "Host Business" : "Kouland Technology" }),
+        },
+      },
+    },],
   exports: [PrismaService],
 })
 class FakePrismaModule {}
@@ -46,7 +58,7 @@ describe("POST /api/contact", () => {
     const response = await request(app.getHttpServer()).post("/api/contact").send(valid).expect(201);
     expect(response.body).toEqual({ id: "msg_1", createdAt: "2026-11-14T10:00:00.000Z" });
     expect(create).toHaveBeenCalledWith({
-      data: { name: "Awa Diallo", email: "awa@example.com", message: "I need hosting for my shop." },
+      data: { name: "Awa Diallo", email: "awa@example.com", platformId: null, message: "I need hosting for my shop.", workspaceId: "w1" },
       select: { id: true, createdAt: true },
     });
   });
@@ -57,7 +69,8 @@ describe("POST /api/contact", () => {
     const mail = send.mock.calls[0][0];
     expect(mail.to).toEqual([{ email: "contact@koulandtechnology.com", name: "Kouland Technology" }]);
     expect(mail.replyTo).toEqual({ email: "awa@example.com", name: "Awa Diallo" });
-    expect(mail.subject).toBe("Website message from Awa Diallo");
+    expect(mail.subject).toBe("[Kouland Technology] Website message from Awa Diallo");
+    expect(mail.text).toContain("Platform: Other");
     expect(mail.text).toContain("I need hosting for my shop.");
     expect(mail.tag).toBe("contact-message");
   });
@@ -82,9 +95,23 @@ describe("POST /api/contact", () => {
       .send({ name: "A", email: "nope", message: "hi" })
       .expect(400);
     expect(response.body.statusCode).toBe(400);
-    expect(Object.keys(response.body.fieldErrors).sort()).toEqual(["email", "message", "name"]);
+    expect(Object.keys(response.body.fieldErrors).sort()).toEqual(["email", "message", "name", "platformId"]);
     expect(create).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends a message about a platform to the workspace that runs it", async () => {
+    await request(app.getHttpServer()).post("/api/contact").send({ ...valid, platformId: "p_host" }).expect(201);
+    expect(create.mock.calls[0][0].data).toMatchObject({ platformId: "p_host", workspaceId: "w2" });
+    const mail = send.mock.calls[0][0];
+    expect(mail.subject).toBe("[Host Business] Website message from Awa Diallo");
+    expect(mail.text).toContain("Platform: KoulandHost");
+  });
+
+  it("rejects a platform that does not exist", async () => {
+    const response = await request(app.getHttpServer()).post("/api/contact").send({ ...valid, platformId: "p_gone" }).expect(400);
+    expect(response.body.fieldErrors).toEqual({ platformId: ["invalid"] });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("drops fields that are not part of the contract", async () => {

@@ -4,15 +4,17 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { Call as TwilioCall, Device } from "@twilio/voice-sdk";
-import type { TransferTargets } from "@kouland/contracts";
+import type { BrowserPhone, TransferTargets } from "@kouland/contracts";
+import type { Invitation } from "sip.js";
 import { Icon } from "@kouland/ui";
 import { useCan } from "@/admin/session";
 import { api } from "@/lib/api";
 
 /**
- * The CRM as a phone (Twilio Voice SDK). Once turned on in a browser, that browser rings for the person's calls and
- * places their calls to customers. It stays on in that browser (remembered locally) until turned off, and only
- * works while a CRM tab is open.
+ * The CRM as a phone: Twilio's Voice SDK, or (PHONE_PROVIDER=freepbx) the person's PBX extension signed in over
+ * WebSocket with SIP.js. Once turned on in a browser, that browser rings for the person's calls and places their
+ * calls to customers. It stays on in that browser (remembered locally) until turned off, and only works while a CRM
+ * tab is open.
  */
 
 const STORAGE_KEY = "kouland.crm.browserPhone";
@@ -31,6 +33,14 @@ interface ActiveCall {
   callId: string | null;
   /** A transferred call: who transferred it. */
   transferredBy: string | null;
+}
+
+/** What the call panel does with a call, whichever phone system carries it. */
+interface CallControl {
+  accept: () => void;
+  reject: () => void;
+  mute: (muted: boolean) => void;
+  disconnect: () => void;
 }
 
 interface BrowserPhoneContext {
@@ -79,6 +89,18 @@ function remember(on: boolean) {
   }
 }
 
+/** A header the CRM's PBX adds to the calls it rings (URI-encoded where it carries a name). */
+function header(request: { getHeader: (name: string) => string | undefined }, name: string, encoded = false): string | null {
+  const value = request.getHeader(name)?.trim();
+  if (!value) return null;
+  if (!encoded) return value;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("phone.browser");
   const tRef = useRef(t);
@@ -88,13 +110,21 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<BrowserPhoneStatus>("unavailable");
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<ActiveCall | null>(null);
+  /** Turns the phone off (Twilio's device, or the SIP user agent). */
+  const engine = useRef<{ stop: () => void } | null>(null);
+  /** Twilio: places calls. FreePBX: null (the PBX rings this browser for its own calls). */
   const device = useRef<Device | null>(null);
-  const current = useRef<TwilioCall | null>(null);
+  const provider = useRef<"twilio" | "freepbx">("twilio");
+  const current = useRef<CallControl | null>(null);
+  /** FreePBX: a call from this browser is being placed; the PBX's call to this extension is answered by itself. */
+  const placing = useRef(false);
 
   const stop = useCallback(() => {
-    device.current?.destroy();
+    engine.current?.stop();
+    engine.current = null;
     device.current = null;
     current.current = null;
+    placing.current = false;
     setActive(null);
   }, []);
 
@@ -116,15 +146,8 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const start = useCallback(async () => {
-    setStatus("starting");
-    setError(null);
-    try {
-      const phone = await api.calls.browserPhone();
-      if (!phone.enabled || !phone.token) {
-        setStatus("unavailable");
-        return;
-      }
+  const startTwilio = useCallback(
+    async (token: string) => {
       // Loaded only in browsers that turn it on.
       const { Device } = await import("@twilio/voice-sdk");
       if (!Device.isSupported) {
@@ -132,9 +155,9 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
         setError(tRef.current("unsupported"));
         return;
       }
-      stop();
-      const next = new Device(phone.token, { closeProtection: true, logLevel: "error" });
+      const next = new Device(token, { closeProtection: true, logLevel: "error" });
       device.current = next;
+      engine.current = { stop: () => next.destroy() };
       next.on("registered", () => setStatus("ready"));
       next.on("error", (e: TwilioErrorLike) => {
         setError(describe(e));
@@ -164,12 +187,138 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
         follow(call);
       });
       await next.register();
+    },
+    [follow],
+  );
+
+  const startSip = useCallback(async (sip: NonNullable<BrowserPhone["sip"]>) => {
+    // Loaded only in browsers that turn it on.
+    const { Registerer, RegistererState, SessionState, UserAgent } = await import("sip.js");
+    if (typeof RTCPeerConnection === "undefined") {
+      setStatus("error");
+      setError(tRef.current("unsupported"));
+      return;
+    }
+    const uri = UserAgent.makeURI(`sip:${sip.extension}@${sip.domain}`);
+    if (!uri) throw new Error(`sip:${sip.extension}@${sip.domain}`);
+    const audio = new Audio();
+    audio.autoplay = true;
+
+    const onInvite = (invitation: Invitation) => {
+      const request = invitation.request;
+      const outgoing = header(request, "X-Kouland-Outgoing") === "1";
+      // Our own call from this browser: the PBX rings this extension first, and this browser answers by itself.
+      const ours = outgoing && placing.current;
+      if (current.current && !ours) {
+        void invitation.reject({ statusCode: 486 });
+        return;
+      }
+      const sdh = () => invitation.sessionDescriptionHandler as unknown as { remoteMediaStream: MediaStream; peerConnection?: RTCPeerConnection } | undefined;
+      const control: CallControl = {
+        accept: () => void invitation.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: true, video: false } } }).catch((e: Error) => setError(e.message)),
+        reject: () => void invitation.reject().catch(() => undefined),
+        mute: (muted) => {
+          sdh()?.peerConnection?.getSenders().forEach((sender) => {
+            if (sender.track) sender.track.enabled = !muted;
+          });
+          setActive((a) => (a ? { ...a, muted } : a));
+        },
+        disconnect: () => {
+          if (invitation.state === SessionState.Established) void invitation.bye().catch(() => undefined);
+          else void invitation.reject().catch(() => undefined);
+        },
+      };
+      current.current = control;
+      invitation.stateChange.addListener((state) => {
+        if (state === SessionState.Established) {
+          const stream = sdh()?.remoteMediaStream;
+          if (stream) {
+            audio.srcObject = stream;
+            void audio.play().catch(() => undefined);
+          }
+          setActive((a) => (a ? { ...a, state: "open", since: Date.now() } : a));
+        }
+        if (state === SessionState.Terminated) {
+          if (current.current !== control) return;
+          current.current = null;
+          audio.srcObject = null;
+          setActive(null);
+        }
+      });
+      if (ours) {
+        placing.current = false;
+        control.accept();
+        return;
+      }
+      setActive({
+        direction: "in",
+        state: "ringing",
+        name: header(request, "X-Kouland-Name", true) ?? (invitation.remoteIdentity.displayName || null),
+        number: header(request, "X-Kouland-From") ?? invitation.remoteIdentity.uri.user ?? "",
+        customerId: header(request, "X-Kouland-Customer"),
+        since: null,
+        muted: false,
+        callId: header(request, "X-Kouland-Call"),
+        transferredBy: header(request, "X-Kouland-Transferred-By", true),
+      });
+    };
+
+    const ua = new UserAgent({
+      uri,
+      transportOptions: { server: sip.wssUrl },
+      authorizationUsername: sip.extension,
+      authorizationPassword: sip.password,
+      displayName: sip.extension,
+      logLevel: "error",
+      delegate: { onInvite },
+    });
+    const registerer = new Registerer(ua);
+    engine.current = {
+      stop: () => {
+        void registerer.unregister().catch(() => undefined);
+        void ua.stop().catch(() => undefined);
+      },
+    };
+    registerer.stateChange.addListener((state) => {
+      if (state === RegistererState.Registered) setStatus("ready");
+      if (state === RegistererState.Unregistered) setStatus((s) => (s === "ready" ? "starting" : s));
+    });
+    ua.transport.onDisconnect = (e?: Error) => {
+      if (!e) return;
+      setError(tRef.current("pbxLost"));
+      // Reconnect while the phone is on (the PBX restarted, or the network dropped).
+      const retry = () => {
+        if (engine.current === null) return;
+        ua.reconnect()
+          .then(() => registerer.register())
+          .then(() => setError(null))
+          .catch(() => window.setTimeout(retry, 5000));
+      };
+      window.setTimeout(retry, 2000);
+    };
+    await ua.start();
+    await registerer.register();
+  }, []);
+
+  const start = useCallback(async () => {
+    setStatus("starting");
+    setError(null);
+    try {
+      const phone = await api.calls.browserPhone();
+      provider.current = phone.provider;
+      if (!phone.enabled || (phone.provider === "twilio" ? !phone.token : !phone.sip)) {
+        setStatus("unavailable");
+        return;
+      }
+      stop();
+      if (phone.provider === "freepbx") await startSip(phone.sip!);
+      else await startTwilio(phone.token!);
     } catch (e) {
       setStatus("error");
       // The "error" event usually said why already.
       setError((previous) => previous ?? describe(e as TwilioErrorLike));
     }
-  }, [follow, stop]);
+  }, [startSip, startTwilio, stop]);
 
   // Comes back on by itself in a browser where it was turned on.
   useEffect(() => {
@@ -213,7 +362,22 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
 
   const call = useCallback(
     async (customer: { id: string | null; name: string | null; phone: string }) => {
-      if (!device.current || current.current) return;
+      if (!engine.current || current.current) return;
+      if (provider.current === "freepbx") {
+        // The PBX rings this extension (answered here by itself), then calls the customer.
+        placing.current = true;
+        setActive({ direction: "out", state: "connecting", name: customer.name, number: customer.phone, customerId: customer.id, since: null, muted: false, callId: null, transferredBy: null });
+        try {
+          const row = await api.calls.startBrowser({ customerId: customer.id, to: customer.phone });
+          setActive((a) => (a ? { ...a, name: row.customer?.name ?? a.name, number: row.toNumber, customerId: row.customer?.id ?? a.customerId, callId: row.id } : a));
+        } catch (e) {
+          placing.current = false;
+          setActive(null);
+          throw e;
+        }
+        return;
+      }
+      if (!device.current) return;
       const row = await api.calls.startBrowser({ customerId: customer.id, to: customer.phone });
       // A typed number may turn out to be a customer's: the CRM links it.
       setActive({ direction: "out", state: "connecting", name: row.customer?.name ?? customer.name, number: row.toNumber, customerId: row.customer?.id ?? customer.id, since: null, muted: false, callId: row.id, transferredBy: null });
@@ -236,7 +400,7 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
 }
 
 /** The call in progress, above everything else on the screen (also above open dialogs). */
-function CallPanel({ call, actions }: { call: ActiveCall; actions: { current: TwilioCall | null } }) {
+function CallPanel({ call, actions }: { call: ActiveCall; actions: { current: CallControl | null } }) {
   const t = useTranslations("phone.browser");
   const box = useRef<HTMLDivElement>(null);
   const [, tick] = useState(0);

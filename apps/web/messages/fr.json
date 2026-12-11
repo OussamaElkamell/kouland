@@ -523,8 +523,6 @@
       "email": "E-mail",
       "emailHint": "Utilisez l'e-mail que vous nous avez donné en tant que client, pour que nous retrouvions votre compte.",
       "phone": "Téléphone",
-      "platform": "Quel service ?",
-      "platformUnsure": "Je ne sais pas",
       "subject": "Objet",
       "description": "Que se passe-t-il ?",
       "descriptionHint": "Ce que vous voyez, depuis quand, et ce que vous avez déjà essayé.",
@@ -535,7 +533,6 @@
         "name": "Saisissez votre nom (au moins 2 caractères).",
         "email": "Saisissez une adresse e-mail valide.",
         "phone": "Ce numéro de téléphone est trop long.",
-        "platformId": "Choisissez un service dans la liste.",
         "subject": "Donnez un court objet à votre demande.",
         "description": "Dites-nous-en un peu plus (au moins 10 caractères).",
         "tooMany": "Trop de demandes. Patientez une minute puis réessayez.",
@@ -549,5 +546,11 @@
         "again": "Signaler un autre problème"
       }
     }
+  },
+  "websitePlatform": {
+    "label": "Quelle plateforme est concernée ?",
+    "choose": "Choisissez une plateforme",
+    "other": "Autre / je ne sais pas",
+    "error": "Choisissez une plateforme, ou Autre."
   }
 }

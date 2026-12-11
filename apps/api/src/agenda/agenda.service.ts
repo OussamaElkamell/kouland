@@ -17,6 +17,8 @@ import { ActivityService } from "../customers/activity.service";
 import { CustomerAccess } from "../customers/customer-access";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { membersWithAccess } from "../workspace/members";
+import { currentWorkspaceId } from "../workspace/context";
 
 type TaskInput = z.output<typeof taskInputSchema>;
 type AppointmentInput = z.output<typeof appointmentInputSchema>;
@@ -138,7 +140,7 @@ export class AgendaService {
   async createTask(user: AuthUser, input: TaskInput): Promise<Task> {
     await this.checkLinks(user, input, "TASKS");
     const row = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.task.create({ data: { ...toDates(input), createdById: user.id }, select: TASK_SELECT });
+      const created = await tx.task.create({ data: { workspaceId: currentWorkspaceId(), ...toDates(input), createdById: user.id }, select: TASK_SELECT });
       if (input.customerId) {
         await this.activity.record(
           { customerId: input.customerId, opportunityId: input.opportunityId ?? undefined, type: "TASK_CREATED", userId: user.id, data: { title: created.title } },
@@ -211,7 +213,7 @@ export class AgendaService {
   async createAppointment(user: AuthUser, input: AppointmentInput): Promise<Appointment> {
     await this.checkLinks(user, input, "TASKS");
     const row = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.appointment.create({ data: { ...toAppointmentDates(input), createdById: user.id }, select: APPOINTMENT_SELECT });
+      const created = await tx.appointment.create({ data: { workspaceId: currentWorkspaceId(), ...toAppointmentDates(input), createdById: user.id }, select: APPOINTMENT_SELECT });
       if (input.customerId) {
         await this.activity.record(
           { customerId: input.customerId, type: "APPOINTMENT_SCHEDULED", userId: user.id, data: { title: created.title, when: created.startsAt.toISOString() } },
@@ -288,7 +290,7 @@ export class AgendaService {
     }
     if (input.assigneeId && input.assigneeId !== user.id) {
       const ok = await this.prisma.user.findFirst({
-        where: { id: input.assigneeId, isActive: true, OR: [{ role: "ADMIN" }, { permissions: { some: { area, level: { in: ["EDIT", "MANAGE"] } } } }] },
+        where: { id: input.assigneeId, ...membersWithAccess(area) },
         select: { id: true },
       });
       if (!ok) throw badRequest("assigneeId", "This person cannot be given tasks.");

@@ -1,18 +1,30 @@
 import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
 import type { AccessMap, UserRole } from "@kouland/contracts";
 
-/** The signed-in account, attached to the request by SessionGuard. */
-export interface AuthUser {
+/** The signed-in account (shared by every workspace). */
+export interface Account {
   id: string;
   email: string;
   name: string;
-  role: UserRole;
   locale: string;
+  isOwner: boolean;
+  lastWorkspaceId: string | null;
+  sessionId: string;
+}
+
+/**
+ * The signed-in account in the request's workspace, attached to the request by the CRM guard. `role`, `access` and
+ * the platforms are the account's membership in that workspace (owners are administrators everywhere).
+ */
+export interface AuthUser extends Account {
+  workspaceId: string;
+  /** Null for an owner who is not a member of the workspace. */
+  memberId: string | null;
+  role: UserRole;
   access: AccessMap;
   allPlatforms: boolean;
-  /** Platforms the account was given (ignored when allPlatforms). */
+  /** Platforms the member was given (ignored when allPlatforms). */
   platformIds: string[];
-  sessionId: string;
 }
 
 export type AuthenticatedRequest = { user?: AuthUser; headers: Record<string, string | string[] | undefined> };

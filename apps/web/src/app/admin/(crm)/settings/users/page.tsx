@@ -35,6 +35,10 @@ interface Values {
   platformIds: string[];
   departmentIds: string[];
   isActive: boolean;
+  /** FreePBX: the account's extension, and a new SIP password (empty: unchanged). */
+  sipExtension: string;
+  sipPassword: string;
+  hasSipPassword: boolean;
 }
 
 const EMPTY: Values = {
@@ -42,11 +46,14 @@ const EMPTY: Values = {
   email: "",
   role: "MANAGER",
   locale: "en",
-  access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT", EMAILS: "EDIT", RECRUITMENT: null, HR: null, PHONE: "EDIT", PAYMENTS: null },
+  access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT", EMAILS: "EDIT", RECRUITMENT: null, HR: null, ATTENDANCE: null, PAYROLL: null, PHONE: "EDIT", PAYMENTS: null },
   allPlatforms: false,
   platformIds: [],
   departmentIds: [],
   isActive: true,
+  sipExtension: "",
+  sipPassword: "",
+  hasSipPassword: false,
 };
 
 /** Administrators create manager and employee accounts and choose what each can do and which platforms they see. */
@@ -60,11 +67,16 @@ export default function UsersPage() {
   const users = useLoad(() => api.users.list(), []);
   const platforms = useLoad(() => api.platforms.list(true), []);
   const departments = useLoad(() => api.departments.list(true), []);
+  // Extensions are set only when the phone runs on FreePBX.
+  const phone = useLoad(() => api.phoneSettings.get(), []);
+  const onPbx = phone.data?.provider === "freepbx";
   const form = useSubmit();
   const linkAction = useSubmit();
   const [editing, setEditing] = useState<User | "new" | null>(null);
   /** What happened to the last invitation or password link: shown so the administrator knows it went out. */
   const [sent, setSent] = useState<{ name: string; email: string; invite: boolean; receipt: LinkReceipt } | null>(null);
+  /** The person already had an account (another workspace): they were added, and simply see this workspace next time. */
+  const addedExisting = !!sent && sent.invite && !sent.receipt.emailSent && !sent.receipt.link;
   const [copied, setCopied] = useState(false);
   const [values, setValues] = useState<Values>(EMPTY);
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((current) => ({ ...current, [key]: value }));
@@ -86,6 +98,9 @@ export default function UsersPage() {
             platformIds: user.platformIds,
             departmentIds: user.departmentIds,
             isActive: user.isActive,
+            sipExtension: user.sipExtension ?? "",
+            sipPassword: "",
+            hasSipPassword: user.hasSipPassword,
           },
     );
     setEditing(user);
@@ -108,7 +123,8 @@ export default function UsersPage() {
       setEditing(null);
       showSent({ name: created.user.name, email: created.user.email, invite: true, receipt: created.invitation });
     } else {
-      const saved = await form.submit(() => api.users.update((editing as User).id, { ...shared, isActive: values.isActive }));
+      const extension = onPbx ? { sipExtension: values.sipExtension, ...(values.sipPassword ? { sipPassword: values.sipPassword } : {}) } : {};
+      const saved = await form.submit(() => api.users.update((editing as User).id, { ...shared, isActive: values.isActive, ...extension }));
       if (!saved) return;
       setEditing(null);
     }
@@ -316,6 +332,31 @@ export default function UsersPage() {
             <p className="field-hint">{isAdminRole ? t("departmentsAdminHint") : t("departmentsHint")}</p>
           </fieldset>
 
+          {editing !== "new" && onPbx && (
+            <fieldset className="grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-semibold">{t("extensionTitle")}</legend>
+              <Field htmlFor="user-extension" label={t("extension")} optionalLabel={tc("optional")} hint={t("extensionHint")} error={form.errorFor("sipExtension")}>
+                <Input id="user-extension" inputMode="numeric" placeholder="1001" value={values.sipExtension} onChange={(e) => set("sipExtension", e.target.value)} invalid={!!form.errorFor("sipExtension")} />
+              </Field>
+              <Field
+                htmlFor="user-sip-password"
+                label={t("extensionPassword")}
+                hint={values.hasSipPassword ? t("extensionPasswordSaved") : t("extensionPasswordHint")}
+                error={form.errorFor("sipPassword")}
+              >
+                <Input
+                  id="user-sip-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={values.sipPassword}
+                  disabled={!values.sipExtension}
+                  onChange={(e) => set("sipPassword", e.target.value)}
+                  invalid={!!form.errorFor("sipPassword")}
+                />
+              </Field>
+            </fieldset>
+          )}
+
           {editing !== "new" && (
             <label className="checkbox-row text-sm">
               <input type="checkbox" checked={values.isActive} onChange={(e) => set("isActive", e.target.checked)} />
@@ -331,7 +372,21 @@ export default function UsersPage() {
       <Modal
         open={sent !== null}
         onClose={() => setSent(null)}
-        title={sent ? t(sent.receipt.emailSent ? (sent.invite ? "inviteSentTitle" : "linkSentTitle") : sent.invite ? "inviteReadyTitle" : "linkReadyTitle") : ""}
+        title={
+          sent
+            ? t(
+                addedExisting
+                  ? "addedTitle"
+                  : sent.receipt.emailSent
+                    ? sent.invite
+                      ? "inviteSentTitle"
+                      : "linkSentTitle"
+                    : sent.invite
+                      ? "inviteReadyTitle"
+                      : "linkReadyTitle",
+              )
+            : ""
+        }
         footer={
           <button type="button" className="btn btn-primary" onClick={() => setSent(null)}>
             {tc("close")}
@@ -339,7 +394,9 @@ export default function UsersPage() {
         }
       >
         {sent &&
-          (sent.receipt.emailSent ? (
+          (addedExisting ? (
+            <p className="text-sm text-text-muted">{t("addedBody", { name: sent.name, workspace: me.workspace.name })}</p>
+          ) : sent.receipt.emailSent ? (
             <p className="text-sm text-text-muted">{t(sent.invite ? "inviteSentBody" : "linkSentBody", { name: sent.name, email: sent.email })}</p>
           ) : (
             <div className="flex flex-col gap-3">

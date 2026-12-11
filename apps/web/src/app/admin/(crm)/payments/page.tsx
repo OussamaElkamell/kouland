@@ -31,7 +31,7 @@ export default function PaymentsPage() {
     );
   }
 
-  const parties = PARTIES.filter((party) => party !== "EMPLOYEE" || can("HR", "VIEW"));
+  const parties = PARTIES.filter((party) => party !== "EMPLOYEE" || can("PAYROLL", "VIEW"));
   const party = (parties as readonly string[]).includes(state.party) && state.party !== "all" ? (state.party as PaymentParty) : undefined;
   const status = (PAYMENT_STATUSES as readonly string[]).includes(state.status) ? (state.status as PaymentStatus) : undefined;
   const square = setup.data?.square;
@@ -40,7 +40,7 @@ export default function PaymentsPage() {
     <>
       <PageHeader
         title={t("title")}
-        subtitle={can("HR", "VIEW") ? t("subtitle") : t("subtitleCustomers")}
+        subtitle={can("PAYROLL", "VIEW") ? t("subtitle") : t("subtitleCustomers")}
         actions={
           can("PAYMENTS", "EDIT") && (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>

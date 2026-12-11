@@ -6,6 +6,7 @@ import { platformScope, type AuthUser } from "../auth/auth-user";
 import { isUniqueViolation, notFound, taken } from "../common/prisma-errors";
 import { PrismaService } from "../prisma/prisma.service";
 import { findWebsiteLogo } from "./website-logo";
+import { currentWorkspaceId } from "../workspace/context";
 
 /** Websites are looked at again for a new logo after a week. */
 const LOGO_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
@@ -72,7 +73,7 @@ export class PlatformsService {
   async create(input: z.output<typeof createPlatformSchema>): Promise<Platform> {
     let row: Row;
     try {
-      row = await this.prisma.platform.create({ data: input, select: SELECT });
+      row = await this.prisma.platform.create({ data: { ...input, workspaceId: currentWorkspaceId() }, select: SELECT });
     } catch (error) {
       throw this.uniqueError(error);
     }

@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { EmployeeProfile, LeaveRequest, MyHr } from "@kouland/contracts";
 import { Field, Icon, Input } from "@kouland/ui";
-import { Balances, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
+import { Balances, EMPLOYEE_STATUS_TONE, EmployeeAvatar, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
 import { DecisionDialog, LeaveFields } from "@/admin/hr/leave-ui";
+import { TimeClock } from "@/admin/hr/time-clock";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { MyPayments } from "@/admin/payments/my-payments";
-import { DetailList, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, rowLink } from "@/admin/ui";
+import { Badge, DetailList, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 /**
@@ -88,8 +89,13 @@ export default function MyHrPage() {
   return (
     <>
       <PageHeader
-        title={t("title")}
-        subtitle={[e.name, e.jobTitle, e.department?.name].filter(Boolean).join(" · ")}
+        title={
+          <span className="flex items-center gap-3">
+            <EmployeeAvatar employee={e} src={e.hasPhoto ? api.hr.myPhotoUrl() : null} />
+            {t("title")}
+          </span>
+        }
+        subtitle={[e.name, e.employeeNumber, e.jobTitle, e.department?.name].filter(Boolean).join(" · ")}
         actions={
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setRequesting(true)} disabled={d.leaveTypes.length === 0}>
             <Icon name="calendar" className="h-4 w-4" />
@@ -99,7 +105,26 @@ export default function MyHrPage() {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
+          <TimeClock />
           {team}
+          {d.team.length > 0 && (
+            <Section title={t("myTeam")} actions={<TeamAttendanceLink />}>
+              <ul className="divide-y">
+                {d.team.map((member) => (
+                  <li key={member.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                    <EmployeeAvatar employee={member} src={member.hasPhoto ? api.hr.teamPhotoUrl(member.id) : null} size="sm" />
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="font-semibold">{member.name}</p>
+                      <p className="truncate text-xs text-text-muted">
+                        {[member.jobTitle, member.department?.name, th(`workArrangement.${member.workArrangement}`)].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <Badge tone={EMPLOYEE_STATUS_TONE[member.status]}>{th(`status.${member.status}`)}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
           <Section title={t("timeOff", { year: new Date().getFullYear() })}>
             <Balances balances={d.balances} />
             <h3 className="mb-2 mt-6 text-sm font-semibold">{t("myRequests")}</h3>
@@ -151,12 +176,19 @@ export default function MyHrPage() {
           <Section title={t("myJob")}>
             <DetailList
               items={[
+                { label: th("fields.employeeNumber"), value: e.employeeNumber },
                 { label: th("fields.jobTitle"), value: e.jobTitle },
                 { label: th("fields.manager"), value: e.manager?.name },
+                { label: th("fields.workArrangement"), value: th(`workArrangement.${e.workArrangement}`) },
+                { label: th("fields.schedule"), value: e.schedule?.name },
                 { label: th("fields.startDate"), value: format.date(e.startDate) },
                 { label: th("fields.employmentType"), value: th(`employmentType.${e.employmentType}`) },
-                { label: e.payType === "HOURLY" ? th("fields.hourlyRate") : th("fields.annualSalary"), value: money(e.payRate, e.currency) },
-                { label: th("fields.payFrequency"), value: th(`payFrequency.${e.payFrequency}`) },
+                ...(e.payType && e.payRate && e.payFrequency
+                  ? [
+                      { label: e.payType === "HOURLY" ? th("fields.hourlyRate") : th("fields.annualSalary"), value: money(e.payRate, e.currency) },
+                      { label: th("fields.payFrequency"), value: th(`payFrequency.${e.payFrequency}`) },
+                    ]
+                  : []),
               ]}
             />
           </Section>
@@ -192,6 +224,19 @@ export default function MyHrPage() {
       )}
       {decision}
     </>
+  );
+}
+
+/** To the team's attendance, with the number of corrections waiting for a decision. */
+function TeamAttendanceLink() {
+  const t = useTranslations("attendance");
+  const waiting = useLoad(() => api.hr.corrections("pending"), []);
+  const count = waiting.data?.filter((c) => c.canDecide).length ?? 0;
+  return (
+    <Link href={count > 0 ? "/admin/hr/attendance?view=corrections" : "/admin/hr/attendance"} className="btn btn-outline btn-sm">
+      <Icon name="clock" className="h-4 w-4" />
+      {count > 0 ? t("teamAttendanceWaiting", { count }) : t("teamAttendance")}
+    </Link>
   );
 }
 

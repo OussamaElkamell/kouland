@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
@@ -21,6 +21,8 @@ import { HrModule } from "./hr/hr.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { TicketsModule } from "./tickets/tickets.module";
 import { UsersModule } from "./users/users.module";
+import { WorkspacesModule } from "./workspace/workspaces.module";
+import { runRequest } from "./workspace/context";
 
 @Module({
   imports: [
@@ -34,6 +36,7 @@ import { UsersModule } from "./users/users.module";
     // CRM
     AuthModule,
     UsersModule,
+    WorkspacesModule,
     PlatformsModule,
     CustomersModule,
     SalesModule,
@@ -52,4 +55,12 @@ import { UsersModule } from "./users/users.module";
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  /**
+   * Each request gets its own workspace store (after the body is read, so the store follows the request). The CRM
+   * guard, or a public route, then chooses the workspace; see workspace/context.ts.
+   */
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply((_req: unknown, _res: unknown, next: () => void) => runRequest(next)).forRoutes("*");
+  }
+}

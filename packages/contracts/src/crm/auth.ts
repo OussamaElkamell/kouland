@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { crmLocaleSchema, ERROR_CODES, idSchema, optionalPhone, platformRefSchema, refSchema, text } from "./common";
+import { currentWorkspaceSchema, workspaceRefSchema } from "./workspaces";
 
 export const USER_ROLES = ["ADMIN", "MANAGER", "EMPLOYEE"] as const;
 export const userRoleSchema = z.enum(USER_ROLES);
@@ -12,9 +13,12 @@ export type UserRole = z.infer<typeof userRoleSchema>;
  * employees, time off and payroll records (VIEW reads, EDIT manages, MANAGE also deletes). PHONE: calls and SMS on
  * the company number (VIEW sees them, EDIT also calls, texts and rings for incoming calls). PAYMENTS: customers'
  * payments and payments to employees (VIEW sees them, EDIT asks for and records payments, MANAGE also deletes);
- * payments to employees also need HR access.
+ * payments to employees also need Payroll access. PAYROLL: salaries, bank and tax details, pay runs and payslips
+ * (VIEW sees them, EDIT changes pay and prepares pay runs, MANAGE also approves and finalizes pay runs). ATTENDANCE:
+ * the time clock (VIEW sees everyone's punches and photos, EDIT also decides and records corrections and sets work
+ * locations, MANAGE also deletes locations); managers and department heads see and decide for their team without it.
  */
-export const PERMISSION_AREAS = ["CUSTOMERS", "SALES", "TICKETS", "TASKS", "EMAILS", "RECRUITMENT", "HR", "PHONE", "PAYMENTS"] as const;
+export const PERMISSION_AREAS = ["CUSTOMERS", "SALES", "TICKETS", "TASKS", "EMAILS", "RECRUITMENT", "HR", "ATTENDANCE", "PAYROLL", "PHONE", "PAYMENTS"] as const;
 export const permissionAreaSchema = z.enum(PERMISSION_AREAS);
 export type PermissionArea = z.infer<typeof permissionAreaSchema>;
 
@@ -40,13 +44,15 @@ export const accessMapSchema = z.object({
   EMAILS: accessLevelSchema.nullable().default(null),
   RECRUITMENT: accessLevelSchema.nullable().default(null),
   HR: accessLevelSchema.nullable().default(null),
+  ATTENDANCE: accessLevelSchema.nullable().default(null),
+  PAYROLL: accessLevelSchema.nullable().default(null),
   PHONE: accessLevelSchema.nullable().default(null),
   PAYMENTS: accessLevelSchema.nullable().default(null),
 });
 export type AccessMap = z.output<typeof accessMapSchema>;
 
 /** An access map with no area granted. */
-export const noAccess = (): AccessMap => ({ CUSTOMERS: null, SALES: null, TICKETS: null, TASKS: null, EMAILS: null, RECRUITMENT: null, HR: null, PHONE: null, PAYMENTS: null });
+export const noAccess = (): AccessMap => ({ CUSTOMERS: null, SALES: null, TICKETS: null, TASKS: null, EMAILS: null, RECRUITMENT: null, HR: null, ATTENDANCE: null, PAYROLL: null, PHONE: null, PAYMENTS: null });
 
 export const PASSWORD_MIN = 10;
 export const passwordSchema = z
@@ -75,8 +81,14 @@ export const sessionUserSchema = z.object({
   allPlatforms: z.boolean(),
   /** The active platforms this account may work in, in display order. */
   platforms: z.array(platformRefSchema),
-  /** The person's employee record (My HR), when HR linked one to this account. */
+  /** The person's employee record (My HR) in this workspace, when HR linked one to this account. */
   employeeId: z.string().nullable().default(null),
+  /** Account owners create workspaces and administer every one of them. */
+  isOwner: z.boolean().default(false),
+  /** The workspace this browser tab works in; `role`, `access` and `platforms` are the account's there. */
+  workspace: currentWorkspaceSchema,
+  /** Every workspace the account can open. */
+  workspaces: z.array(workspaceRefSchema).default([]),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
@@ -138,6 +150,15 @@ export const updateUserSchema = z
     access: accessMapSchema.optional(),
     locale: crmLocaleSchema.optional(),
     phone: optionalPhone.optional(),
+    /** FreePBX extension (digits); empty removes it. */
+    sipExtension: z
+      .string()
+      .trim()
+      .regex(/^\d{0,10}$/, ERROR_CODES.invalid)
+      .transform((value) => value || null)
+      .optional(),
+    /** The extension's SIP password (write-only); left out: unchanged. */
+    sipPassword: z.string().min(1, ERROR_CODES.required).max(200, ERROR_CODES.tooLong).optional(),
   })
   .superRefine(checkRoleLimits);
 export type UpdateUserInput = z.input<typeof updateUserSchema>;
@@ -154,6 +175,9 @@ export const userSchema = z.object({
   access: accessMapSchema,
   locale: crmLocaleSchema,
   phone: z.string().nullable(),
+  /** FreePBX extension, and whether its password is saved. */
+  sipExtension: z.string().nullable().default(null),
+  hasSipPassword: z.boolean().default(false),
   lastLoginAt: z.string().nullable(),
   createdAt: z.string(),
   /** True until the person accepts their invitation and chooses a password. */

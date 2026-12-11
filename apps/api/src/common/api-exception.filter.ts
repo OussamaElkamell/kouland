@@ -23,11 +23,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const payload = exception.getResponse();
     if (typeof payload === "string") return { statusCode, message: payload };
 
-    const { message, fieldErrors } = payload as { message?: unknown; fieldErrors?: ApiErrorBody["fieldErrors"] };
+    const { message, fieldErrors, code } = payload as { message?: unknown; fieldErrors?: ApiErrorBody["fieldErrors"]; code?: unknown };
     return {
       statusCode,
       message: Array.isArray(message) ? message.join(". ") : typeof message === "string" ? message : exception.message,
       ...(fieldErrors ? { fieldErrors } : {}),
+      ...(typeof code === "string" ? { code } : {}),
     };
   }
 }

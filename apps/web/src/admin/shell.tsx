@@ -16,6 +16,7 @@ import { Tour, startTour } from "./tour";
 import { BrowserPhoneSwitch } from "./phone/browser-phone";
 import { useCan, useSession } from "./session";
 import { PlatformMark } from "./ui";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 
 interface NavItem {
   href: string;
@@ -33,6 +34,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
 
   const tq = useTranslations("quickSearch");
+  const tw = useTranslations("workspaces");
   useEffect(() => setOpen(false), [pathname]);
   // Esc closes the phone menu.
   useEffect(() => {
@@ -51,7 +53,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
     ...(can("TICKETS", "VIEW") ? [{ href: "/admin/tickets", label: t("tickets"), icon: "ticket" as const }] : []),
     ...(can("TASKS", "VIEW") ? [{ href: "/admin/agenda", label: t("agenda"), icon: "calendar" as const }] : []),
     ...(can("RECRUITMENT", "VIEW") ? [{ href: "/admin/recruitment", label: t("recruitment"), icon: "briefcase" as const }] : []),
-    ...(can("HR", "VIEW") ? [{ href: "/admin/hr", label: t("hr"), icon: "idcard" as const }] : []),
+    ...(can("HR", "VIEW") || can("ATTENDANCE", "VIEW") ? [{ href: can("HR", "VIEW") ? "/admin/hr" : "/admin/hr/attendance", label: t("hr"), icon: "idcard" as const }] : []),
     ...(user.employeeId ? [{ href: "/admin/my-hr", label: t("myHr"), icon: "star" as const }] : []),
     ...(can("EMAILS", "VIEW") ? [{ href: "/admin/emails", label: t("emails"), icon: "mail" as const }] : []),
     ...(can("PHONE", "VIEW") ? [{ href: "/admin/phone", label: t("phone"), icon: "phone" as const }] : []),
@@ -59,6 +61,8 @@ export function CrmShell({ children }: { children: ReactNode }) {
   ];
   const settings: NavItem[] = isAdmin
     ? [
+        ...(user.isOwner ? [{ href: "/admin/workspaces", label: t("workspaces"), icon: "building" as const }] : []),
+        { href: "/admin/settings/workspace", label: t("workspaceSettings"), icon: "building" },
         { href: "/admin/settings/platforms", label: t("platformSettings"), icon: "globe" },
         { href: "/admin/settings/departments", label: t("departments"), icon: "briefcase" },
         { href: "/admin/settings/emails", label: t("emailSettings"), icon: "mail" },
@@ -80,6 +84,8 @@ export function CrmShell({ children }: { children: ReactNode }) {
           <NotificationBell placement="right" />
         </span>
       </div>
+
+      <WorkspaceSwitcher />
 
       <button
         type="button"
@@ -186,7 +192,17 @@ export function CrmShell({ children }: { children: ReactNode }) {
       />
 
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8 print:p-0">
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-6xl">
+          {isAdmin && user.workspace.onboardingLeft.length > 0 && !pathname.startsWith("/admin/setup") && (
+            <div className="card mb-6 flex flex-wrap items-center justify-between gap-3 border-brand/40 p-4 print:hidden">
+              <p className="text-sm">{tw("setupBanner", { count: user.workspace.onboardingLeft.length })}</p>
+              <Link href="/admin/setup" className="btn btn-primary btn-sm">
+                {tw("continueSetup")}
+              </Link>
+            </div>
+          )}
+          {children}
+        </div>
       </main>
     </div>
   );

@@ -8,8 +8,23 @@ const optionalText = (max: number) =>
     .optional()
     .transform((value) => (value ? value : undefined));
 
+/** The website's "Other" choice: the request is about no particular platform and goes to the primary workspace. */
+export const WEBSITE_OTHER_PLATFORM = "other";
+
+/**
+ * The platform a website request is about: a platform id from GET /support/platforms, or "other". Required, so every
+ * request reaches the business (workspace) that runs that platform. Parsed to the platform id, or null for "other".
+ */
+export const websitePlatformSchema = z
+  .string({ required_error: "Choose a platform" })
+  .trim()
+  .min(1, "Choose a platform")
+  .max(40)
+  .transform((value) => (value === WEBSITE_OTHER_PLATFORM ? null : value));
+
 /** Public contact form on the corporate website: POST /contact. */
 export const createContactMessageSchema = z.object({
+  platformId: websitePlatformSchema,
   name: z.string().trim().min(2, "Enter your name").max(120),
   email: z.string().trim().toLowerCase().email("Enter a valid email address").max(254),
   phone: optionalText(40),

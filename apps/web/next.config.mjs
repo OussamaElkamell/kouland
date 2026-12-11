@@ -19,7 +19,8 @@ const nextConfig = {
   poweredByHeader: false,
   /**
    * Security headers on every page: no framing by other sites (protects the CRM from clickjacking), no MIME sniffing,
-   * a short referrer, HTTPS remembered by browsers, and only the microphone allowed (CRM calls in the browser).
+   * a short referrer, HTTPS remembered by browsers, and only the microphone (CRM calls in the browser), the camera and
+   * the location (the time clock) allowed.
    */
   async headers() {
     return [
@@ -29,7 +30,7 @@ const nextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), microphone=(self)" },
+          { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), payment=(), microphone=(self)" },
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
       },

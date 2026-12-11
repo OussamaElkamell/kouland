@@ -2,6 +2,7 @@ import { BadGatewayException, ServiceUnavailableException } from "@nestjs/common
 import { createHmac, randomBytes } from "node:crypto";
 import type { MenuLanguage } from "@kouland/contracts";
 import { safeEqual } from "../common/secrets";
+import { phoneProvider, smsProvider } from "./provider";
 
 /**
  * Twilio over its REST API and TwiML, with fetch.
@@ -14,7 +15,8 @@ import { safeEqual } from "../common/secrets";
  *             https://www.twilio.com/docs/voice/tutorials/how-to-modify-calls-in-progress
  *   Security: https://www.twilio.com/docs/usage/security
  *   Browser:  https://www.twilio.com/docs/voice/sdks/javascript and https://www.twilio.com/docs/iam/access-tokens
- * Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER (the company number, +1…). Calls in the browser
+ * Used when PHONE_PROVIDER is twilio (the default). Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER
+ * (the number used when a workspace has none of its own, +1…); each workspace's numbers are set in the CRM. Calls in the browser
  * also need an API key (TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET) and a TwiML App (TWILIO_TWIML_APP_SID).
  */
 export interface TwilioConfig {
@@ -23,7 +25,20 @@ export interface TwilioConfig {
   phoneNumber: string;
 }
 
+/** Calls through Twilio (PHONE_PROVIDER=twilio). */
 export function twilioConfig(): TwilioConfig | null {
+  // PHONE_PROVIDER=freepbx: calls do not go through Twilio, even when its variables are still set.
+  if (phoneProvider() !== "twilio") return null;
+  return twilioAccount();
+}
+
+/** Texts through Twilio (SMS_PROVIDER=twilio, the default): also with PHONE_PROVIDER=freepbx. */
+export function twilioSmsConfig(): TwilioConfig | null {
+  return smsProvider() === "twilio" ? twilioAccount() : null;
+}
+
+/** The Twilio account, whatever it is used for (checking webhook signatures). */
+export function twilioAccount(): TwilioConfig | null {
   const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
   const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
   const phoneNumber = process.env.TWILIO_PHONE_NUMBER?.trim();
@@ -78,7 +93,11 @@ export function voiceAccessToken(config: BrowserVoiceConfig, identity: string, t
 
 export function requireTwilio(): TwilioConfig {
   const config = twilioConfig();
-  if (!config) throw new ServiceUnavailableException("The phone is not set up on the server (Twilio account and number).");
+  if (!config) {
+    throw new ServiceUnavailableException(
+      phoneProvider() === "twilio" ? "The phone is not set up on the server (Twilio account and number)." : "The phone runs on FreePBX: this needs Twilio.",
+    );
+  }
   return config;
 }
 
@@ -121,9 +140,12 @@ async function post(config: TwilioConfig, resource: string, params: URLSearchPar
   return { sid: data.sid, status: data.status ?? "queued" };
 }
 
-/** Rings `to`; when answered, Twilio fetches TwiML from `url`. `statusCallback` hears when the call ends. */
-export function createCall(config: TwilioConfig, input: { to: string; url: string; statusCallback?: string; timeout: number }) {
-  const params = new URLSearchParams({ To: input.to, From: config.phoneNumber, Url: input.url, Timeout: String(input.timeout) });
+/**
+ * Rings `to`; when answered, Twilio fetches TwiML from `url`. `statusCallback` hears when the call ends. `from`: the
+ * workspace's number to show (else the server's number).
+ */
+export function createCall(config: TwilioConfig, input: { to: string; url: string; statusCallback?: string; timeout: number; from?: string }) {
+  const params = new URLSearchParams({ To: input.to, From: input.from || config.phoneNumber, Url: input.url, Timeout: String(input.timeout) });
   if (input.statusCallback) {
     params.set("StatusCallback", input.statusCallback);
     params.append("StatusCallbackEvent", "completed");
@@ -141,8 +163,8 @@ export function endCall(config: TwilioConfig, callSid: string, status: "canceled
   return post(config, `Calls/${callSid}`, new URLSearchParams({ Status: status }));
 }
 
-export function sendMessage(config: TwilioConfig, input: { to: string; body: string; statusCallback: string }) {
-  return post(config, "Messages", new URLSearchParams({ To: input.to, From: config.phoneNumber, Body: input.body, StatusCallback: input.statusCallback }));
+export function sendMessage(config: TwilioConfig, input: { to: string; body: string; statusCallback: string; from?: string }) {
+  return post(config, "Messages", new URLSearchParams({ To: input.to, From: input.from || config.phoneNumber, Body: input.body, StatusCallback: input.statusCallback }));
 }
 
 // ---- TwiML ----
@@ -287,3 +309,9 @@ export function twimlConfirm(input: { message: string; language: MenuLanguage; a
 
 export const TWIML_HANGUP = `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>`;
 export const TWIML_EMPTY = `<?xml version="1.0" encoding="UTF-8"?><Response></Response>`;
+
+export function requireTwilioSms(): TwilioConfig {
+  const config = twilioSmsConfig();
+  if (!config) throw new ServiceUnavailableException(smsProvider() === "off" ? "Texts are turned off on the server (SMS_PROVIDER=off)." : "Texts are not set up on the server (Twilio account and number).");
+  return config;
+}

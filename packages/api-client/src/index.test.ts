@@ -4,7 +4,7 @@ import { ApiError, createApiClient } from "./index";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-const input = { name: "Awa Diallo", email: "awa@example.com", message: "I need hosting for my shop." };
+const input = { name: "Awa Diallo", email: "awa@example.com", platformId: "other", message: "I need hosting for my shop." };
 
 test("posts the contact message and returns the receipt", async () => {
   let called: { url: string; init?: RequestInit } | undefined;

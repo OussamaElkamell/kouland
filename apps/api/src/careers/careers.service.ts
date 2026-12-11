@@ -3,6 +3,8 @@ import { ConfigService } from "@nestjs/config";
 import type { CvMimeType, JobApplication, JobApplicationReceipt } from "@kouland/contracts";
 import { MailSender } from "../mail/mail-sender";
 import { PrismaService } from "../prisma/prisma.service";
+import { currentWorkspaceId, runInWorkspace } from "../workspace/context";
+import { platformOfCareersArea, workspaceForWebsite } from "../workspace/resolve";
 import { buildApplicationEmail } from "./application-email";
 import { cvAttachmentName, type UploadedCv } from "./cv-file";
 
@@ -22,9 +24,15 @@ export class CareersService {
    * saved first, so an email failure never loses it or fails the request.
    */
   async apply(application: JobApplication, cv: UploadedCv, cvMimeType: CvMimeType, locale: "en" | "fr" | "es"): Promise<JobApplicationReceipt> {
+    // The application goes to the workspace that runs the platform of the chosen area, or the primary one.
+    const workspaceId = await workspaceForWebsite(this.prisma, await platformOfCareersArea(this.prisma, application.area), "area");
+    return runInWorkspace(workspaceId, () => this.save(application, cv, cvMimeType, locale));
+  }
+
+  private async save(application: JobApplication, cv: UploadedCv, cvMimeType: CvMimeType, locale: "en" | "fr" | "es"): Promise<JobApplicationReceipt> {
     const { consent: _consent, ...fields } = application;
     const saved = await this.prisma.jobApplication.create({
-      data: {
+      data: { workspaceId: currentWorkspaceId(),
         ...fields,
         consentAt: new Date(),
         locale,

@@ -32,9 +32,10 @@ export class LinkService {
 
   /**
    * Makes a new link for the account (older unused links stop working) and emails it. The link itself is only
-   * returned when the email was not sent, so the administrator can pass it on another way.
+   * returned when the email was not sent, so the administrator can pass it on another way. `workspaceId`: the
+   * workspace the link opens.
    */
-  async issue(userId: string, purpose: TokenPurpose, issuedById: string | null): Promise<LinkReceipt> {
+  async issue(userId: string, purpose: TokenPurpose, issuedById: string | null, workspaceId: string | null = null): Promise<LinkReceipt> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, name: true, locale: true } });
     const issuer = issuedById ? await this.prisma.user.findUnique({ where: { id: issuedById }, select: { name: true } }) : null;
     const token = randomBytes(32).toString("base64url");
@@ -43,7 +44,7 @@ export class LinkService {
     await this.prisma.$transaction([
       this.prisma.userToken.deleteMany({ where: { userId, usedAt: null } }),
       this.prisma.userToken.create({
-        data: { userId, purpose, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + validHours * 3_600_000), createdById: issuedById },
+        data: { userId, purpose, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + validHours * 3_600_000), createdById: issuedById, workspaceId },
       }),
     ]);
 
@@ -101,8 +102,8 @@ export class LinkService {
       return true;
     });
     if (!claimed) throw expired();
-    const user = await this.sessions.create(found.userId, userAgent, response);
-    return this.auth.me(user);
+    const account = await this.sessions.create(found.userId, userAgent, response);
+    return this.auth.signedIn(account, found.workspaceId, response);
   }
 
   private async find(token: string) {

@@ -1,4 +1,5 @@
 export * from "./common";
+export * from "./workspaces";
 export * from "./auth";
 export * from "./platforms";
 export * from "./customers";
@@ -11,4 +12,5 @@ export * from "./integrations";
 export * from "./communication";
 export * from "./recruitment";
 export * from "./hr";
+export * from "./attendance";
 export * from "./payments";

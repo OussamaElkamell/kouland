@@ -44,7 +44,21 @@
       "remindAfterStart": "The reminder must be before the start.",
       "phone": "Enter the number in international format, e.g. +19185550123.",
       "myPhoneMissing": "Add your phone number on your account page first.",
-      "reconnect": "Connect your mailbox again on your account page."
+      "reconnect": "Connect your mailbox again on your account page.",
+      "noNumber": "Add a phone number to this workspace first (Settings → Phone).",
+      "noExtension": "Your account has no extension yet: ask an administrator.",
+      "unchanged": "Nothing changed.",
+      "inUse": "Still in use.",
+      "notNow": "This is not possible right now. Close this and look at your current status.",
+      "alreadyRecorded": "This was already recorded.",
+      "notActive": "Only active employees can use the time clock.",
+      "alreadyCorrected": "One of these times was already corrected. Close this and start again.",
+      "alreadyWaiting": "A correction for this day is already waiting for a decision.",
+      "alreadyDecided": "This was already decided.",
+      "future": "A time is in the future.",
+      "sequence": "These times do not fit together. Check the order: clock in, meals and breaks (start, then end), clock out.",
+      "tooLarge": "The file is too large.",
+      "wrongType": "This type of file is not accepted."
     }
   },
   "nav": {
@@ -78,7 +92,9 @@
     "hr": "HR",
     "myHr": "My HR",
     "tour": "Take the tour",
-    "payments": "Payments"
+    "payments": "Payments",
+    "workspaces": "Workspaces",
+    "workspaceSettings": "Workspace"
   },
   "login": {
     "title": "Sign in to Kouland CRM",
@@ -420,7 +436,9 @@
       "RECRUITMENT": "Recruitment",
       "HR": "HR",
       "PHONE": "Phone",
-      "PAYMENTS": "Payments"
+      "PAYMENTS": "Payments",
+      "PAYROLL": "Payroll",
+      "ATTENDANCE": "Attendance"
     },
     "level": {
       "NONE": "No access",
@@ -460,7 +478,15 @@
     "departmentsHint": "Gives the person the shared inboxes of these departments.",
     "departmentsAdminHint": "Administrators already see every inbox. A department here makes them ring when a caller chooses it in the phone menu.",
     "emailsAccessHint": "Emails: which inboxes the person sees is chosen on each inbox, or through the departments below.",
-    "emailsAccessLink": "Settings → Emails"
+    "emailsAccessLink": "Settings → Emails",
+    "addedTitle": "Added to this workspace",
+    "addedBody": "{name} already has an account. They can now open {workspace} from the workspace menu, with the access you chose.",
+    "extensionTitle": "Phone extension (FreePBX)",
+    "extension": "Extension",
+    "extensionHint": "The FreePBX extension this person's calls ring, e.g. 1001. Empty: none.",
+    "extensionPassword": "Extension password",
+    "extensionPasswordHint": "Its SIP secret in FreePBX: the CRM signs in with it to answer and place calls in the browser.",
+    "extensionPasswordSaved": "Saved. Enter a new one only to change it."
   },
   "account": {
     "title": "My account",
@@ -650,7 +676,11 @@
     "name": "Name",
     "description": "Description",
     "sortOrder": "Order",
-    "active": "Active"
+    "active": "Active",
+    "head": "Department head",
+    "headHint": "Sees the department's employees on My HR and decides their time off.",
+    "noHead": "No head",
+    "headValue": "Head: {name}"
   },
   "dashboard": {
     "title": "Welcome, {name}",
@@ -824,7 +854,112 @@
       "voicemailHint": "The caller can leave a message of up to 2 minutes. It shows on the call in the CRM, with a notification to the people who would have answered.",
       "voicemailPrompt": "Voicemail message",
       "voicemailPromptHint": "Leave empty for the standard message (\"No one can take your call right now. Please leave a message after the beep…\")."
-    }
+    },
+    "provider": {
+      "twilio": "Twilio",
+      "freepbx": "FreePBX"
+    },
+    "serverNumberSpare": "Server number (used when this workspace has no number)",
+    "numbers": {
+      "title": "Numbers",
+      "add": "Add a number",
+      "edit": "Edit number",
+      "hint": "Calls and texts to these numbers reach this workspace. A number can be for the whole business (main line), one platform, or several platforms. Outgoing calls and texts show the number of the customer's platform, else the default number. Point each number's voice and SMS addresses (left) to the CRM in Twilio.",
+      "empty": "No number yet: the server's number is used as the main line.",
+      "default": "Default",
+      "mainLine": "Main line (no platform)",
+      "onePlatform": "For one platform:",
+      "menu": "Callers choose the platform:",
+      "recognize": "Callers recognised, else they choose:",
+      "number": "Number",
+      "numberHint": "In international format, e.g. +13125550100. It must be a number of your Twilio account (or FreePBX trunk).",
+      "label": "Name",
+      "labelHint": "E.g. Sales line.",
+      "platforms": "Platforms",
+      "platformsHint": "None: the main line. One: calls and texts are about that platform. Several: choose below how callers are sorted.",
+      "modeTitle": "With several platforms",
+      "mode": {
+        "MENU": {
+          "title": "Ask the caller",
+          "body": "\"For KoulandHost, press 1…\" before anything else."
+        },
+        "RECOGNIZE": {
+          "title": "Recognise the caller",
+          "body": "A known customer of exactly one of these platforms goes straight to it; others are asked."
+        }
+      },
+      "makeDefault": "Default number for outgoing calls and texts",
+      "removeTitle": "Remove this number?",
+      "removeBody": "Calls and texts to {number} will no longer reach this workspace. The number stays in your Twilio account.",
+      "platformPrompt": "Platform menu recording",
+      "platformPromptHint": "FreePBX: the System Recording that lists this number's platforms in order (\"For KoulandHost, press 1…\"), e.g. custom/platforms. Without it, callers skip the platform choice.",
+      "hintPbx": "Calls and texts to these numbers reach this workspace. A number can be for the whole business (main line), one platform, or several platforms. Outgoing calls and texts show the number of the customer's platform, else the default number. In FreePBX, send each number's inbound route to the CRM (left); in Twilio, keep its SMS address."
+    },
+    "pbx": {
+      "status": {
+        "connected": "Connected",
+        "disconnected": "Not connected",
+        "notConfigured": "Not set up"
+      },
+      "statusHint": {
+        "connected": "The CRM is connected to your FreePBX server and runs the calls it hands over.",
+        "disconnected": "The CRM cannot reach your FreePBX server right now. It keeps trying; check the address, the ARI user and the firewall.",
+        "notConfigured": "Set FREEPBX_ARI_URL, FREEPBX_ARI_USERNAME, FREEPBX_ARI_PASSWORD and FREEPBX_TRUNK_DIAL on the server, then restart it."
+      },
+      "setupTitle": "Set up on the PBX",
+      "setup": {
+        "ari": "Settings → Asterisk REST Interface Users: create the user the CRM signs in with. The CRM's app name is \"{app}\".",
+        "dialplan": "Add the lines below to extensions_custom.conf (Admin → Config Edit), then apply the configuration.",
+        "route": "Admin → Custom Destinations: add the target below, and point each inbound route (your numbers) to it.",
+        "trunk": "Connections → Trunks: the Twilio SIP trunk your numbers use. FREEPBX_TRUNK_DIAL tells the CRM how to call through it.",
+        "extensions": "Applications → Extensions: one per person, then set it on their account in Settings → Accounts. For calls in the browser, turn on WebRTC for the extension."
+      },
+      "routeTarget": "Custom destination target",
+      "browserOn": "People with an extension and its password can answer and place calls from the CRM in their browser.",
+      "browserOff": "Set FREEPBX_WSS_URL and FREEPBX_SIP_DOMAIN on the server to answer and place calls from the browser.",
+      "smsTitle": "Texts",
+      "smsHint": "Texts still go through your Twilio number. In Twilio, keep this address as the number's \"A message comes in\" webhook."
+    },
+    "prompts": {
+      "title": "Recordings",
+      "hint": "FreePBX plays recordings, not text. Upload each one in Admin → System Recordings and enter its name here (for example custom/main-menu). Empty: Asterisk's own English message where there is one.",
+      "recorded": {
+        "label": "Recording notice",
+        "hint": "\"This call may be recorded\": played first when calls are recorded. None: not played.",
+        "placeholder": "custom/recorded"
+      },
+      "menu": {
+        "label": "Department menu",
+        "hint": "The greeting and every option of the phone menu (\"For sales, press 1…\"). None: the menu is skipped.",
+        "placeholder": "custom/main-menu"
+      },
+      "hold": {
+        "label": "Transfer hold",
+        "hint": "Played before the hold music while a call is transferred.",
+        "placeholder": "pls-hold-while-try"
+      },
+      "voicemail": {
+        "label": "Voicemail greeting",
+        "hint": "Invites the caller to leave a message after the beep.",
+        "placeholder": "vm-intro"
+      },
+      "thanks": {
+        "label": "After the message",
+        "hint": "Played once the caller left a message.",
+        "placeholder": "vm-goodbye"
+      },
+      "nobody": {
+        "label": "Nobody available",
+        "hint": "Played when nobody answered and voicemail is off.",
+        "placeholder": "vm-nobodyavail"
+      },
+      "invalid": {
+        "label": "Wrong key",
+        "hint": "Played before a menu is repeated.",
+        "placeholder": "option-is-invalid"
+      }
+    },
+    "subtitleFreepbx": "Calls through the company's FreePBX server; texts through its Twilio number."
   },
   "phone": {
     "title": "Phone",
@@ -918,7 +1053,8 @@
       "transferNobody": "Nobody else can take calls: give someone phone access (View and edit) first.",
       "transferring": "Transferring… the caller is on hold.",
       "transferFailed": "The call could not be transferred.",
-      "transferredBy": "Transferred by {name}"
+      "transferredBy": "Transferred by {name}",
+      "pbxLost": "Lost the connection to the phone system. Reconnecting…"
     },
     "dialer": {
       "newCall": "New call",
@@ -1127,25 +1263,30 @@
     "tabs": {
       "employees": "Employees",
       "time-off": "Time off",
-      "payroll": "Payroll"
+      "payroll": "Payroll",
+      "settings": "Settings",
+      "attendance": "Attendance"
     },
     "views": {
       "current": "Current",
       "ACTIVE": "Active",
       "ON_LEAVE": "On leave",
       "TERMINATED": "Former",
-      "all": "All"
+      "all": "All",
+      "SUSPENDED": "Suspended"
     },
     "status": {
       "ACTIVE": "Active",
       "ON_LEAVE": "On leave",
-      "TERMINATED": "Former employee"
+      "TERMINATED": "Former employee",
+      "SUSPENDED": "Suspended"
     },
     "employmentType": {
       "FULL_TIME": "Full-time",
       "PART_TIME": "Part-time",
       "CONTRACTOR": "Contractor",
-      "INTERN": "Intern"
+      "INTERN": "Intern",
+      "TEMPORARY": "Temporary"
     },
     "payType": {
       "SALARY": "Salary",
@@ -1208,7 +1349,17 @@
       "emergencyName": "Emergency contact",
       "emergencyPhone": "Their phone",
       "emergencyRelation": "Relationship",
-      "notes": "Notes"
+      "notes": "Notes",
+      "employeeNumber": "Employee ID",
+      "legalName": "Legal name",
+      "middleName": "Middle name",
+      "preferredName": "Goes by",
+      "workArrangement": "Work arrangement",
+      "schedule": "Work schedule",
+      "taxCountry": "Country",
+      "taxState": "State",
+      "taxRegion": "Region or province",
+      "taxJurisdiction": "Payroll tax jurisdiction"
     },
     "form": {
       "identity": "Identity",
@@ -1220,7 +1371,16 @@
       "notes": "HR notes",
       "notesHint": "Only HR sees these notes.",
       "accountHint": "Link the employee's CRM account so they can use My HR (time off, payslips, their details).",
-      "payHint": "Social Security numbers and bank details are not kept in the CRM: they stay with the payroll provider."
+      "numberHint": "An employee ID is given automatically when you save.",
+      "numberIs": "Employee ID: {number}",
+      "legalHint": "As on official documents.",
+      "preferredHint": "If they use another first name at work.",
+      "scheduleHint": "Used later to spot late arrivals and absences.",
+      "statusHint": "To put on leave, suspend, terminate or reactivate, use the buttons on the employee's page.",
+      "jurisdiction": "Payroll tax jurisdiction",
+      "jurisdictionHint": "Where the employee's payroll taxes apply. It decides which tax rules payroll uses.",
+      "payCreateHint": "Later changes to pay are made from the employee's page, with the date they take effect.",
+      "payLaterHint": "Pay is set by someone with Payroll access, from the employee's page."
     },
     "addEmployee": "Add employee",
     "editEmployee": "Edit {name}",
@@ -1228,7 +1388,7 @@
     "delete": "Delete",
     "deleteTitle": "Delete {name}'s record?",
     "deleteBody": "Their documents, time off and payslips are deleted for good. To keep the history, set their status to Former employee instead.",
-    "searchPlaceholder": "Search by name, job title or email",
+    "searchPlaceholder": "Search by name, employee ID, job title or email",
     "anyDepartment": "All departments",
     "empty": "No employees yet",
     "emptyBody": "Add Kouland's employees to keep their records, time off and payroll here.",
@@ -1343,7 +1503,177 @@
     "hoursValue": "{hours} hours",
     "total": "Total",
     "netPay": "Net pay",
-    "payslipFooter": "Payroll record from Kouland Technology, Inc. Keep it for your records."
+    "payslipFooter": "Payroll record from Kouland Technology, Inc. Keep it for your records.",
+    "workArrangement": {
+      "OFFICE": "Office",
+      "REMOTE": "Remote",
+      "HYBRID": "Hybrid"
+    },
+    "paymentMethod": {
+      "DIRECT_DEPOSIT": "Direct deposit",
+      "CHECK": "Check",
+      "CASH": "Cash",
+      "OTHER": "Other"
+    },
+    "bankAccountType": {
+      "CHECKING": "Checking",
+      "SAVINGS": "Savings"
+    },
+    "filingStatus": {
+      "SINGLE": "Single or married filing separately",
+      "MARRIED_JOINTLY": "Married filing jointly",
+      "HEAD_OF_HOUSEHOLD": "Head of household"
+    },
+    "noSchedule": "No schedule",
+    "yes": "Yes",
+    "no": "No",
+    "photo": {
+      "add": "Add photo",
+      "change": "Change photo",
+      "remove": "Remove photo",
+      "hint": "A clear photo of the face. It will be used to check attendance photos."
+    },
+    "statusAction": {
+      "ACTIVE": "Reactivate",
+      "ON_LEAVE": "Put on leave",
+      "SUSPENDED": "Suspend",
+      "TERMINATED": "Terminate",
+      "ACTIVETitle": "Reactivate {name}",
+      "ON_LEAVETitle": "Put {name} on leave",
+      "SUSPENDEDTitle": "Suspend {name}",
+      "TERMINATEDTitle": "Terminate {name}",
+      "ACTIVEBody": "The employee becomes active again. If they had left, their end date is cleared.",
+      "ON_LEAVEBody": "For a long absence such as parental or medical leave. Day-to-day time off goes through time off requests.",
+      "SUSPENDEDBody": "The employee stays on record but is suspended from work until reactivated.",
+      "TERMINATEDBody": "The employee leaves the company on this date, which becomes their end date. Their record and history are kept."
+    },
+    "effectiveDate": "Effective date",
+    "reasonLabel": "Reason",
+    "reasonHint": "Kept in the employee's history.",
+    "payReasonHint": "For example: yearly raise, promotion.",
+    "payChangeNotice": "The new pay applies from now on. The history keeps the old pay and the date.",
+    "changePay": "Change pay",
+    "changePayTitle": "Change pay for {name}",
+    "payNotSet": "Pay has not been set yet.",
+    "payDetails": {
+      "title": "Pay details",
+      "editTitle": "Pay details for {name}",
+      "howPaid": "How they are paid",
+      "method": "Payment method",
+      "bank": "Bank account",
+      "bankAccount": "Bank account",
+      "bankName": "Bank name",
+      "accountType": "Account type",
+      "noBank": "None saved",
+      "show": "Show",
+      "hide": "Hide",
+      "recorded": "Every time the full account is shown, it is recorded.",
+      "keepBank": "Keep the saved account (ending {last4})",
+      "newBank": "Enter a new account",
+      "removeBank": "Remove the account",
+      "holder": "Account holder",
+      "routing": "Routing number",
+      "account": "Account number",
+      "bankCode": "Bank code or SWIFT",
+      "iban": "Account number or IBAN",
+      "w4": "Federal withholding (Form W-4)",
+      "filingStatus": "Filing status",
+      "exempt": "Exempt from withholding",
+      "exemptLabel": "Claims exemption from withholding",
+      "multipleJobs": "Multiple jobs or spouse works (step 2)",
+      "dependents": "Dependents amount (step 3)",
+      "dependentsHint": "Yearly amount from step 3.",
+      "otherIncome": "Other income (step 4a)",
+      "otherIncomeHint": "Yearly amount.",
+      "deductions": "Deductions (step 4b)",
+      "deductionsHint": "Yearly amount.",
+      "extraWithholding": "Extra withholding (step 4c)",
+      "extraHint": "Per pay period.",
+      "stateTitle": "State withholding",
+      "countryTitle": "Local withholding",
+      "regionAllowances": "Allowances",
+      "regionExtra": "Extra withholding per pay period",
+      "hint": "Only people with Payroll access see this. The bank account is stored encrypted.",
+      "encrypted": "The bank account is stored encrypted and shown only to people with Payroll access. Every change is recorded."
+    },
+    "history": {
+      "title": "Employment history",
+      "empty": "No changes yet.",
+      "kind": {
+        "HIRED": "Hired",
+        "JOB": "Job change",
+        "PAY": "Pay change",
+        "STATUS": "Status change"
+      },
+      "effective": "effective {date}",
+      "by": "{name} · {date}",
+      "system": "Kouland CRM"
+    },
+    "historyField": {
+      "legalName": "Legal name",
+      "jobTitle": "Job title",
+      "department": "Department",
+      "manager": "Manager",
+      "employmentType": "Employment type",
+      "workArrangement": "Work arrangement",
+      "schedule": "Schedule",
+      "startDate": "Start date",
+      "taxJurisdiction": "Tax jurisdiction",
+      "status": "Status",
+      "endDate": "End date",
+      "payType": "Pay type",
+      "payRate": "Rate",
+      "payFrequency": "Pay frequency"
+    },
+    "settings": {
+      "subtitle": "Employee IDs and work schedules.",
+      "numbers": "Employee IDs",
+      "prefix": "Prefix",
+      "prefixHint": "New IDs look like {example}. Existing IDs never change.",
+      "saved": "Saved."
+    },
+    "schedules": {
+      "title": "Work schedules",
+      "intro": "Weekly working hours you give to employees. Attendance will use them to spot late arrivals and absences.",
+      "add": "Add schedule",
+      "editTitle": "Edit schedule",
+      "empty": "No schedules yet",
+      "emptyBody": "Create one, for example \"Office 9 to 5\".",
+      "weekly": "{hours} h a week",
+      "grace": "{minutes} min grace",
+      "noDays": "No working days",
+      "deleteTitle": "Delete {name}?",
+      "deleteBody": "Nobody uses this schedule. It will be deleted.",
+      "name": "Name",
+      "namePlaceholder": "Office 9 to 5",
+      "graceLabel": "Grace period (minutes)",
+      "graceHint": "Arrivals within this time are not late.",
+      "timeZone": "Time zone",
+      "timeZoneHint": "Leave empty to use the workspace's time zone.",
+      "days": "Working days",
+      "start": "Start",
+      "end": "End",
+      "off": "Day off",
+      "activeLabel": "Active (can be given to employees)"
+    },
+    "weekday": {
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat",
+      "7": "Sun"
+    },
+    "weekdayLong": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    }
   },
   "myHr": {
     "title": "My HR",
@@ -1366,7 +1696,8 @@
     "myPayments": "My payments",
     "myPaymentsHint": "Bonuses, reimbursements and other payments outside payroll.",
     "noPayments": "No payments yet.",
-    "paymentOnItsWay": "On its way"
+    "paymentOnItsWay": "On its way",
+    "myTeam": "My team"
   },
   "quickSearch": {
     "button": "Search or jump to…",
@@ -1576,5 +1907,290 @@
     "recordPayment": "Record a payment",
     "recordTitle": "Record a payment to {name}",
     "employeeSectionHint": "Bonuses, reimbursements and other payments outside payroll."
+  },
+  "workspaces": {
+    "current": "Workspace",
+    "manage": "Manage workspaces",
+    "title": "Workspaces",
+    "subtitle": "Each workspace is a separate business with its own customers, team, platforms and settings.",
+    "add": "New workspace",
+    "edit": "Edit workspace",
+    "create": "Create workspace",
+    "ownerOnly": "Only account owners can manage workspaces.",
+    "adminOnly": "Only administrators can change this workspace.",
+    "thisTab": "Open here",
+    "primary": "Primary",
+    "archived": "Archived",
+    "setupPending": "Setup not finished",
+    "counts": "{members, plural, one {# member} other {# members}} · {customers, plural, one {# customer} other {# customers}} · {platforms, plural, one {# platform} other {# platforms}}",
+    "open": "Open",
+    "makePrimary": "Make primary",
+    "archive": "Archive",
+    "restore": "Restore",
+    "primaryHelp": "Website requests marked \"Other\" (no particular platform) go to the primary workspace.",
+    "name": "Business name",
+    "slug": "Short address",
+    "slugHint": "Lowercase letters, numbers and dashes. Used in links.",
+    "slugHintNew": "Made from the name when left empty.",
+    "legalName": "Legal name",
+    "legalNameHint": "Shown on payslips and payment pages.",
+    "timeZone": "Time zone",
+    "currency": "Currency",
+    "currencyHint": "Three-letter code, e.g. USD or EUR.",
+    "adminTitle": "Administrator",
+    "adminHelp": "Who sets up this workspace. Leave empty to set it up yourself.",
+    "adminEmail": "Administrator's email",
+    "adminName": "Administrator's name",
+    "createdTitle": "Workspace created",
+    "createdBody": "{name} is ready. Its administrator is guided through the setup on their first visit.",
+    "inviteSent": "The invitation email was sent to the administrator.",
+    "adminAdded": "The administrator already has an account and can open the workspace now.",
+    "inviteNotSent": "The invitation email could not be sent. Send this link to the administrator another way:",
+    "inviteLink": "Invitation link",
+    "openNew": "Open it",
+    "settingsTitle": "Workspace",
+    "settingsSubtitle": "This business's name, address, time zone and currency.",
+    "setupBanner": "{count, plural, one {# setup step is left} other {# setup steps are left}} for this workspace.",
+    "continueSetup": "Continue setup",
+    "confirm": {
+      "archive": {
+        "title": "Archive {name}?",
+        "body": "Nobody can open {name} until it is restored. Its data is kept, and its website forms and phone stop receiving requests.",
+        "action": "Archive"
+      },
+      "restore": {
+        "title": "Restore {name}?",
+        "body": "Its members can open {name} again.",
+        "action": "Restore"
+      },
+      "primary": {
+        "title": "Make {name} the primary workspace?",
+        "body": "Website requests about no particular platform will go to {name}.",
+        "action": "Make primary"
+      }
+    }
+  },
+  "setup": {
+    "title": "Set up {name}",
+    "subtitle": "A few steps to get this business ready. Each one can be skipped and done later.",
+    "adminOnly": "Only administrators can set up this workspace.",
+    "open": "Open",
+    "markDone": "Mark as done",
+    "skip": "Skip for now",
+    "saveContinue": "Save and continue",
+    "doneLabel": "(done)",
+    "finishedTitle": "Setup finished",
+    "finishedBody": "Everything can still be changed later in Settings.",
+    "toDashboard": "Go to the dashboard",
+    "steps": {
+      "details": {
+        "title": "Business details",
+        "body": "Name, legal name, time zone and currency."
+      },
+      "platforms": {
+        "title": "Platforms",
+        "body": "Add the websites and apps this business runs, so customers, tickets and website forms are sorted by platform."
+      },
+      "departments": {
+        "title": "Departments",
+        "body": "The teams that tickets and calls are sent to, e.g. Support or Billing."
+      },
+      "team": {
+        "title": "Team",
+        "body": "Invite the people who work in this business and choose what each one can do."
+      },
+      "phone": {
+        "title": "Phone",
+        "body": "Choose this business's numbers, opening hours and who answers calls."
+      },
+      "emails": {
+        "title": "Shared inboxes",
+        "body": "Connect the business's mailboxes, such as support@ or sales@."
+      }
+    }
+  },
+  "attendance": {
+    "clock": "Time clock",
+    "subtitle": "Who is working now, past days and corrections.",
+    "teamTitle": "Team attendance",
+    "teamAttendance": "Attendance",
+    "teamAttendanceWaiting": "{count, plural, one {# correction to decide} other {# corrections to decide}}",
+    "myHr": "My HR",
+    "noAccess": "You do not have access to attendance.",
+    "views": {
+      "live": "Live",
+      "history": "History",
+      "corrections": "Corrections",
+      "locations": "Work locations"
+    },
+    "state": {
+      "OUT": "Not clocked in",
+      "WORKING": "Working",
+      "MEAL": "On meal break",
+      "BREAK": "On a break"
+    },
+    "kind": {
+      "CLOCK_IN": "Clock in",
+      "MEAL_START": "Meal start",
+      "MEAL_END": "Meal end",
+      "BREAK_START": "Break start",
+      "BREAK_END": "Break end",
+      "CLOCK_OUT": "Clock out"
+    },
+    "action_": {
+      "CLOCK_IN": "Clock in",
+      "MEAL_START": "Go to meal",
+      "MEAL_END": "Back from meal",
+      "BREAK_START": "Start a break",
+      "BREAK_END": "End the break",
+      "CLOCK_OUT": "Clock out"
+    },
+    "since": "since {time}",
+    "todaySchedule": "Scheduled today: {start}–{end}",
+    "noScheduleToday": "Nothing scheduled today.",
+    "cannotClock": "Only active employees can use the time clock. Ask HR if this is a mistake.",
+    "forgotClockOut": "You did not clock out on {date}.",
+    "askCorrection": "Ask for a correction",
+    "myAttendance": "My attendance",
+    "noDays": "Nothing recorded in the last two weeks.",
+    "myCorrections": "My correction requests",
+    "withdraw": "Withdraw",
+    "takePhoto": "Take the photo",
+    "retake": "Retake",
+    "confirm": "Confirm: {action}",
+    "photoTaken": "The photo just taken",
+    "cameraStarting": "Starting the camera. Allow it if your browser asks.",
+    "camera": {
+      "denied": "The camera is blocked",
+      "none": "No camera found",
+      "busy": "The camera could not start",
+      "unsupported": "This browser cannot use the camera"
+    },
+    "cameraHelp": {
+      "denied": "Allow the camera for this site in your browser’s settings, then try again.",
+      "none": "Use a phone, tablet or computer with a camera, or ask for a correction.",
+      "busy": "Close other apps using the camera, then try again.",
+      "unsupported": "Use an up-to-date browser over a secure (https) address."
+    },
+    "privacy": "Saved with the photo: the time, your device and internet address, and your location if you allow it. Your managers and HR can see them.",
+    "lateBy": "Late {minutes} min",
+    "missingClockOut": "No clock-out",
+    "missingCount": "{count, plural, one {# missing clock-out} other {# missing clock-outs}}",
+    "pendingCount": "{count, plural, one {# correction} other {# corrections}}",
+    "place": {
+      "INSIDE": "At a work location",
+      "OUTSIDE": "Outside work locations",
+      "UNKNOWN": "Location not shared"
+    },
+    "placeNear": "{meters} m from {name}",
+    "placeLabel": "Location",
+    "coordinates": "Coordinates",
+    "time": "Time",
+    "device": "Device",
+    "ip": "Internet address",
+    "noPhoto": "No photo.",
+    "addedByCorrection": "Added by an approved correction: no photo.",
+    "voidedNote": "A correction replaced or removed this. It is kept for the record and no longer counts.",
+    "photoOf": "Photo of {name}",
+    "board": {
+      "WORKING": "Working",
+      "MEAL": "Meal break",
+      "BREAK": "Break",
+      "LATE": "Late",
+      "ABSENT": "Absent",
+      "EXPECTED": "Expected",
+      "FINISHED": "Finished",
+      "ON_LEAVE": "Time off",
+      "DAY_OFF": "Day off",
+      "NOT_IN": "Not clocked in"
+    },
+    "filter": {
+      "all": "Everyone",
+      "working": "Working",
+      "onBreak": "On a break",
+      "late": "Late",
+      "absent": "Absent",
+      "away": "Time off",
+      "attention": "To check"
+    },
+    "noEmployees": "No employees yet",
+    "nobody": "Nobody right now.",
+    "employee": "Employee",
+    "everyone": "Everyone",
+    "from": "From",
+    "to": "To",
+    "noHistory": "Nothing recorded on these days",
+    "rangeError": "Choose at most 31 days, with the start before the end.",
+    "correct": "Correct",
+    "correctDay": "Correct a day",
+    "requestTitle": "Ask for a correction",
+    "recordTitle": "Correct {name}’s day",
+    "day": "Day",
+    "timesOn": "Times on {date}",
+    "timesIn": "Times are in {zone}.",
+    "noPunches": "Nothing was recorded on this day.",
+    "action": "Action",
+    "nextDay": "next day",
+    "remove": "Remove",
+    "keep": "Keep",
+    "addTime": "Add a time",
+    "nothingChanged": "Change, add or remove a time first.",
+    "timeMissing": "Enter every time.",
+    "reasonLabel": "Reason",
+    "reason": {
+      "FORGOT": "Forgot",
+      "NO_CAMERA": "No camera",
+      "DEVICE": "Device problem",
+      "WRONG_TIME": "Wrong time",
+      "OTHER": "Other"
+    },
+    "explanation": "What happened?",
+    "requestHint": "Your manager or HR approves it. The original times are kept.",
+    "recordHint": "It applies at once and is recorded with your name. The original times are kept.",
+    "sendRequest": "Send request",
+    "applyCorrection": "Apply",
+    "changeAdd": "Add {kind} at {time}",
+    "changeMove": "{kind}: {from} → {time}",
+    "changeRemove": "Remove {kind} at {from}",
+    "correctionStatus": {
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "REFUSED": "Refused",
+      "CANCELLED": "Withdrawn"
+    },
+    "decidedBy": "{name}, {date}",
+    "correctionViews": {
+      "pending": "To decide",
+      "all": "All"
+    },
+    "noPending": "Nothing to decide",
+    "noCorrections": "No corrections yet",
+    "approve": "Approve",
+    "refuse": "Refuse",
+    "approveTitle": "Approve this correction?",
+    "refuseTitle": "Refuse this correction?",
+    "noteToEmployee": "Note to the employee",
+    "locations": "Work locations",
+    "locationsIntro": "Clock-ins outside these places are flagged, never refused. Office staff are checked against the offices, remote staff against their own approved places.",
+    "noLocations": "No work locations yet",
+    "noLocationsBody": "Until you add one, locations are not checked.",
+    "addLocation": "Add location",
+    "editLocation": "Edit location",
+    "office": "Office",
+    "remoteOf": "{name} (remote)",
+    "inactive": "Inactive",
+    "radius": "Radius in metres",
+    "radiusHint": "Phones are often 20 to 50 m off: 100 m or more works best.",
+    "radiusValue": "{meters} m around",
+    "locationName": "Name",
+    "locationFor": "For",
+    "locationForHint": "An office is for everyone who works on site; or choose one employee’s approved remote place.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "useMyPosition": "Use where I am now",
+    "noPosition": "Your browser did not share a position.",
+    "locationActive": "Active",
+    "deleteLocation": "Delete {name}?",
+    "deleteLocationBody": "Past clock-ins keep their record."
   }
 }

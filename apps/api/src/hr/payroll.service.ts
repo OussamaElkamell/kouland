@@ -14,7 +14,8 @@ import type { AuthUser } from "../auth/auth-user";
 import { notFound } from "../common/prisma-errors";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { bad, decimal, employeeRef, hasHr, round2 } from "./hr-common";
+import { bad, decimal, employeeRef, hasPayroll, round2 } from "./hr-common";
+import { currentWorkspaceId } from "../workspace/context";
 
 const PAYSLIP_SELECT = {
   id: true,
@@ -124,6 +125,7 @@ export class PayrollService {
     const periods = PERIODS_PER_YEAR[input.payFrequency];
     const run = await this.prisma.payRun.create({
       data: {
+        workspaceId: currentWorkspaceId(),
         periodStart: input.periodStart,
         periodEnd: input.periodEnd,
         payDate: input.payDate,
@@ -136,7 +138,7 @@ export class PayrollService {
             const regular = e.payType === "SALARY" ? round2(decimal(e.payRate) / periods) : 0;
             const lines: PayslipLine[] = [{ kind: "EARNING", label: "Regular pay", amount: regular }];
             const sums = totals(lines);
-            return { employeeId: e.id, jobTitle: e.jobTitle, payType: e.payType, payRate: e.payRate, hours: e.payType === "HOURLY" ? 0 : null, lines, ...sums };
+            return { workspaceId: currentWorkspaceId(), employeeId: e.id, jobTitle: e.jobTitle, payType: e.payType, payRate: e.payRate, hours: e.payType === "HOURLY" ? 0 : null, lines, ...sums };
           }),
         },
       },
@@ -216,7 +218,7 @@ export class PayrollService {
     const row = await this.prisma.payslip.findUnique({ where: { id }, select: PAYSLIP_SELECT });
     if (!row) throw notFound("Payslip");
     const own = row.employee.userId === user.id && row.payRun.status === "FINALIZED";
-    if (!own && !hasHr(user, "VIEW")) throw notFound("Payslip");
+    if (!own && !hasPayroll(user, "VIEW")) throw notFound("Payslip");
     return toPayslip(row);
   }
 

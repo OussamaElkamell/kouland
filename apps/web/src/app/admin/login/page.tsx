@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Field, Input } from "@kouland/ui";
 import { useSubmit } from "@/admin/hooks";
 import { saveCrmLocale } from "@/admin/locale";
+import { pinWorkspace } from "@/admin/workspace";
 import { FormError } from "@/admin/ui";
 import { api } from "@/lib/api";
 
@@ -28,6 +29,7 @@ function LoginForm() {
     const user = await submit(() => api.auth.login({ email, password }));
     if (!user) return;
     saveCrmLocale(user.locale);
+    pinWorkspace(user.workspace.id);
     router.replace(safeNext(params.get("next")));
     router.refresh();
   }

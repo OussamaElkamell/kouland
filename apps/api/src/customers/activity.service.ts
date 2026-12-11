@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { ActivityType, Prisma } from "@prisma/client";
 import type { Activity } from "@kouland/contracts";
 import { PrismaService } from "../prisma/prisma.service";
+import { currentWorkspaceId } from "../workspace/context";
 
 type Client = Prisma.TransactionClient | PrismaService;
 
@@ -46,6 +47,6 @@ export class ActivityService {
     },
     client: Client = this.prisma,
   ) {
-    return client.activity.create({ data: event, select: { id: true } });
+    return client.activity.create({ data: { ...event, workspaceId: currentWorkspaceId() }, select: { id: true } });
   }
 }
