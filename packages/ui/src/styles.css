@@ -33,10 +33,25 @@
   --shadow-card: 0 1px 2px rgba(15, 23, 32, 0.05), 0 6px 20px -8px rgba(15, 23, 32, 0.1);
   --shadow-lift: 0 16px 40px -12px rgba(15, 23, 32, 0.22);
 
+  /* Chart series, in this order (checked for colour blindness on these surfaces). Slot 1 is the brand red. */
+  --chart-1: 209 15 44;
+  --chart-2: 37 125 224;
+  --chart-3: 0 184 148;
+  --chart-4: 242 166 0;
+  --chart-5: 106 76 226;
+  --chart-6: 238 127 172;
+
   color-scheme: light;
 }
 
 html.dark {
+  --chart-1: 232 28 58;
+  --chart-2: 51 140 237;
+  --chart-3: 0 168 136;
+  --chart-4: 210 142 5;
+  --chart-5: 152 135 239;
+  --chart-6: 226 77 139;
+
   --color-bg: 2 8 14;
   --color-bg-alt: 5 13 19;
   --color-surface: 7 17 23;

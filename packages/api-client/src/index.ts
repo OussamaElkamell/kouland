@@ -17,6 +17,7 @@ import {
   attendanceCorrectionSchema,
   attendanceDaySchema,
   myAttendanceSchema,
+  hrDashboardSchema,
   workLocationSchema,
   type AttendanceDaysQuery,
   type CorrectionDecisionInput,
@@ -442,6 +443,8 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch, workspace, 
       myPhotoUrl: (version?: string | number) => browserUrl(`/hr/me/photo${version ? `?v=${encodeURIComponent(String(version))}` : ""}`),
       /** A team member's photo, for their manager or department head (not fetched). */
       teamPhotoUrl: (id: string) => browserUrl(`/hr/me/team/${id}/photo`),
+      /** HR at a glance (HR view); payroll and attendance blocks need their own access. */
+      dashboard: () => request("GET", "/hr/dashboard", hrDashboardSchema),
       /** The signed-in person's time clock. */
       myAttendance: () => request("GET", "/hr/me/attendance", myAttendanceSchema),
       /** Clock in, meal, break or clock out, with the live photo. */

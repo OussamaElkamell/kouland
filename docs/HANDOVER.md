@@ -41,6 +41,10 @@ and releases in [RELEASE.md](RELEASE.md).
 
 ## HR in short
 
+HR → **Overview** shows headcount, the last pay run (Payroll access), today's attendance (Attendance access), time off
+and what is waiting for a decision. The main Dashboard shows the same kind of cards and charts for customers, sales,
+tickets and tasks, each only for people with access to that area.
+
 1. HR → Settings: the employee ID prefix (EMP- by default) and the weekly work schedules.
 2. HR → Time off → Types of time off: create PTO, sick leave, unpaid leave… with days a year.
 3. HR → Add employee: legal name, job, manager, work arrangement (office, remote, hybrid), schedule, payroll tax

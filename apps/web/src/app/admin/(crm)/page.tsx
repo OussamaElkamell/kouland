@@ -9,6 +9,7 @@ import { useFormat, useLoad } from "@/admin/hooks";
 import { TICKET_PRIORITY_TONE, TICKET_STATUS_TONE } from "@/admin/labels";
 import { useCan, useSession } from "@/admin/session";
 import { Badge, EmptyState, ErrorNotice, LoadingRows, PageHeader, PlatformMark, Select, rowLink } from "@/admin/ui";
+import { Bars, CheckRow, DashCard, Donut, KpiCard, Ring, RingFigures, Trend } from "@/admin/charts";
 import { api } from "@/lib/api";
 
 /**
@@ -54,45 +55,152 @@ export default function DashboardPage() {
         </div>
       ) : (
         <div className={`flex flex-col gap-6 ${dashboard.loading ? "opacity-60" : ""}`}>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {d.customers && <Stat icon="users" href="/admin/customers" label={t("stats.customers")} value={d.customers.customers} note={t("stats.prospects", { count: d.customers.prospects })} />}
-            {d.sales && (
-              <Stat
-                icon="chart"
-                href="/admin/sales"
-                label={t("stats.openDeals")}
-                value={d.sales.open}
-                note={d.sales.openValue.length ? d.sales.openValue.map((value) => format.money(value.amount, value.currency)).join(" · ") : t("stats.wonThisMonth", { count: d.sales.wonThisMonth })}
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))]">
+            {d.customers && (
+              <KpiCard
+                icon="users"
+                slot={1}
+                href="/admin/customers"
+                label={t("stats.customers")}
+                value={format.number(d.customers.customers)}
+                note={t("stats.prospects", { count: d.customers.prospects })}
+                trend={<NewThisMonth count={d.customers.newThisMonth} previous={d.customers.newLastMonth} />}
               />
             )}
-            {d.tickets && <Stat icon="ticket" href="/admin/tickets" label={t("stats.activeTickets")} value={d.tickets.active} note={t("stats.urgentTickets", { count: d.tickets.urgent })} alert={d.tickets.urgent > 0} />}
-            {d.tasks && <Stat icon="check" href="/admin/agenda" label={t("stats.pendingTasks")} value={d.tasks.pending} note={t("stats.overdue", { count: d.tasks.overdue })} alert={d.tasks.overdue > 0} />}
+            {d.sales && (
+              <KpiCard
+                icon="chart"
+                slot={2}
+                href="/admin/sales"
+                label={t("stats.openDeals")}
+                value={format.number(d.sales.open)}
+                note={d.sales.openValue.length ? d.sales.openValue.map((value) => format.money(value.amount, value.currency)).join(" · ") : t("stats.noValue")}
+              />
+            )}
+            {d.tickets && (
+              <KpiCard
+                icon="ticket"
+                slot={0}
+                href="/admin/tickets"
+                label={t("stats.activeTickets")}
+                value={format.number(d.tickets.active)}
+                note={t("stats.urgentTickets", { count: d.tickets.urgent })}
+                trend={d.tickets.urgent > 0 ? <Badge tone="error">{t("stats.needsAction")}</Badge> : undefined}
+              />
+            )}
+            {d.tasks && (
+              <KpiCard
+                icon="check"
+                slot={4}
+                href="/admin/agenda"
+                label={t("stats.pendingTasks")}
+                value={format.number(d.tasks.pending)}
+                note={t("stats.overdue", { count: d.tasks.overdue })}
+              />
+            )}
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            {d.tickets && (
-              <Panel icon="ticket" title={t("urgentTickets")} href="/admin/tickets" link={t("allTickets")}>
-                {d.tickets.urgentList.length === 0 ? (
-                  <PanelEmpty icon="check" text={t("noUrgentTickets")} />
-                ) : (
-                  <ul className="flex flex-col divide-y">
-                    {d.tickets.urgentList.map((ticket) => (
-                      <li key={ticket.id} {...rowLink} className="group flex cursor-pointer items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                        <Link href={`/admin/tickets/${ticket.id}`} data-row-link className="min-w-0 text-sm font-semibold group-hover:text-brand-text">
-                          <span className="mr-1.5 font-mono text-xs text-text-faint">#{ticket.number}</span>
-                          {ticket.subject}
-                          <span className="block truncate text-xs font-normal text-text-muted">{ticket.assignee?.name ?? t("unassigned")}</span>
-                        </Link>
-                        <span className="flex flex-none gap-1.5">
-                          <Badge tone={TICKET_PRIORITY_TONE[ticket.priority]}>{tStatus(`priority.${ticket.priority}`)}</Badge>
-                          <Badge tone={TICKET_STATUS_TONE[ticket.status]}>{tStatus(`ticket.${ticket.status}`)}</Badge>
-                        </span>
-                      </li>
+          {(d.sales || d.tickets) && (
+            <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
+              {d.sales && (
+                <DashCard title={t("pipelineTitle")} href="/admin/sales" link={t("allDeals")}>
+                  <Donut
+                    slices={d.sales.byStatus.map((s) => ({ label: tStatus(`opportunity.${s.status}`), value: s.count }))}
+                    total={format.number(d.sales.open)}
+                    totalLabel={t("openOpportunities")}
+                    emptyText={t("noOpenDeals")}
+                  />
+                </DashCard>
+              )}
+              {d.tickets && (
+                <DashCard title={t("ticketsByStatus")} href="/admin/tickets" link={t("viewAll")}>
+                  <div className="flex flex-col divide-y">
+                    {d.tickets.byStatus.map((s) => (
+                      <CheckRow
+                        key={s.status}
+                        icon="ticket"
+                        href={`/admin/tickets?view=all&status=${s.status}`}
+                        label={tStatus(`ticket.${s.status}`)}
+                        sub={t("ticketCount", { count: s.count })}
+                        badge={<Badge tone={s.count === 0 ? "neutral" : TICKET_STATUS_TONE[s.status]}>{format.number(s.count)}</Badge>}
+                      />
                     ))}
-                  </ul>
-                )}
-              </Panel>
-            )}
+                    <CheckRow
+                      icon="users"
+                      href="/admin/tickets?view=unassigned"
+                      label={t("unassigned")}
+                      sub={t("ticketCount", { count: d.tickets.unassigned })}
+                      badge={<Badge tone={d.tickets.unassigned > 0 ? "warning" : "success"}>{d.tickets.unassigned > 0 ? format.number(d.tickets.unassigned) : t("none")}</Badge>}
+                    />
+                  </div>
+                </DashCard>
+              )}
+              {d.tickets && (
+                <DashCard title={t("resolutionTitle")}>
+                  <Ring done={d.tickets.resolvedThisMonth} total={d.tickets.resolvedThisMonth + d.tickets.active} label={t("resolved")}>
+                    <RingFigures
+                      items={[
+                        { label: t("resolved"), value: d.tickets.resolvedThisMonth },
+                        { label: t("stillActive"), value: d.tickets.active },
+                        { label: t("urgent"), value: d.tickets.urgent },
+                      ]}
+                    />
+                  </Ring>
+                </DashCard>
+              )}
+            </div>
+          )}
+
+          {(d.tickets || d.customers) && (
+            <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
+              {d.tickets && (
+                <DashCard title={t("urgentTickets")} href="/admin/tickets" link={t("allTickets")}>
+                  {d.tickets.urgentList.length === 0 ? (
+                    <PanelEmpty icon="check" text={t("noUrgentTickets")} />
+                  ) : (
+                    <div className="-mx-5 overflow-x-auto">
+                      <table className="w-full min-w-[34rem] text-sm">
+                        <thead>
+                          <tr className="border-y bg-surface-2/50 text-left text-xs font-semibold text-text-muted">
+                            <th className="w-1/2 px-5 py-2.5">{t("table.ticket")}</th>
+                            <th className="px-3 py-2.5">{t("table.assignee")}</th>
+                            <th className="px-3 py-2.5">{t("table.priority")}</th>
+                            <th className="px-5 py-2.5">{t("table.status")}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {d.tickets.urgentList.map((ticket) => (
+                            <tr key={ticket.id} {...rowLink} className="group cursor-pointer hover:bg-surface-2/40">
+                              <td className="max-w-0 px-5 py-3">
+                                <Link href={`/admin/tickets/${ticket.id}`} data-row-link title={ticket.subject} className="block truncate font-semibold group-hover:text-brand-text">
+                                  <span className="mr-1.5 font-mono text-xs text-text-faint">#{ticket.number}</span>
+                                  {ticket.subject}
+                                </Link>
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-3 text-text-muted">{ticket.assignee?.name ?? t("unassigned")}</td>
+                              <td className="px-3 py-3">
+                                <Badge tone={TICKET_PRIORITY_TONE[ticket.priority]}>{tStatus(`priority.${ticket.priority}`)}</Badge>
+                              </td>
+                              <td className="px-5 py-3">
+                                <Badge tone={TICKET_STATUS_TONE[ticket.status]}>{tStatus(`ticket.${ticket.status}`)}</Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </DashCard>
+              )}
+              {d.customers && (
+                <DashCard title={t("newCustomersTitle")}>
+                  <Bars bars={d.customers.perMonth.map((m) => ({ label: format.month(`${m.month}-15`), value: m.count }))} format={(v) => format.number(v)} emptyText={t("noNewCustomers")} whole />
+                </DashCard>
+              )}
+            </div>
+          )}
+
+          <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
             {d.tasks && (
               <Panel icon="clock" title={t("urgentTasks")} href="/admin/agenda" link={t("allTasks")}>
                 {d.tasks.urgentList.length === 0 ? (
@@ -129,7 +237,7 @@ export default function DashboardPage() {
                   <PanelEmpty icon="bell" text={t("noActivity")} />
                 ) : (
                   <ul className="flex flex-col divide-y">
-                    {d.recentActivity.map((activity) => (
+                    {d.recentActivity.slice(0, 8).map((activity) => (
                       <li key={activity.id} className="py-2.5 text-sm first:pt-0 last:pb-0">
                         <Link href={`/admin/customers/${activity.customer.id}`} className="font-semibold hover:text-brand-text">
                           {activity.customer.name}
@@ -188,20 +296,10 @@ export default function DashboardPage() {
   );
 }
 
-function Stat({ icon, href, label, value, note, alert = false }: { icon: IconName; href: string; label: string; value: number; note: string; alert?: boolean }) {
-  return (
-    <Link href={href} className="card card-hover group relative flex items-start gap-4 p-5">
-      <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${alert ? "bg-[rgb(var(--color-error-bg))] text-error" : "bg-brand/10 text-brand-text"}`}>
-        <Icon name={icon} />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-text-muted">{label}</span>
-        <span className="mt-0.5 block font-display text-3xl font-extrabold leading-tight tracking-tight tabular-nums">{value}</span>
-        <span className={`mt-1 block truncate text-xs ${alert ? "font-semibold text-error" : "text-text-muted"}`}>{note}</span>
-      </span>
-      <Icon name="arrow" className="absolute right-4 top-4 h-4 w-4 text-text-faint opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
-    </Link>
-  );
+/** New this month, with the change against last month. */
+function NewThisMonth({ count, previous }: { count: number; previous: number }) {
+  const t = useTranslations("dashboard");
+  return <Trend value={count} previous={previous} label={t("stats.newThisMonth", { count })} />;
 }
 
 function Panel({ icon, title, href, link, children }: { icon: IconName; title: string; href?: string; link?: string; children: ReactNode }) {

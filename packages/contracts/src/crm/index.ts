@@ -8,6 +8,7 @@ export * from "./tickets";
 export * from "./agenda";
 export * from "./notifications";
 export * from "./dashboard";
+export * from "./hr-dashboard";
 export * from "./integrations";
 export * from "./communication";
 export * from "./recruitment";

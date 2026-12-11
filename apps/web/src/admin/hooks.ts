@@ -109,6 +109,9 @@ export function useFormat() {
     dateTimeIn: (value: string, timeZone: string) => new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value)),
     time: (value: string) => new Intl.DateTimeFormat(dateLocale, { timeStyle: "short" }).format(new Date(value)),
     month: (value: string) => new Intl.DateTimeFormat(dateLocale, { month: "short" }).format(new Date(value)),
+    number: (value: number) => new Intl.NumberFormat(locale).format(value),
+    /** Short money for charts: $1.2K, $3.4M. */
+    compactMoney: (value: number, currency = "USD") => new Intl.NumberFormat(locale, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value),
     money: (value: number | null | undefined, currency = "USD") =>
       value === null || value === undefined
         ? "—"

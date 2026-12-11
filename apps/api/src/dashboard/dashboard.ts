@@ -31,7 +31,7 @@ export class DashboardService {
       can("CUSTOMERS") ? this.customers(user, platformId, monthStart) : null,
       can("SALES") ? this.sales(user, platformId, monthStart) : null,
       can("TICKETS") ? this.tickets(user, platformId, monthStart) : null,
-      can("TASKS") ? this.tasks(user, platformId, now) : null,
+      can("TASKS") ? this.tasks(user, platformId, now, monthStart) : null,
       can("CUSTOMERS") ? this.activity(user, platformId) : null,
     ]);
     return { customers, sales, tickets, tasks, recentActivity };
@@ -39,26 +39,33 @@ export class DashboardService {
 
   private async customers(user: AuthUser, platformId: string | undefined, monthStart: Date) {
     const base: Prisma.CustomerWhereInput = { AND: [customerScopeWhere(user), platformId ? { platforms: { some: { platformId } } } : {}] };
-    const [customers, prospects, newThisMonth] = await Promise.all([
+    const sixMonthsAgo = new Date(monthStart.getFullYear(), monthStart.getMonth() - 5, 1);
+    const [customers, prospects, recent] = await Promise.all([
       this.prisma.customer.count({ where: { ...base, stage: "CUSTOMER" } }),
       this.prisma.customer.count({ where: { ...base, stage: "PROSPECT" } }),
-      this.prisma.customer.count({ where: { ...base, createdAt: { gte: monthStart } } }),
+      this.prisma.customer.findMany({ where: { ...base, createdAt: { gte: sixMonthsAgo } }, select: { createdAt: true } }),
     ]);
-    return { customers, prospects, newThisMonth };
+    const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const perMonth = Array.from({ length: 6 }, (_, i) => {
+      const month = key(new Date(sixMonthsAgo.getFullYear(), sixMonthsAgo.getMonth() + i, 1));
+      return { month, count: recent.filter((c) => key(c.createdAt) === month).length };
+    });
+    return { customers, prospects, newThisMonth: perMonth[5]!.count, newLastMonth: perMonth[4]!.count, perMonth };
   }
 
   private async sales(user: AuthUser, platformId: string | undefined, monthStart: Date) {
     const scope = platformScope(user);
     const base: Prisma.OpportunityWhereInput = { AND: [scope ? { platformId: { in: scope } } : {}, platformId ? { platformId } : {}] };
     const open: Prisma.OpportunityWhereInput = { ...base, status: { in: [...OPEN_STATUSES] } };
-    const [openCount, values, wonThisMonth, lostThisMonth] = await Promise.all([
-      this.prisma.opportunity.count({ where: open }),
+    const [stages, values, wonThisMonth, lostThisMonth] = await Promise.all([
+      this.prisma.opportunity.groupBy({ by: ["status"], where: open, _count: true }),
       this.prisma.opportunity.groupBy({ by: ["currency"], where: open, _sum: { estimatedValue: true } }),
       this.prisma.opportunity.count({ where: { ...base, status: "WON", closedAt: { gte: monthStart } } }),
       this.prisma.opportunity.count({ where: { ...base, status: "LOST", closedAt: { gte: monthStart } } }),
     ]);
     return {
-      open: openCount,
+      open: stages.reduce((sum, stage) => sum + stage._count, 0),
+      byStatus: OPEN_STATUSES.map((status) => ({ status, count: stages.find((s) => s.status === status)?._count ?? 0 })),
       openValue: values.map((value) => ({ currency: value.currency, amount: value._sum.estimatedValue?.toNumber() ?? 0 })).filter((value) => value.amount > 0),
       wonThisMonth,
       lostThisMonth,
@@ -69,22 +76,26 @@ export class DashboardService {
     const base: Prisma.TicketWhereInput = { AND: [ticketScopeWhere(user), platformId ? { platformId } : {}] };
     const active: Prisma.TicketWhereInput = { ...base, status: { in: [...ACTIVE_TICKET_STATUSES] } };
     const urgentWhere: Prisma.TicketWhereInput = { ...active, priority: { in: [...HIGH_PRIORITIES] } };
-    const [activeCount, urgent, unassigned, resolvedThisMonth, urgentRows] = await Promise.all([
-      this.prisma.ticket.count({ where: active }),
+    const [statuses, urgent, unassigned, resolvedThisMonth, urgentRows] = await Promise.all([
+      this.prisma.ticket.groupBy({ by: ["status"], where: active, _count: true }),
       this.prisma.ticket.count({ where: urgentWhere }),
       this.prisma.ticket.count({ where: { ...active, assigneeId: null } }),
       this.prisma.ticket.count({ where: { ...base, resolvedAt: { gte: monthStart } } }),
       this.prisma.ticket.findMany({ where: urgentWhere, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 5, select: TICKET_SUMMARY_SELECT }),
     ]);
-    return { active: activeCount, urgent, unassigned, resolvedThisMonth, urgentList: urgentRows.map(toTicketSummary) };
+    return {
+      active: statuses.reduce((sum, s) => sum + s._count, 0),
+      byStatus: ACTIVE_TICKET_STATUSES.map((status) => ({ status, count: statuses.find((s) => s.status === status)?._count ?? 0 })),
+      urgent, unassigned, resolvedThisMonth, urgentList: urgentRows.map(toTicketSummary) };
   }
 
-  private async tasks(user: AuthUser, platformId: string | undefined, now: Date) {
+  private async tasks(user: AuthUser, platformId: string | undefined, now: Date, monthStart: Date) {
     const scope = agendaScopeWhere(user);
     const pending: Prisma.TaskWhereInput = { AND: [scope as Prisma.TaskWhereInput, platformId ? { platformId } : {}, { status: "PENDING" }] };
-    const [pendingCount, overdue, urgentRows, appointments] = await Promise.all([
+    const [pendingCount, overdue, completedThisMonth, urgentRows, appointments] = await Promise.all([
       this.prisma.task.count({ where: pending }),
       this.prisma.task.count({ where: { AND: [pending, { dueAt: { lt: now } }] } }),
+      this.prisma.task.count({ where: { AND: [scope as Prisma.TaskWhereInput, platformId ? { platformId } : {}, { status: "COMPLETED", completedAt: { gte: monthStart } }] } }),
       // Urgent: overdue, due within two days, or marked high priority.
       this.prisma.task.findMany({
         where: { AND: [pending, { OR: [{ dueAt: { lt: new Date(now.getTime() + 2 * DAY) } }, { priority: "HIGH" }] }] },
@@ -101,7 +112,7 @@ export class DashboardService {
         select: APPOINTMENT_SELECT,
       }),
     ]);
-    return { pending: pendingCount, overdue, urgentList: urgentRows.map(toTask), upcomingAppointments: appointments.map(toAppointment) };
+    return { pending: pendingCount, overdue, completedThisMonth, urgentList: urgentRows.map(toTask), upcomingAppointments: appointments.map(toAppointment) };
   }
 
   private async activity(user: AuthUser, platformId: string | undefined) {

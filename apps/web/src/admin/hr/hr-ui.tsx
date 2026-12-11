@@ -275,12 +275,12 @@ export function EmployeeAvatar({ employee, src, size = "md" }: { employee: Pick<
   );
 }
 
-/** Employees · Attendance · Time off · Payroll · Settings, at the top of every HR page; each needs its own access. */
-export function HrTabs({ active }: { active: "employees" | "attendance" | "time-off" | "payroll" | "settings" }) {
+/** Overview · Employees · Attendance · Time off · Payroll · Settings, at the top of every HR page; each needs its own access. */
+export function HrTabs({ active }: { active: "overview" | "employees" | "attendance" | "time-off" | "payroll" | "settings" }) {
   const t = useTranslations("hr");
   const { can } = useCan();
   const tabs = [
-    ...(can("HR", "VIEW") ? [{ id: "employees", href: "/admin/hr" } as const] : []),
+    ...(can("HR", "VIEW") ? [{ id: "overview", href: "/admin/hr/overview" } as const, { id: "employees", href: "/admin/hr" } as const] : []),
     ...(can("ATTENDANCE", "VIEW") ? [{ id: "attendance", href: "/admin/hr/attendance" } as const] : []),
     ...(can("HR", "VIEW") ? [{ id: "time-off", href: "/admin/hr/time-off" } as const] : []),
     ...(can("PAYROLL", "VIEW") ? [{ id: "payroll", href: "/admin/hr/payroll" } as const] : []),
