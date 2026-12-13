@@ -63,6 +63,10 @@ tickets and tasks, each only for people with access to that area.
    had HR got the same level).
 8. Payroll: HR → Payroll → New pay run for each period, check the payslips, add deductions, **Finalize**. Employees
    see their payslips on My HR; **Export CSV** is for the accountant. Taxes are not calculated yet (planned).
+9. Timesheets: HR → Settings sets the workweek start, the pay period anchor, **break rules** and **overtime rules**
+   (built in: US federal, CA, AK, NV, CO; add your own for other countries, or customize a built-in one). Employees
+   send their timesheet from My HR when the period ends; managers approve it in HR → Attendance → **Timesheets**; HR
+   can approve anyone and reopen. Only approved hours (with overtime and double time) go into a new pay run.
 
 ## When someone leaves
 

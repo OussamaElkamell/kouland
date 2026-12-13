@@ -1384,7 +1384,9 @@
       "taxCountry": "Country",
       "taxState": "State",
       "taxRegion": "Region or province",
-      "taxJurisdiction": "Payroll tax jurisdiction"
+      "taxJurisdiction": "Payroll tax jurisdiction",
+      "overtimeExempt": "Exempt from overtime",
+      "overtime": "Overtime"
     },
     "form": {
       "identity": "Identity",
@@ -1405,7 +1407,8 @@
       "jurisdiction": "Payroll tax jurisdiction",
       "jurisdictionHint": "Where the employee's payroll taxes apply. It decides which tax rules payroll uses.",
       "payCreateHint": "Later changes to pay are made from the employee's page, with the date they take effect.",
-      "payLaterHint": "Pay is set by someone with Payroll access, from the employee's page."
+      "payLaterHint": "Pay is set by someone with Payroll access, from the employee's page.",
+      "overtimeExemptHint": "Exempt people (most salaried staff under US law) are not paid overtime. Hourly staff usually are."
     },
     "addEmployee": "Add employee",
     "editEmployee": "Edit {name}",
@@ -1648,10 +1651,11 @@
       "endDate": "End date",
       "payType": "Pay type",
       "payRate": "Rate",
-      "payFrequency": "Pay frequency"
+      "payFrequency": "Pay frequency",
+      "overtimeExempt": "Overtime"
     },
     "settings": {
-      "subtitle": "Employee IDs and work schedules.",
+      "subtitle": "Employee IDs, work schedules, timesheets, breaks and overtime.",
       "numbers": "Employee IDs",
       "prefix": "Prefix",
       "prefixHint": "New IDs look like {example}. Existing IDs never change.",
@@ -1698,7 +1702,13 @@
       "5": "Friday",
       "6": "Saturday",
       "7": "Sunday"
-    }
+    },
+    "overtimeExempt": "Exempt",
+    "overtimePaid": "Paid overtime",
+    "timesheetsMissing": "Timesheets not approved yet for: {names}. Their hours stay at 0 until approved.",
+    "openTimesheets": "Open timesheets",
+    "timesheetMissing": "Timesheet not approved",
+    "overtimeHours": "incl. {hours} h overtime"
   },
   "myHr": {
     "title": "My HR",
@@ -2046,7 +2056,8 @@
       "live": "Live",
       "history": "History",
       "corrections": "Corrections",
-      "locations": "Work locations"
+      "locations": "Work locations",
+      "timesheets": "Timesheets"
     },
     "state": {
       "OUT": "Not clocked in",
@@ -2216,7 +2227,13 @@
     "noPosition": "Your browser did not share a position.",
     "locationActive": "Active",
     "deleteLocation": "Delete {name}?",
-    "deleteLocationBody": "Past clock-ins keep their record."
+    "deleteLocationBody": "Past clock-ins keep their record.",
+    "breakAlert": {
+      "MEAL_DUE": "Meal break due",
+      "REST_DUE": "Rest break due",
+      "MEAL_LONG": "Long meal break",
+      "REST_LONG": "Long break"
+    }
   },
   "hrDashboard": {
     "subtitle": "Headcount, pay, attendance and time off at a glance.",
@@ -2295,5 +2312,158 @@
     "allTimeOff": "Time off",
     "noUpcoming": "Nobody is off in the next two weeks.",
     "days": "{count, plural, one {# day} other {# days}}"
+  },
+  "timesheets": {
+    "title": "Timesheet",
+    "mine": "My timesheet",
+    "mineHint": "Send it once the period is over. Your manager then checks and approves it, and only approved hours go to payroll.",
+    "approvedHint": "Approved: these hours go to payroll. Ask HR if something needs to change.",
+    "send": "Send to my manager",
+    "showDays": "Show the days",
+    "hideDays": "Hide the days",
+    "current": "current",
+    "period": "Pay period",
+    "employee": "Employee",
+    "toCheck": "To check",
+    "statusLabel": "Status",
+    "review": "Review",
+    "open": "Open",
+    "nobody": "Nobody is paid at this frequency.",
+    "readyCount": "{count, plural, one {# timesheet ready to approve} other {# timesheets ready to approve}}",
+    "flaggedDays": "{count, plural, one {# day to check} other {# days to check}}",
+    "exemptShort": "No overtime",
+    "status": {
+      "OPEN": "Open",
+      "SUBMITTED": "Sent",
+      "APPROVED": "Approved"
+    },
+    "totals": {
+      "worked": "Worked",
+      "regular": "Regular",
+      "overtime": "Overtime",
+      "double": "Double time",
+      "paidLeave": "Paid time off",
+      "unpaidBreaks": "Unpaid breaks"
+    },
+    "blocker": {
+      "NOT_OVER": "The period is not over yet.",
+      "MISSING_PUNCH": "A clock-out is missing: correct the day first.",
+      "PENDING_CORRECTION": "A correction is waiting for a decision.",
+      "IN_PROGRESS": "A shift is still running."
+    },
+    "blockerShort": {
+      "NOT_OVER": "Not over",
+      "MISSING_PUNCH": "Clock-out missing",
+      "PENDING_CORRECTION": "Correction waiting",
+      "IN_PROGRESS": "Still working"
+    },
+    "day": "Day",
+    "inOut": "In – out",
+    "breaksColumn": "Breaks",
+    "notes": "Notes",
+    "unpaid": "{time} unpaid",
+    "doubleShort": "{time} double",
+    "flag": {
+      "MISSING_PUNCH": "Clock-out missing",
+      "IN_PROGRESS": "In progress",
+      "PENDING_CORRECTION": "Correction waiting",
+      "ABSENT": "Absent",
+      "LATE": "{minutes} min late",
+      "EARLY_LEAVE": "Left {minutes} min early",
+      "MEAL_MISSED": "Meal late or missed",
+      "MEAL_SHORT": "Meal break too short",
+      "BREAK_MISSED": "Rest break missed",
+      "BREAK_LONG": "Break too long"
+    },
+    "exempt": "Not paid overtime",
+    "rule": "Overtime rule: {name}",
+    "noRule": "No overtime rule for this place",
+    "submittedOn": "Sent {date}",
+    "approvedBy": "Approved by {name}, {date}",
+    "reopenedBy": "Reopened by {name}, {date}: {reason}",
+    "approve": "Approve",
+    "reopen": "Reopen",
+    "reopenConfirm": "Reopen the timesheet",
+    "reopenReason": "Why reopen it",
+    "reopenHint": "Its days can then be corrected again; it must be approved again before payroll.",
+    "wholeCountry": "Whole country",
+    "settings": {
+      "title": "Timesheets",
+      "intro": "Timesheets follow each employee's pay frequency. Weekly overtime counts from the first day of the workweek.",
+      "workweekStart": "Workweek starts on",
+      "workweekHint": "For weekly overtime.",
+      "anchor": "A weekly pay period started on",
+      "anchorHint": "Any first day of a weekly or every-two-weeks period; the others follow from it."
+    },
+    "breaks": {
+      "title": "Break rules",
+      "intro": "How meal and rest breaks count, who gets them, and when one is owed. Without a rule, meals are unpaid and rest breaks are paid.",
+      "add": "Add a break rule",
+      "edit": "Edit the break rule",
+      "empty": "No break rules yet",
+      "emptyBody": "Meals are unpaid and rest breaks paid until you add one.",
+      "kind": {
+        "MEAL": "Meal break",
+        "REST": "Rest break"
+      },
+      "kindLabel": "Type",
+      "kindHint": {
+        "MEAL": "The Meal buttons of the time clock.",
+        "REST": "The Break buttons of the time clock."
+      },
+      "name": "Name",
+      "namePlaceholder": "California meal break",
+      "payLabel": "Pay",
+      "unpaid": "Unpaid",
+      "paid": "Paid",
+      "paidMinutes": "Paid minutes each",
+      "minMinutes": "Shortest length (minutes)",
+      "maxPerDay": "Breaks a day",
+      "minShift": "Owed from a shift of",
+      "dueAfterLabel": "Must start within",
+      "inHours": "In hours.",
+      "owedHint": "Fill in a shift length or a start limit to flag days where the break was not taken in time.",
+      "who": "Who it applies to",
+      "whoHint": "None ticked: everyone. The most specific active rule wins: state, then country, then employment type.",
+      "active": "In use",
+      "everywhere": "Everywhere",
+      "paidUpTo": "Paid up to {minutes} min",
+      "unpaidAtLeast": "Unpaid, at least {minutes} min",
+      "perDay": "{count, plural, one {# a day} other {# a day}}",
+      "fromShift": "owed from {hours} h of work",
+      "dueAfter": "before {hours} h",
+      "deleteTitle": "Delete {name}",
+      "deleteBody": "Timesheets not approved yet will no longer use this rule. Approved ones keep their figures."
+    },
+    "overtime": {
+      "title": "Overtime rules",
+      "intro": "Built-in rules cover US federal law and the states that count overtime per day. Add your own for other countries, or customize a built-in one. An employee's state rule applies first, then their country's.",
+      "add": "Add a rule",
+      "edit": "Edit the rule",
+      "customize": "Customize",
+      "customizeTitle": "Customize {name}",
+      "customizeHint": "Saving makes your own rule for this place; it replaces the built-in one until you delete it.",
+      "builtIn": "Built in",
+      "replaced": "Replaced by yours",
+      "own": "Yours",
+      "name": "Name",
+      "daily": "over {time} a day",
+      "doubleDaily": "double over {time} a day",
+      "weekly": "over {time} a week",
+      "seventh": "7th day in a row",
+      "rates": "× {overtime}, double × {double}",
+      "dailyLabel": "Overtime after, per day",
+      "doubleDailyLabel": "Double time after, per day",
+      "weeklyLabel": "Overtime after, per week",
+      "rateLabel": "Overtime pay × rate",
+      "doubleRateLabel": "Double time pay × rate",
+      "seventhLabel": "The 7th day worked in a row in the workweek is overtime (double after 8 hours)",
+      "emptyHint": "Leave a field empty when that limit does not apply.",
+      "note": {
+        "NV_LOW_WAGE": "Daily overtime only applies to people paid less than 1.5 times the Nevada minimum wage: mark the others exempt or customize the rule."
+      },
+      "deleteTitle": "Delete {name}",
+      "deleteBody": "The built-in rule for this place applies again, if there is one. Approved timesheets keep their figures."
+    }
   }
 }

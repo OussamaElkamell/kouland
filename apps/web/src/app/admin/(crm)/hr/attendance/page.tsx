@@ -2,10 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import type { AttendanceBoard, AttendanceCorrection, AttendanceDay, BoardRow, WorkLocation } from "@kouland/contracts";
+import { PAY_FREQUENCIES, type AttendanceBoard, type AttendanceCorrection, type AttendanceDay, type BoardRow, type PayFrequency, type WorkLocation } from "@kouland/contracts";
 import { Field, Icon, Input, Textarea } from "@kouland/ui";
 import { BOARD_TONE, CorrectionDetails, CorrectionDialog, DayEvents, DayFlags } from "@/admin/hr/attendance-ui";
 import { EmployeeAvatar, HrTabs, Section } from "@/admin/hr/hr-ui";
+import { PeriodSelect, TimesheetDialog, TimesheetStatusBadge, useHours } from "@/admin/hr/timesheet-ui";
 import { useFormat, useLoad, useSubmit, useUrlState } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
 import { Badge, ConfirmDialog, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select } from "@/admin/ui";
@@ -13,7 +14,7 @@ import { DateInput } from "@/components/date-input";
 import { api } from "@/lib/api";
 
 const REFRESH_MS = 30_000;
-const VIEWS = ["live", "history", "corrections", "locations"] as const;
+const VIEWS = ["live", "history", "timesheets", "corrections", "locations"] as const;
 
 const isoDay = (daysAgo = 0) => {
   const date = new Date(Date.now() - daysAgo * 86_400_000);
@@ -68,6 +69,8 @@ export default function AttendancePage() {
         <Live board={board.data} />
       ) : view === "history" ? (
         <History board={board.data} onChanged={board.reload} />
+      ) : view === "timesheets" ? (
+        <Timesheets />
       ) : view === "corrections" ? (
         <Corrections onChanged={board.reload} />
       ) : (
@@ -79,7 +82,7 @@ export default function AttendancePage() {
 
 // ---- Live board ----
 
-const needsAttention = (row: BoardRow) => row.placeIssue !== null || row.missingClockOuts.length > 0 || row.pendingCorrections > 0;
+const needsAttention = (row: BoardRow) => row.breakAlert !== null || row.placeIssue !== null || row.missingClockOuts.length > 0 || row.pendingCorrections > 0;
 const FILTERS = {
   all: () => true,
   working: (row: BoardRow) => row.status === "WORKING",
@@ -147,6 +150,7 @@ function LiveRow({ row, team }: { row: BoardRow; team: boolean }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {(row.lateMinutes ?? 0) > 0 && row.status !== "LATE" && <Badge tone="warning">{t("lateBy", { minutes: row.lateMinutes! })}</Badge>}
+        {row.breakAlert && <Badge tone="warning">{t(`breakAlert.${row.breakAlert}`)}</Badge>}
         {row.placeIssue && <Badge tone="warning">{t(`place.${row.placeIssue}`)}</Badge>}
         {row.missingClockOuts.length > 0 && <Badge tone="error">{t("missingCount", { count: row.missingClockOuts.length })}</Badge>}
         {row.pendingCorrections > 0 && <Badge tone="info">{t("pendingCount", { count: row.pendingCorrections })}</Badge>}
@@ -548,5 +552,105 @@ function LocationDialog({ location, people, onClose, onSaved }: { location: Work
         </label>
       </form>
     </Modal>
+  );
+}
+
+// ---- Timesheets ----
+
+/** One pay frequency's period: everyone's totals, what blocks approval, and each timesheet to open and approve. */
+function Timesheets() {
+  const t = useTranslations("timesheets");
+  const th = useTranslations("hr");
+  const hours = useHours();
+  const [url, setUrl] = useUrlState({ frequency: "BIWEEKLY", period: "" });
+  const frequency = url.frequency as PayFrequency;
+  const list = useLoad(() => api.hr.timesheets({ frequency, period: url.period || undefined }), [frequency, url.period]);
+  const [open, setOpen] = useState<string | null>(null);
+  const d = list.data;
+  const waiting = d?.rows.filter((r) => r.canApprove).length ?? 0;
+  // Nobody paid at this frequency: show one that is used.
+  useEffect(() => {
+    if (d && d.frequencies.length && !d.frequencies.includes(frequency)) setUrl({ frequency: d.frequencies[0]!, period: "" });
+  }, [d, frequency, setUrl]);
+
+  return (
+    <div className="card overflow-hidden">
+      <div className="flex flex-wrap items-end gap-3 border-b p-4">
+        <Field htmlFor="ts-frequency" label={th("fields.payFrequency")}>
+          <Select id="ts-frequency" value={frequency} onChange={(v) => setUrl({ frequency: v, period: "" })}>
+            {PAY_FREQUENCIES.filter((f) => !d || d.frequencies.includes(f) || f === frequency).map((f) => (
+              <option key={f} value={f}>
+                {th(`payFrequency.${f}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {d && (
+          <Field htmlFor="ts-period" label={t("period")}>
+            <PeriodSelect id="ts-period" periods={d.periods} value={d.period.start} onChange={(v) => setUrl({ period: v })} />
+          </Field>
+        )}
+        {waiting > 0 && <p className="mb-2 text-sm text-text-muted">{t("readyCount", { count: waiting })}</p>}
+      </div>
+      {list.error ? (
+        <div className="p-4">
+          <ErrorNotice message={list.error.message} onRetry={list.reload} />
+        </div>
+      ) : !d ? (
+        <LoadingRows rows={5} />
+      ) : d.rows.length === 0 ? (
+        <EmptyState icon="clock" title={t("nobody")} />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[48rem] text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs uppercase tracking-wide text-text-faint">
+                <th className="px-5 py-3 font-semibold">{t("employee")}</th>
+                <th className="px-3 py-3 text-right font-semibold">{t("totals.worked")}</th>
+                <th className="px-3 py-3 text-right font-semibold">{t("totals.regular")}</th>
+                <th className="px-3 py-3 text-right font-semibold">{t("totals.overtime")}</th>
+                <th className="px-3 py-3 text-right font-semibold">{t("totals.paidLeave")}</th>
+                <th className="px-3 py-3 font-semibold">{t("toCheck")}</th>
+                <th className="px-3 py-3 font-semibold">{t("statusLabel")}</th>
+                <th className="px-5 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {d.rows.map((row) => (
+                <tr key={row.employee.id} className="hover:bg-surface-2/40">
+                  <td className="px-5 py-3">
+                    <span className="font-semibold">{row.employee.name}</span>
+                    <span className="block text-xs text-text-muted">{[row.employee.jobTitle, row.employee.overtimeExempt ? t("exemptShort") : null].filter(Boolean).join(" · ")}</span>
+                  </td>
+                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{hours(row.totals.workedMinutes, "0 h")}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{hours(row.totals.regularMinutes)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{hours(row.totals.overtimeMinutes + row.totals.doubleMinutes)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{hours(row.totals.paidLeaveMinutes)}</td>
+                  <td className="px-3 py-3">
+                    <span className="flex flex-wrap gap-1">
+                      {row.blockers.filter((b) => b !== "NOT_OVER").map((b) => (
+                        <Badge key={b} tone={b === "MISSING_PUNCH" ? "error" : "info"}>
+                          {t(`blockerShort.${b}`)}
+                        </Badge>
+                      ))}
+                      {row.totals.flaggedDays > 0 && <Badge tone="warning">{t("flaggedDays", { count: row.totals.flaggedDays })}</Badge>}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3">
+                    <TimesheetStatusBadge status={row.status} />
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <button type="button" className={`btn btn-sm ${row.canApprove ? "btn-primary" : "btn-ghost"}`} onClick={() => setOpen(row.employee.id)}>
+                      {row.canApprove ? t("review") : t("open")}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {open && d && <TimesheetDialog employeeId={open} period={d.period.start} onClose={() => setOpen(null)} onChanged={list.reload} />}
+    </div>
   );
 }

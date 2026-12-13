@@ -62,14 +62,30 @@ of the HR module that already exists. Built one stage at a time with a review af
 - Left to later stages: worked hours and break rules (3); notifications, the privacy notice before the first clock-in,
   photo retention and the audit viewer (6).
 
-### Stage 3: breaks and timesheets
-- Break policy: types, paid or unpaid, length, how many a day, who is eligible, overdue alerts.
-- Daily calculation: elapsed time, paid and unpaid breaks, worked hours, late arrival, early departure, absence,
-  approved leave, missing punches.
-- Overtime rules per jurisdiction: weekly over 40 (US federal), daily rules where a state has them (e.g. California
-  over 8 and over 12), configurable for other countries.
-- Timesheets per pay period: employee views, manager reviews, corrects (through correction records) and approves.
-  Only approved timesheets go to payroll.
+### Stage 3: breaks and timesheets (built 2026-12-12)
+- **Break rules** (HR → Settings): meal or rest, paid or unpaid, length, how many a day, from what shift length and
+  within how many hours they are owed, by country/state and employment type. The most specific active rule applies
+  (state, then country, then employment type). Without a rule, meals are unpaid and rest breaks paid. A paid break
+  longer than its length, an unpaid meal that is too short, or an owed break not taken in time flags the day. The live
+  board shows "Meal break due" / "Long break" while someone is working.
+- **Daily calculation:** elapsed time, paid and unpaid breaks, worked hours, late arrival, early departure, absence,
+  approved leave (paid or unpaid, counted at the scheduled hours of the day), missing clock-out, waiting corrections.
+- **Overtime rules are data.** Built-in: US federal (over 40 h a week), California (8 h / 12 h a day, 40 h a week,
+  7th day in a row), Alaska, Nevada (with a note: daily overtime only below 1.5 × minimum wage) and Colorado (12 h a
+  day). Any other country or state is added as the workspace's own rule, and a built-in one can be customized (the
+  own rule replaces it). The state rule applies first, then the country rule. Rates 1.5 and 2 by default.
+- **Overtime exempt** flag on each employee (set for salaried staff by the migration and by default). Exempt staff get
+  no overtime. Salaried non-exempt staff get overtime at their hourly equivalent (salary / 2080).
+- **Timesheets follow each employee's pay frequency** (weekly and every two weeks count from an anchor date in HR
+  Settings; twice a month is 1–15 / 16–end). Weekly overtime counts from the workweek start (Sunday by default).
+- **Approval:** the employee sends theirs from My HR once the period is over; the manager or department head approves
+  (Attendance → Timesheets); HR with Attendance edit can approve anyone and reopen with a reason. Approval is refused
+  while a clock-out is missing, a correction waits or a shift is still running. An approved timesheet is a frozen
+  snapshot and locks corrections for its days. Reopening is refused once a finalized pay run covers the period.
+- **Payroll:** a new pay run fills hours from approved timesheets only: regular hours, paid time off, overtime and
+  double time as their own lines at the rule's rates. The run page warns about employees whose timesheet is not
+  approved yet.
+- Left to later stages: tax engine and pay stubs (4); notifications for breaks and approvals (6).
 
 ### Stage 4: payroll engine
 - Earning types (regular, overtime, bonus, commission, incentive, allowance, holiday, paid leave, reimbursement,

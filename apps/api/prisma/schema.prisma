@@ -263,6 +263,9 @@ model Workspace {
   payslips         Payslip[]
   payments         Payment[]
   phoneNumbers     PhoneNumber[]
+  breakPolicies    BreakPolicy[]
+  overtimeRules    OvertimeRule[]
+  timesheets       Timesheet[]
 
   @@map("workspaces")
 }
@@ -1219,6 +1222,8 @@ model Employee {
   payType           PayType                @default(SALARY)
   payRate           Decimal                @db.Decimal(12, 2)
   payFrequency      PayFrequency           @default(BIWEEKLY)
+  /// Not paid overtime (e.g. FLSA-exempt salaried staff). New salaried employees start exempt.
+  overtimeExempt    Boolean                @default(false)
   currency          String                 @default("USD")
   addressLine       String?
   city              String?
@@ -1249,6 +1254,7 @@ model Employee {
   attendance        AttendanceEvent[]
   attendanceFixes   AttendanceCorrection[]
   workLocations     WorkLocation[]
+  timesheets        Timesheet[]
   workspace         Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId])
@@ -1509,6 +1515,105 @@ model WorkLocation {
 
   @@index([workspaceId])
   @@map("work_locations")
+}
+
+enum BreakKind {
+  MEAL
+  REST
+}
+
+/// How meal breaks (MEAL_START/END punches) or rest breaks (BREAK_START/END) count. The most specific active policy
+/// that matches an employee applies: region, then country, then employment types. Without one, meals are unpaid and
+/// rest breaks are paid.
+model BreakPolicy {
+  id              String           @id @default(cuid())
+  workspaceId     String
+  name            String
+  kind            BreakKind
+  paid            Boolean
+  /// Paid: the paid length of each break (longer is unpaid and flagged). Unpaid: the shortest break allowed.
+  minutes         Int
+  /// Breaks a day that count under this policy (null: no limit).
+  maxPerDay       Int?
+  /// The break is owed on shifts of at least this many minutes worked.
+  minShiftMinutes Int              @default(0)
+  /// Owed before this many minutes of work (null: any time); later is flagged and shown on the live board.
+  dueAfterMinutes Int?
+  /// Who it applies to: empty is everyone; otherwise these employment types.
+  employmentTypes EmploymentType[]
+  /// ISO country code and US state code; null applies everywhere.
+  country         String?
+  region          String?
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("break_policies")
+}
+
+/// The workspace's own overtime rule for a country or state. It replaces the built-in rule of the same place (federal,
+/// California, Alaska, Nevada, Colorado), or adds one for a place without a built-in rule. Thresholds in minutes.
+model OvertimeRule {
+  id                 String    @id @default(cuid())
+  workspaceId        String
+  name               String
+  country            String
+  /// US state code; null: the whole country.
+  region             String?
+  dailyMinutes       Int?
+  doubleDailyMinutes Int?
+  weeklyMinutes      Int?
+  /// California: the 7th day worked in a row in the workweek is overtime (double time after 8 hours).
+  seventhDay         Boolean   @default(false)
+  overtimeRate       Decimal   @default(1.5) @db.Decimal(4, 2)
+  doubleRate         Decimal   @default(2) @db.Decimal(4, 2)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, country, region])
+  @@index([workspaceId])
+  @@map("overtime_rules")
+}
+
+enum TimesheetStatus {
+  OPEN
+  SUBMITTED
+  APPROVED
+}
+
+/// An employee's timesheet for one pay period. Until approval the days are worked out live from the punches; approval
+/// keeps a copy (`days`, `totals`), locks the period's punches against corrections and makes the hours available to
+/// payroll. Attendance (edit) can reopen it.
+model Timesheet {
+  id             String          @id @default(cuid())
+  workspaceId    String
+  employeeId     String
+  /// Calendar dates, YYYY-MM-DD.
+  periodStart    String
+  periodEnd      String
+  status         TimesheetStatus @default(OPEN)
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  approvedById   String?
+  approvedByName String?
+  reopenedAt     DateTime?
+  reopenedByName String?
+  reopenReason   String?
+  /// Copy at approval: the days and the totals (minutes), and the overtime rule used.
+  days           Json?
+  totals         Json?
+  ruleName       String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  employee       Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, periodStart])
+  @@index([workspaceId, periodStart])
+  @@map("timesheets")
 }
 
 enum EmployeeDocumentCategory {

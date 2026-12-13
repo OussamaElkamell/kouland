@@ -119,6 +119,7 @@ export default function EmployeePage() {
                 { label: t("fields.workArrangement"), value: t(`workArrangement.${e.workArrangement}`) },
                 { label: t("fields.schedule"), value: e.schedule?.name ?? t("noSchedule") },
                 { label: t("fields.taxJurisdiction"), value: jurisdiction(e.taxCountry, e.taxRegion) },
+                { label: t("fields.overtime"), value: e.overtimeExempt ? t("overtimeExempt") : t("overtimePaid") },
                 { label: t("fields.department"), value: e.department?.name },
                 { label: t("fields.manager"), value: e.manager && <Link href={`/admin/hr/employees/${e.manager.id}`} className="font-semibold text-brand-text hover:underline">{e.manager.name}</Link> },
                 { label: t("fields.reports"), value: e.reports.length ? e.reports.map((r) => r.name).join(", ") : null },

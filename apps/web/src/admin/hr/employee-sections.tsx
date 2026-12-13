@@ -533,6 +533,8 @@ export function HistorySection({ employeeId, version }: { employeeId: string; ve
       case "payType":
       case "payFrequency":
         return t(`${change.field}.${raw}` as "status.ACTIVE");
+      case "overtimeExempt":
+        return raw === "YES" ? t("overtimeExempt") : t("overtimePaid");
       case "payRate":
         return money(Number(raw));
       case "startDate":

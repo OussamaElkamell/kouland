@@ -87,6 +87,14 @@ export default function PayRunPage() {
         ))}
       </div>
       {draft && <p className="mb-4 rounded-lg bg-warning/10 px-4 py-3 text-sm">{t("draftNotice")}</p>}
+      {draft && r.payslips.some((p) => p.timesheet && p.timesheet.approved < p.timesheet.expected) && (
+        <p className="mb-4 rounded-lg bg-warning/10 px-4 py-3 text-sm">
+          {t("timesheetsMissing", { names: r.payslips.filter((p) => p.timesheet && p.timesheet.approved < p.timesheet.expected).map((p) => p.employee.name).join(", ") })}{" "}
+          <Link href="/admin/hr/attendance?view=timesheets" className="font-semibold text-brand-text hover:underline">
+            {t("openTimesheets")}
+          </Link>
+        </p>
+      )}
 
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[44rem] text-sm">
@@ -112,7 +120,15 @@ export default function PayRunPage() {
                   {t(`payType.${p.payType}`)}
                   <span className="block text-xs">{p.payType === "HOURLY" ? t("perHour", { amount: money(p.payRate) }) : t("perYear", { amount: money(p.payRate) })}</span>
                 </td>
-                <td className="px-3 py-3 text-right tabular-nums">{p.hours ?? "—"}</td>
+                <td className="px-3 py-3 text-right tabular-nums">
+                  {p.hours ?? "—"}
+                  {p.timesheet && p.timesheet.overtimeHours + p.timesheet.doubleHours > 0 && (
+                    <span className="block text-xs text-text-muted">{t("overtimeHours", { hours: p.timesheet.overtimeHours + p.timesheet.doubleHours })}</span>
+                  )}
+                  {p.timesheet && p.timesheet.approved < p.timesheet.expected && (
+                    <span className="block text-xs font-semibold text-warning">{t("timesheetMissing")}</span>
+                  )}
+                </td>
                 <td className="px-3 py-3 text-right tabular-nums">{money(p.gross)}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-text-muted">{money(p.deductions)}</td>
                 <td className="px-3 py-3 text-right font-semibold tabular-nums">{money(p.net)}</td>

@@ -48,6 +48,8 @@ import { AttendanceService } from "./attendance.service";
 import { EmployeesService } from "./employees.service";
 import { sendFile, type UploadedFileLike } from "./hr-common";
 import { HrDashboardController, HrDashboardService } from "./hr-dashboard.service";
+import { MyTimesheetController, TimeRulesController, TimesheetsController } from "./timesheets.controller";
+import { TimesheetsService } from "./timesheets.service";
 import { HrSettingsService } from "./hr-settings.service";
 import { LeaveService } from "./leave.service";
 import { PayrollService } from "./payroll.service";
@@ -402,7 +404,7 @@ export class HrSettingsController {
 }
 
 @Module({
-  controllers: [HrDashboardController, MyAttendanceController, AttendanceController, EmployeesController, LeaveController, PayrollController, MyHrController, HrSettingsController],
-  providers: [EmployeesService, LeaveService, PayrollService, HrSettingsService, AttendanceService, HrDashboardService],
+  controllers: [HrDashboardController, MyAttendanceController, MyTimesheetController, AttendanceController, TimesheetsController, TimeRulesController, EmployeesController, LeaveController, PayrollController, MyHrController, HrSettingsController],
+  providers: [EmployeesService, LeaveService, PayrollService, HrSettingsService, AttendanceService, HrDashboardService, TimesheetsService],
 })
 export class HrModule {}

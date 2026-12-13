@@ -1384,7 +1384,9 @@
       "taxCountry": "Pays",
       "taxState": "État",
       "taxRegion": "Région ou province",
-      "taxJurisdiction": "Juridiction fiscale de la paie"
+      "taxJurisdiction": "Juridiction fiscale de la paie",
+      "overtimeExempt": "Exempté d'heures supplémentaires",
+      "overtime": "Heures supplémentaires"
     },
     "form": {
       "identity": "Identité",
@@ -1405,7 +1407,8 @@
       "jurisdiction": "Juridiction fiscale de la paie",
       "jurisdictionHint": "Là où s'appliquent les impôts sur la paie de l'employé. Elle détermine les règles fiscales utilisées.",
       "payCreateHint": "Les changements de salaire se font ensuite depuis la fiche de l'employé, avec leur date d'effet.",
-      "payLaterHint": "Le salaire est fixé par une personne ayant l'accès Paie, depuis la fiche de l'employé."
+      "payLaterHint": "Le salaire est fixé par une personne ayant l'accès Paie, depuis la fiche de l'employé.",
+      "overtimeExemptHint": "Les personnes exemptées (la plupart des salariés au forfait selon la loi américaine) ne sont pas payées en heures sup. Le personnel horaire l'est généralement."
     },
     "addEmployee": "Ajouter un employé",
     "editEmployee": "Modifier {name}",
@@ -1648,10 +1651,11 @@
       "endDate": "Date de fin",
       "payType": "Type de rémunération",
       "payRate": "Montant",
-      "payFrequency": "Fréquence de paie"
+      "payFrequency": "Fréquence de paie",
+      "overtimeExempt": "Heures supplémentaires"
     },
     "settings": {
-      "subtitle": "Matricules et horaires de travail.",
+      "subtitle": "Matricules, horaires, feuilles de temps, pauses et heures supplémentaires.",
       "numbers": "Matricules",
       "prefix": "Préfixe",
       "prefixHint": "Les nouveaux matricules ressemblent à {example}. Les matricules existants ne changent jamais.",
@@ -1698,7 +1702,13 @@
       "5": "Vendredi",
       "6": "Samedi",
       "7": "Dimanche"
-    }
+    },
+    "overtimeExempt": "Exempté",
+    "overtimePaid": "Heures sup. payées",
+    "timesheetsMissing": "Feuilles de temps pas encore approuvées pour : {names}. Leurs heures restent à 0 jusqu'à l'approbation.",
+    "openTimesheets": "Ouvrir les feuilles",
+    "timesheetMissing": "Feuille non approuvée",
+    "overtimeHours": "dont {hours} h sup."
   },
   "myHr": {
     "title": "Mes RH",
@@ -2046,7 +2056,8 @@
       "live": "En direct",
       "history": "Historique",
       "corrections": "Corrections",
-      "locations": "Lieux de travail"
+      "locations": "Lieux de travail",
+      "timesheets": "Feuilles de temps"
     },
     "state": {
       "OUT": "Non pointé",
@@ -2216,7 +2227,13 @@
     "noPosition": "Votre navigateur n’a pas partagé de position.",
     "locationActive": "Actif",
     "deleteLocation": "Supprimer {name} ?",
-    "deleteLocationBody": "Les pointages passés conservent leur trace."
+    "deleteLocationBody": "Les pointages passés conservent leur trace.",
+    "breakAlert": {
+      "MEAL_DUE": "Pause repas due",
+      "REST_DUE": "Pause due",
+      "MEAL_LONG": "Pause repas longue",
+      "REST_LONG": "Pause longue"
+    }
   },
   "hrDashboard": {
     "subtitle": "Effectifs, paie, présence et congés en un coup d’œil.",
@@ -2295,5 +2312,158 @@
     "allTimeOff": "Congés",
     "noUpcoming": "Personne n’est en congé ces deux prochaines semaines.",
     "days": "{count, plural, one {# jour} other {# jours}}"
+  },
+  "timesheets": {
+    "title": "Feuille de temps",
+    "mine": "Ma feuille de temps",
+    "mineHint": "Envoyez-la une fois la période terminée. Votre responsable la vérifie et l'approuve ; seules les heures approuvées vont à la paie.",
+    "approvedHint": "Approuvée : ces heures vont à la paie. Demandez aux RH si quelque chose doit changer.",
+    "send": "Envoyer à mon responsable",
+    "showDays": "Voir les jours",
+    "hideDays": "Masquer les jours",
+    "current": "en cours",
+    "period": "Période de paie",
+    "employee": "Employé",
+    "toCheck": "À vérifier",
+    "statusLabel": "Statut",
+    "review": "Vérifier",
+    "open": "Ouvrir",
+    "nobody": "Personne n'est payé à cette fréquence.",
+    "readyCount": "{count, plural, one {# feuille prête à approuver} other {# feuilles prêtes à approuver}}",
+    "flaggedDays": "{count, plural, one {# jour à vérifier} other {# jours à vérifier}}",
+    "exemptShort": "Sans heures sup.",
+    "status": {
+      "OPEN": "Ouverte",
+      "SUBMITTED": "Envoyée",
+      "APPROVED": "Approuvée"
+    },
+    "totals": {
+      "worked": "Travaillé",
+      "regular": "Normal",
+      "overtime": "Heures sup.",
+      "double": "Heures doublées",
+      "paidLeave": "Congés payés",
+      "unpaidBreaks": "Pauses non payées"
+    },
+    "blocker": {
+      "NOT_OVER": "La période n'est pas encore terminée.",
+      "MISSING_PUNCH": "Une sortie manque : corrigez d'abord la journée.",
+      "PENDING_CORRECTION": "Une correction attend une décision.",
+      "IN_PROGRESS": "Un service est encore en cours."
+    },
+    "blockerShort": {
+      "NOT_OVER": "En cours",
+      "MISSING_PUNCH": "Sortie manquante",
+      "PENDING_CORRECTION": "Correction en attente",
+      "IN_PROGRESS": "Toujours au travail"
+    },
+    "day": "Jour",
+    "inOut": "Arrivée – départ",
+    "breaksColumn": "Pauses",
+    "notes": "Remarques",
+    "unpaid": "{time} non payées",
+    "doubleShort": "{time} doublées",
+    "flag": {
+      "MISSING_PUNCH": "Sortie manquante",
+      "IN_PROGRESS": "En cours",
+      "PENDING_CORRECTION": "Correction en attente",
+      "ABSENT": "Absent",
+      "LATE": "{minutes} min de retard",
+      "EARLY_LEAVE": "Parti {minutes} min plus tôt",
+      "MEAL_MISSED": "Repas tardif ou manqué",
+      "MEAL_SHORT": "Pause repas trop courte",
+      "BREAK_MISSED": "Pause manquée",
+      "BREAK_LONG": "Pause trop longue"
+    },
+    "exempt": "Sans heures supplémentaires",
+    "rule": "Règle d'heures sup. : {name}",
+    "noRule": "Aucune règle d'heures sup. pour ce lieu",
+    "submittedOn": "Envoyée le {date}",
+    "approvedBy": "Approuvée par {name}, {date}",
+    "reopenedBy": "Rouverte par {name}, {date} : {reason}",
+    "approve": "Approuver",
+    "reopen": "Rouvrir",
+    "reopenConfirm": "Rouvrir la feuille",
+    "reopenReason": "Raison de la réouverture",
+    "reopenHint": "Ses jours pourront être corrigés ; elle devra être approuvée de nouveau avant la paie.",
+    "wholeCountry": "Tout le pays",
+    "settings": {
+      "title": "Feuilles de temps",
+      "intro": "Les feuilles suivent la fréquence de paie de chaque employé. Les heures sup. hebdomadaires comptent à partir du premier jour de la semaine de travail.",
+      "workweekStart": "La semaine de travail commence le",
+      "workweekHint": "Pour les heures sup. hebdomadaires.",
+      "anchor": "Une période hebdomadaire a commencé le",
+      "anchorHint": "N'importe quel premier jour d'une période hebdomadaire ou bimensuelle ; les autres en découlent."
+    },
+    "breaks": {
+      "title": "Règles de pause",
+      "intro": "Comment comptent les pauses repas et les pauses, qui y a droit et quand elles sont dues. Sans règle, les repas ne sont pas payés et les pauses le sont.",
+      "add": "Ajouter une règle de pause",
+      "edit": "Modifier la règle de pause",
+      "empty": "Aucune règle de pause",
+      "emptyBody": "Les repas ne sont pas payés et les pauses le sont tant qu'aucune règle n'existe.",
+      "kind": {
+        "MEAL": "Pause repas",
+        "REST": "Pause"
+      },
+      "kindLabel": "Type",
+      "kindHint": {
+        "MEAL": "Les boutons Repas de la pointeuse.",
+        "REST": "Les boutons Pause de la pointeuse."
+      },
+      "name": "Nom",
+      "namePlaceholder": "Pause repas Californie",
+      "payLabel": "Paiement",
+      "unpaid": "Non payée",
+      "paid": "Payée",
+      "paidMinutes": "Minutes payées chacune",
+      "minMinutes": "Durée minimale (minutes)",
+      "maxPerDay": "Pauses par jour",
+      "minShift": "Due à partir d'un service de",
+      "dueAfterLabel": "Doit commencer dans les",
+      "inHours": "En heures.",
+      "owedHint": "Indiquez une durée de service ou un délai pour signaler les jours où la pause n'a pas été prise à temps.",
+      "who": "À qui elle s'applique",
+      "whoHint": "Aucune case cochée : tout le monde. La règle active la plus précise l'emporte : État, puis pays, puis type d'emploi.",
+      "active": "En vigueur",
+      "everywhere": "Partout",
+      "paidUpTo": "Payée jusqu'à {minutes} min",
+      "unpaidAtLeast": "Non payée, au moins {minutes} min",
+      "perDay": "{count, plural, one {# par jour} other {# par jour}}",
+      "fromShift": "due dès {hours} h de travail",
+      "dueAfter": "avant {hours} h",
+      "deleteTitle": "Supprimer {name}",
+      "deleteBody": "Les feuilles non encore approuvées n'utiliseront plus cette règle. Les feuilles approuvées gardent leurs chiffres."
+    },
+    "overtime": {
+      "title": "Règles d'heures supplémentaires",
+      "intro": "Les règles intégrées couvrent la loi fédérale américaine et les États qui comptent les heures sup. par jour. Ajoutez les vôtres pour d'autres pays, ou personnalisez une règle intégrée. La règle de l'État de l'employé s'applique d'abord, puis celle de son pays.",
+      "add": "Ajouter une règle",
+      "edit": "Modifier la règle",
+      "customize": "Personnaliser",
+      "customizeTitle": "Personnaliser {name}",
+      "customizeHint": "L'enregistrement crée votre propre règle pour ce lieu ; elle remplace la règle intégrée jusqu'à sa suppression.",
+      "builtIn": "Intégrée",
+      "replaced": "Remplacée par la vôtre",
+      "own": "La vôtre",
+      "name": "Nom",
+      "daily": "au-delà de {time} par jour",
+      "doubleDaily": "doublées au-delà de {time} par jour",
+      "weekly": "au-delà de {time} par semaine",
+      "seventh": "7e jour d'affilée",
+      "rates": "× {overtime}, doublées × {double}",
+      "dailyLabel": "Heures sup. après, par jour",
+      "doubleDailyLabel": "Heures doublées après, par jour",
+      "weeklyLabel": "Heures sup. après, par semaine",
+      "rateLabel": "Majoration heures sup. ×",
+      "doubleRateLabel": "Majoration heures doublées ×",
+      "seventhLabel": "Le 7e jour travaillé d'affilée dans la semaine est en heures sup. (doublées après 8 heures)",
+      "emptyHint": "Laissez un champ vide si cette limite ne s'applique pas.",
+      "note": {
+        "NV_LOW_WAGE": "Les heures sup. journalières ne s'appliquent qu'aux personnes payées moins de 1,5 fois le salaire minimum du Nevada : marquez les autres comme exemptés ou personnalisez la règle."
+      },
+      "deleteTitle": "Supprimer {name}",
+      "deleteBody": "La règle intégrée pour ce lieu s'applique de nouveau, s'il y en a une. Les feuilles approuvées gardent leurs chiffres."
+    }
   }
 }

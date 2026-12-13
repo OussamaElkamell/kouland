@@ -63,7 +63,7 @@ export function Section({ title, actions, children }: { title: string; actions?:
   );
 }
 
-type Values = Record<keyof Omit<EmployeeInput, "payRate">, string> & { payRate: string };
+type Values = Record<keyof Omit<EmployeeInput, "payRate" | "overtimeExempt">, string> & { payRate: string };
 
 function initial(employee?: EmployeeDetail): Values {
   return {
@@ -131,6 +131,9 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDetail }) {
   const options = useLoad(() => api.hr.employeeOptions(employee?.id), [employee?.id]);
   const form = useSubmit();
   const [values, setValues] = useState<Values>(() => initial(employee));
+  // Null: not chosen yet; a new salaried employee starts exempt, an hourly one is paid overtime.
+  const [exempt, setExempt] = useState<boolean | null>(employee ? employee.overtimeExempt : null);
+  const overtimeExempt = exempt ?? values.payType === "SALARY";
   const set = (key: keyof Values) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
   const input = (key: keyof Values) => (e: { target: { value: string } }) => set(key)(e.target.value);
   const setsPay = !employee && can("PAYROLL", "EDIT");
@@ -144,6 +147,7 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDetail }) {
       userId: values.userId || null,
       scheduleId: values.scheduleId || null,
       taxRegion: values.taxRegion || null,
+      overtimeExempt,
       ...(setsPay ? {} : { payRate: null }),
     } as unknown as EmployeeInput;
     const saved = await form.submit(() => (employee ? api.hr.updateEmployee(employee.id, body) : api.hr.createEmployee(body)));
@@ -215,6 +219,11 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDetail }) {
             : text("taxRegion", t("fields.taxRegion"), { optional: true })}
         </div>
         <p className="field-hint mt-3">{t("form.jurisdictionHint")}</p>
+        <label className="checkbox-row mt-4">
+          <input type="checkbox" checked={overtimeExempt} onChange={(e) => setExempt(e.target.checked)} />
+          {t("fields.overtimeExempt")}
+        </label>
+        <p className="field-hint mt-1">{t("form.overtimeExemptHint")}</p>
       </Section>
       {setsPay && (
         <Section title={t("form.pay")}>

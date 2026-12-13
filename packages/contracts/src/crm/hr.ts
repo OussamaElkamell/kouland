@@ -107,6 +107,8 @@ export const employeeProfileSchema = employeeSummarySchema.extend({
   payType: z.enum(PAY_TYPES).nullable(),
   payRate: z.number().nullable(),
   payFrequency: z.enum(PAY_FREQUENCIES).nullable(),
+  /** Not paid overtime. */
+  overtimeExempt: z.boolean(),
   currency: z.string(),
   addressLine: z.string().nullable(),
   city: z.string().nullable(),
@@ -191,6 +193,8 @@ export const employeeInputSchema = z
     payType: z.enum(PAY_TYPES).default("SALARY"),
     payRate: optionalAmount,
     payFrequency: z.enum(PAY_FREQUENCIES).default("BIWEEKLY"),
+    /** Left out: unchanged, or on creation exempt when salaried. */
+    overtimeExempt: z.boolean().optional(),
     notes: optionalText(5000),
     ...selfFields,
   })
@@ -339,6 +343,10 @@ export const hrSettingsSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9-]{0,10}$/, ERROR_CODES.invalid)
     .default("EMP-"),
+  /** First day of the workweek for weekly overtime (Monday = 1 … Sunday = 7). */
+  workweekStart: z.coerce.number().int().min(1, ERROR_CODES.invalid).max(7, ERROR_CODES.invalid).default(7),
+  /** The first day of any weekly or every-two-weeks pay period; the others follow from it. */
+  periodAnchor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, ERROR_CODES.date).default("2026-01-04"),
 });
 export type HrSettings = z.output<typeof hrSettingsSchema>;
 export type HrSettingsInput = z.input<typeof hrSettingsSchema>;
@@ -458,6 +466,10 @@ export const payslipSchema = z.object({
   payRate: z.number(),
   payFrequency: z.enum(PAY_FREQUENCIES),
   hours: z.number().nullable(),
+  /** Hours from the approved timesheets of the period (people paid by the hour or paid overtime); null otherwise. */
+  timesheet: z
+    .object({ approved: z.number().int(), expected: z.number().int(), regularHours: z.number(), leaveHours: z.number(), overtimeHours: z.number(), doubleHours: z.number() })
+    .nullable(),
   lines: z.array(payslipLineSchema),
   gross: z.number(),
   deductions: z.number(),

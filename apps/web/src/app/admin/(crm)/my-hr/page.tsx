@@ -8,6 +8,7 @@ import { Field, Icon, Input } from "@kouland/ui";
 import { Balances, EMPLOYEE_STATUS_TONE, EmployeeAvatar, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
 import { DecisionDialog, LeaveFields } from "@/admin/hr/leave-ui";
 import { TimeClock } from "@/admin/hr/time-clock";
+import { MyTimesheet } from "@/admin/hr/my-timesheet";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { MyPayments } from "@/admin/payments/my-payments";
 import { Badge, DetailList, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, rowLink } from "@/admin/ui";
@@ -106,6 +107,7 @@ export default function MyHrPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <TimeClock />
+          <MyTimesheet />
           {team}
           {d.team.length > 0 && (
             <Section title={t("myTeam")} actions={<TeamAttendanceLink />}>

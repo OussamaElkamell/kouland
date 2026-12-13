@@ -69,6 +69,7 @@ const TRACKED_SELECT = {
   startDate: true,
   taxCountry: true,
   taxRegion: true,
+  overtimeExempt: true,
   department: { select: { name: true } },
   manager: { select: { firstName: true, lastName: true } },
   schedule: { select: { name: true } },
@@ -86,6 +87,7 @@ function trackedValues(row: Tracked): Record<string, string | null> {
     schedule: row.schedule?.name ?? null,
     startDate: row.startDate,
     taxJurisdiction: [row.taxCountry, row.taxRegion].filter(Boolean).join("-"),
+    overtimeExempt: row.overtimeExempt ? "YES" : "NO",
   };
 }
 
@@ -245,7 +247,7 @@ export class EmployeesService {
       try {
         const id = await this.prisma.$transaction(async (tx) => {
           const row = await tx.employee.create({
-            data: { ...this.recordData(input), ...pay, status: "ACTIVE", employeeSeq: seq, employeeNumber: `${employeeNumberPrefix}${String(seq).padStart(4, "0")}`, workspaceId: currentWorkspaceId() },
+            data: { ...this.recordData(input), ...pay, overtimeExempt: input.overtimeExempt ?? input.payType === "SALARY", status: "ACTIVE", employeeSeq: seq, employeeNumber: `${employeeNumberPrefix}${String(seq).padStart(4, "0")}`, workspaceId: currentWorkspaceId() },
             select: { id: true, ...TRACKED_SELECT },
           });
           const hired = Object.entries(trackedValues(row)).flatMap(([field, to]) => (to ? [{ field, from: null, to }] : []));

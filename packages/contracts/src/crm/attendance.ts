@@ -247,6 +247,8 @@ export const boardRowSchema = z.object({
   photoEventId: z.string().nullable(),
   /** The viewer may correct this employee's days. */
   canCorrect: z.boolean(),
+  /** A break owed and not started yet, or a paid break running longer than allowed. */
+  breakAlert: z.enum(["MEAL_DUE", "REST_DUE", "MEAL_LONG", "REST_LONG"]).nullable(),
 });
 export type BoardRow = z.infer<typeof boardRowSchema>;
 

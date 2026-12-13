@@ -16,6 +16,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { bad, decimal, employeeRef, hasPayroll, round2 } from "./hr-common";
 import { currentWorkspaceId } from "../workspace/context";
+import { TimesheetsService } from "./timesheets.service";
 
 const PAYSLIP_SELECT = {
   id: true,
@@ -28,12 +29,17 @@ const PAYSLIP_SELECT = {
   payType: true,
   payRate: true,
   payRun: { select: { id: true, periodStart: true, periodEnd: true, payDate: true, status: true, payFrequency: true } },
-  employee: { select: { id: true, firstName: true, lastName: true, currency: true, userId: true } },
+  employee: { select: { id: true, firstName: true, lastName: true, currency: true, userId: true, overtimeExempt: true } },
 } satisfies Prisma.PayslipSelect;
 
 type PayslipRow = Prisma.PayslipGetPayload<{ select: typeof PAYSLIP_SELECT }>;
 
-function toPayslip(row: PayslipRow): Payslip {
+type Hours = Awaited<ReturnType<TimesheetsService["approvedHours"]>> extends Map<string, infer H> ? H : never;
+
+/** Hours from approved timesheets matter for people paid by the hour or paid overtime. */
+const usesTimesheets = (row: { payType: string; employee: { overtimeExempt: boolean } }) => row.payType === "HOURLY" || !row.employee.overtimeExempt;
+
+function toPayslip(row: PayslipRow, hours?: Hours): Payslip {
   const { payFrequency, ...payRun } = row.payRun;
   return {
     id: row.id,
@@ -44,6 +50,10 @@ function toPayslip(row: PayslipRow): Payslip {
     payRate: decimal(row.payRate),
     payFrequency,
     hours: row.hours === null ? null : decimal(row.hours),
+    timesheet:
+      hours && usesTimesheets(row)
+        ? { approved: hours.approved, expected: hours.expected, regularHours: hours.regularHours, leaveHours: hours.leaveHours, overtimeHours: hours.overtimeHours, doubleHours: hours.doubleHours }
+        : null,
     lines: (row.lines as PayslipLine[]) ?? [],
     gross: decimal(row.gross),
     deductions: decimal(row.deductions),
@@ -76,6 +86,7 @@ export class PayrollService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly timesheets: TimesheetsService,
   ) {}
 
   async list(): Promise<PayRunSummary[]> {
@@ -97,7 +108,12 @@ export class PayrollService {
   async get(id: string): Promise<PayRunDetail> {
     const run = await this.prisma.payRun.findUnique({ where: { id }, include: { payslips: { select: PAYSLIP_SELECT, orderBy: { employee: { firstName: "asc" } } } } });
     if (!run) throw notFound("Pay run");
-    const payslips = run.payslips.map(toPayslip);
+    const hours = await this.timesheets.approvedHours(
+      run.payslips.map((p) => ({ id: p.employee.id, payFrequency: run.payFrequency })),
+      run.periodStart,
+      run.periodEnd,
+    );
+    const payslips = run.payslips.map((row) => toPayslip(row, hours.get(row.employee.id)));
     return {
       id: run.id,
       periodStart: run.periodStart,
@@ -119,10 +135,12 @@ export class PayrollService {
   async create(user: AuthUser, input: z.output<typeof payRunInputSchema>): Promise<PayRunDetail> {
     const employees = await this.prisma.employee.findMany({
       where: { status: { not: "TERMINATED" }, payFrequency: input.payFrequency, startDate: { lte: input.periodEnd } },
-      select: { id: true, jobTitle: true, payType: true, payRate: true },
+      select: { id: true, jobTitle: true, payType: true, payRate: true, payFrequency: true, overtimeExempt: true },
     });
     if (employees.length === 0) throw bad("payFrequency", "No active employee is paid at this frequency.", "empty");
     const periods = PERIODS_PER_YEAR[input.payFrequency];
+    // Only approved timesheets bring hours: regular and paid time off at the rate, overtime at the rule's rates.
+    const approved = await this.timesheets.approvedHours(employees, input.periodStart, input.periodEnd);
     const run = await this.prisma.payRun.create({
       data: {
         workspaceId: currentWorkspaceId(),
@@ -134,11 +152,19 @@ export class PayrollService {
         createdById: user.id,
         payslips: {
           create: employees.map((e) => {
-            // Salaried: the period's share of the annual salary. Hourly: filled in once the hours are entered.
-            const regular = e.payType === "SALARY" ? round2(decimal(e.payRate) / periods) : 0;
-            const lines: PayslipLine[] = [{ kind: "EARNING", label: "Regular pay", amount: regular }];
+            const rate = decimal(e.payRate);
+            const h = approved.get(e.id)!;
+            // Salaried: the period's share of the annual salary, with overtime at the hourly equivalent (2,080 hours a
+            // year) when not exempt. Hourly: the approved hours (0 until timesheets are approved).
+            const hourly = e.payType === "HOURLY" ? rate : rate / 2080;
+            const lines: PayslipLine[] = [{ kind: "EARNING", label: "Regular pay", amount: e.payType === "SALARY" ? round2(rate / periods) : round2(h.regularHours * rate) }];
+            if (e.payType === "HOURLY" && h.leaveHours > 0) lines.push({ kind: "EARNING", label: "Paid time off", amount: round2(h.leaveHours * rate) });
+            if (!e.overtimeExempt || e.payType === "HOURLY") {
+              if (h.overtimeHours > 0) lines.push({ kind: "EARNING", label: "Overtime", amount: round2(h.overtimeHours * hourly * h.overtimeRate) });
+              if (h.doubleHours > 0) lines.push({ kind: "EARNING", label: "Double time", amount: round2(h.doubleHours * hourly * h.doubleRate) });
+            }
             const sums = totals(lines);
-            return { workspaceId: currentWorkspaceId(), employeeId: e.id, jobTitle: e.jobTitle, payType: e.payType, payRate: e.payRate, hours: e.payType === "HOURLY" ? 0 : null, lines, ...sums };
+            return { workspaceId: currentWorkspaceId(), employeeId: e.id, jobTitle: e.jobTitle, payType: e.payType, payRate: e.payRate, hours: e.payType === "HOURLY" ? h.regularHours : null, lines, ...sums };
           }),
         },
       },
@@ -229,6 +255,6 @@ export class PayrollService {
       take: 60,
       select: PAYSLIP_SELECT,
     });
-    return rows.map(toPayslip);
+    return rows.map((row) => toPayslip(row));
   }
 }

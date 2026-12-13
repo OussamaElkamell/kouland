@@ -1384,7 +1384,9 @@
       "taxCountry": "País",
       "taxState": "Estado",
       "taxRegion": "Región o provincia",
-      "taxJurisdiction": "Jurisdicción fiscal de la nómina"
+      "taxJurisdiction": "Jurisdicción fiscal de la nómina",
+      "overtimeExempt": "Exento de horas extra",
+      "overtime": "Horas extra"
     },
     "form": {
       "identity": "Identidad",
@@ -1405,7 +1407,8 @@
       "jurisdiction": "Jurisdicción fiscal de la nómina",
       "jurisdictionHint": "Dónde se aplican los impuestos de nómina del empleado. Decide qué reglas fiscales usa la nómina.",
       "payCreateHint": "Los cambios de sueldo posteriores se hacen desde la ficha del empleado, con su fecha de efecto.",
-      "payLaterHint": "El sueldo lo fija alguien con acceso a Nómina, desde la ficha del empleado."
+      "payLaterHint": "El sueldo lo fija alguien con acceso a Nómina, desde la ficha del empleado.",
+      "overtimeExemptHint": "Las personas exentas (la mayoría del personal asalariado según la ley de EE. UU.) no cobran horas extra. El personal por horas suele cobrarlas."
     },
     "addEmployee": "Añadir empleado",
     "editEmployee": "Editar a {name}",
@@ -1648,10 +1651,11 @@
       "endDate": "Fecha de fin",
       "payType": "Tipo de pago",
       "payRate": "Importe",
-      "payFrequency": "Frecuencia de pago"
+      "payFrequency": "Frecuencia de pago",
+      "overtimeExempt": "Horas extra"
     },
     "settings": {
-      "subtitle": "Números de empleado y horarios de trabajo.",
+      "subtitle": "Números de empleado, horarios, hojas de horas, pausas y horas extra.",
       "numbers": "Números de empleado",
       "prefix": "Prefijo",
       "prefixHint": "Los números nuevos se ven así: {example}. Los existentes nunca cambian.",
@@ -1698,7 +1702,13 @@
       "5": "Viernes",
       "6": "Sábado",
       "7": "Domingo"
-    }
+    },
+    "overtimeExempt": "Exento",
+    "overtimePaid": "Cobra horas extra",
+    "timesheetsMissing": "Hojas de horas aún no aprobadas para: {names}. Sus horas quedan en 0 hasta la aprobación.",
+    "openTimesheets": "Abrir las hojas",
+    "timesheetMissing": "Hoja no aprobada",
+    "overtimeHours": "incl. {hours} h extra"
   },
   "myHr": {
     "title": "Mis RR. HH.",
@@ -2046,7 +2056,8 @@
       "live": "En vivo",
       "history": "Historial",
       "corrections": "Correcciones",
-      "locations": "Lugares de trabajo"
+      "locations": "Lugares de trabajo",
+      "timesheets": "Hojas de horas"
     },
     "state": {
       "OUT": "Sin fichar",
@@ -2216,7 +2227,13 @@
     "noPosition": "Tu navegador no compartió la posición.",
     "locationActive": "Activo",
     "deleteLocation": "¿Eliminar {name}?",
-    "deleteLocationBody": "Los fichajes pasados conservan su registro."
+    "deleteLocationBody": "Los fichajes pasados conservan su registro.",
+    "breakAlert": {
+      "MEAL_DUE": "Comida pendiente",
+      "REST_DUE": "Descanso pendiente",
+      "MEAL_LONG": "Comida larga",
+      "REST_LONG": "Pausa larga"
+    }
   },
   "hrDashboard": {
     "subtitle": "Plantilla, nómina, asistencia y permisos de un vistazo.",
@@ -2295,5 +2312,158 @@
     "allTimeOff": "Permisos",
     "noUpcoming": "Nadie tiene permiso en las próximas dos semanas.",
     "days": "{count, plural, one {# día} other {# días}}"
+  },
+  "timesheets": {
+    "title": "Hoja de horas",
+    "mine": "Mi hoja de horas",
+    "mineHint": "Envíela cuando termine el periodo. Su responsable la revisa y la aprueba; solo las horas aprobadas pasan a nómina.",
+    "approvedHint": "Aprobada: estas horas pasan a nómina. Pregunte a RR. HH. si algo debe cambiar.",
+    "send": "Enviar a mi responsable",
+    "showDays": "Ver los días",
+    "hideDays": "Ocultar los días",
+    "current": "actual",
+    "period": "Periodo de pago",
+    "employee": "Empleado",
+    "toCheck": "Por revisar",
+    "statusLabel": "Estado",
+    "review": "Revisar",
+    "open": "Abrir",
+    "nobody": "Nadie cobra con esta frecuencia.",
+    "readyCount": "{count, plural, one {# hoja lista para aprobar} other {# hojas listas para aprobar}}",
+    "flaggedDays": "{count, plural, one {# día por revisar} other {# días por revisar}}",
+    "exemptShort": "Sin horas extra",
+    "status": {
+      "OPEN": "Abierta",
+      "SUBMITTED": "Enviada",
+      "APPROVED": "Aprobada"
+    },
+    "totals": {
+      "worked": "Trabajado",
+      "regular": "Normal",
+      "overtime": "Horas extra",
+      "double": "Tiempo doble",
+      "paidLeave": "Ausencia pagada",
+      "unpaidBreaks": "Pausas no pagadas"
+    },
+    "blocker": {
+      "NOT_OVER": "El periodo aún no ha terminado.",
+      "MISSING_PUNCH": "Falta una salida: corrija primero el día.",
+      "PENDING_CORRECTION": "Una corrección espera una decisión.",
+      "IN_PROGRESS": "Un turno sigue en curso."
+    },
+    "blockerShort": {
+      "NOT_OVER": "En curso",
+      "MISSING_PUNCH": "Falta salida",
+      "PENDING_CORRECTION": "Corrección pendiente",
+      "IN_PROGRESS": "Aún trabajando"
+    },
+    "day": "Día",
+    "inOut": "Entrada – salida",
+    "breaksColumn": "Pausas",
+    "notes": "Notas",
+    "unpaid": "{time} sin pagar",
+    "doubleShort": "{time} doble",
+    "flag": {
+      "MISSING_PUNCH": "Falta salida",
+      "IN_PROGRESS": "En curso",
+      "PENDING_CORRECTION": "Corrección pendiente",
+      "ABSENT": "Ausente",
+      "LATE": "{minutes} min tarde",
+      "EARLY_LEAVE": "Salió {minutes} min antes",
+      "MEAL_MISSED": "Comida tarde o sin tomar",
+      "MEAL_SHORT": "Comida demasiado corta",
+      "BREAK_MISSED": "Descanso no tomado",
+      "BREAK_LONG": "Pausa demasiado larga"
+    },
+    "exempt": "Sin horas extra",
+    "rule": "Regla de horas extra: {name}",
+    "noRule": "Ninguna regla de horas extra para este lugar",
+    "submittedOn": "Enviada el {date}",
+    "approvedBy": "Aprobada por {name}, {date}",
+    "reopenedBy": "Reabierta por {name}, {date}: {reason}",
+    "approve": "Aprobar",
+    "reopen": "Reabrir",
+    "reopenConfirm": "Reabrir la hoja",
+    "reopenReason": "Motivo de la reapertura",
+    "reopenHint": "Sus días podrán corregirse; deberá aprobarse de nuevo antes de la nómina.",
+    "wholeCountry": "Todo el país",
+    "settings": {
+      "title": "Hojas de horas",
+      "intro": "Las hojas siguen la frecuencia de pago de cada empleado. Las horas extra semanales cuentan desde el primer día de la semana laboral.",
+      "workweekStart": "La semana laboral empieza el",
+      "workweekHint": "Para las horas extra semanales.",
+      "anchor": "Un periodo semanal empezó el",
+      "anchorHint": "Cualquier primer día de un periodo semanal o quincenal; los demás se deducen de él."
+    },
+    "breaks": {
+      "title": "Reglas de pausas",
+      "intro": "Cómo cuentan las comidas y los descansos, quién los tiene y cuándo se deben. Sin regla, las comidas no se pagan y los descansos sí.",
+      "add": "Añadir una regla de pausa",
+      "edit": "Editar la regla de pausa",
+      "empty": "Aún no hay reglas de pausa",
+      "emptyBody": "Las comidas no se pagan y los descansos sí hasta que añada una.",
+      "kind": {
+        "MEAL": "Comida",
+        "REST": "Descanso"
+      },
+      "kindLabel": "Tipo",
+      "kindHint": {
+        "MEAL": "Los botones Comida del reloj.",
+        "REST": "Los botones Pausa del reloj."
+      },
+      "name": "Nombre",
+      "namePlaceholder": "Comida California",
+      "payLabel": "Pago",
+      "unpaid": "No pagada",
+      "paid": "Pagada",
+      "paidMinutes": "Minutos pagados cada una",
+      "minMinutes": "Duración mínima (minutos)",
+      "maxPerDay": "Pausas al día",
+      "minShift": "Se debe desde un turno de",
+      "dueAfterLabel": "Debe empezar en las",
+      "inHours": "En horas.",
+      "owedHint": "Indique una duración de turno o un límite para marcar los días en que la pausa no se tomó a tiempo.",
+      "who": "A quién se aplica",
+      "whoHint": "Ninguna marcada: todos. Gana la regla activa más específica: estado, luego país, luego tipo de empleo.",
+      "active": "En uso",
+      "everywhere": "En todas partes",
+      "paidUpTo": "Pagada hasta {minutes} min",
+      "unpaidAtLeast": "No pagada, al menos {minutes} min",
+      "perDay": "{count, plural, one {# al día} other {# al día}}",
+      "fromShift": "se debe desde {hours} h de trabajo",
+      "dueAfter": "antes de {hours} h",
+      "deleteTitle": "Eliminar {name}",
+      "deleteBody": "Las hojas aún no aprobadas dejarán de usar esta regla. Las aprobadas conservan sus cifras."
+    },
+    "overtime": {
+      "title": "Reglas de horas extra",
+      "intro": "Las reglas integradas cubren la ley federal de EE. UU. y los estados que cuentan horas extra por día. Añada las suyas para otros países o personalice una integrada. Primero se aplica la regla del estado del empleado y luego la de su país.",
+      "add": "Añadir una regla",
+      "edit": "Editar la regla",
+      "customize": "Personalizar",
+      "customizeTitle": "Personalizar {name}",
+      "customizeHint": "Al guardar se crea su propia regla para este lugar; reemplaza la integrada hasta que la elimine.",
+      "builtIn": "Integrada",
+      "replaced": "Reemplazada por la suya",
+      "own": "Suya",
+      "name": "Nombre",
+      "daily": "más de {time} al día",
+      "doubleDaily": "doble más de {time} al día",
+      "weekly": "más de {time} a la semana",
+      "seventh": "7.º día seguido",
+      "rates": "× {overtime}, doble × {double}",
+      "dailyLabel": "Horas extra después de, al día",
+      "doubleDailyLabel": "Tiempo doble después de, al día",
+      "weeklyLabel": "Horas extra después de, a la semana",
+      "rateLabel": "Pago horas extra ×",
+      "doubleRateLabel": "Pago tiempo doble ×",
+      "seventhLabel": "El 7.º día trabajado seguido en la semana es hora extra (doble después de 8 horas)",
+      "emptyHint": "Deje un campo vacío si ese límite no se aplica.",
+      "note": {
+        "NV_LOW_WAGE": "Las horas extra diarias solo se aplican a quienes cobran menos de 1,5 veces el salario mínimo de Nevada: marque a los demás como exentos o personalice la regla."
+      },
+      "deleteTitle": "Eliminar {name}",
+      "deleteBody": "Vuelve a aplicarse la regla integrada de este lugar, si existe. Las hojas aprobadas conservan sus cifras."
+    }
   }
 }

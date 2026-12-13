@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { scheduleDayMinutes, type ScheduleDay, type WorkSchedule } from "@kouland/contracts";
 import { Field, Icon, Input } from "@kouland/ui";
 import { HrTabs, Section } from "@/admin/hr/hr-ui";
+import { BreakPolicies, OvertimeRules, TimesheetSettings } from "@/admin/hr/time-rules";
 import { useLoad, useSubmit } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
 import { Badge, ConfirmDialog, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader } from "@/admin/ui";
@@ -27,6 +28,13 @@ export default function HrSettingsPage() {
       <div className="flex flex-col gap-6">
         <NumberSettings canEdit={can("HR", "EDIT")} />
         <Schedules canEdit={can("HR", "EDIT")} canDelete={can("HR", "MANAGE")} />
+        <TimesheetSettings canEdit={can("HR", "EDIT")} />
+        {can("ATTENDANCE", "VIEW") && (
+          <>
+            <BreakPolicies canEdit={can("ATTENDANCE", "EDIT")} canDelete={can("ATTENDANCE", "MANAGE")} />
+            <OvertimeRules canEdit={can("ATTENDANCE", "EDIT")} canDelete={can("ATTENDANCE", "MANAGE")} />
+          </>
+        )}
       </div>
     </>
   );
@@ -46,7 +54,7 @@ function NumberSettings({ canEdit }: { canEdit: boolean }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
-    const result = await form.submit(() => api.hr.updateSettings({ employeeNumberPrefix: prefix }));
+    const result = await form.submit(() => api.hr.updateSettings({ ...settings.data, employeeNumberPrefix: prefix }));
     if (result) {
       settings.setData(result);
       setSaved(true);
