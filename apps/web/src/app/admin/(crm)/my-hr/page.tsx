@@ -8,6 +8,7 @@ import { Field, Icon, Input } from "@kouland/ui";
 import { Balances, EMPLOYEE_STATUS_TONE, EmployeeAvatar, LeaveDates, LeaveStatusBadge, Section, useMoney } from "@/admin/hr/hr-ui";
 import { DecisionDialog, LeaveFields } from "@/admin/hr/leave-ui";
 import { TimeClock } from "@/admin/hr/time-clock";
+import { YtdSection } from "@/admin/hr/payroll-ui";
 import { MyTimesheet } from "@/admin/hr/my-timesheet";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { MyPayments } from "@/admin/payments/my-payments";
@@ -21,6 +22,7 @@ import { api } from "@/lib/api";
 export default function MyHrPage() {
   const t = useTranslations("myHr");
   const th = useTranslations("hr");
+  const tp = useTranslations("payroll");
   const format = useFormat();
   const money = useMoney();
   const me = useLoad(() => api.hr.me(), []);
@@ -203,6 +205,7 @@ export default function MyHrPage() {
                   <li key={p.id} {...rowLink} className="group flex cursor-pointer items-center justify-between gap-2 py-2.5 text-sm">
                     <Link href={`/admin/hr/payslips/${p.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                       {format.date(p.payRun.periodStart)} – {format.date(p.payRun.periodEnd)}
+                      {p.payRun.kind === "CORRECTION" && <span className="ml-2 text-xs font-normal text-text-muted">{tp("correction")}</span>}
                     </Link>
                     <span className="tabular-nums">{money(p.net, p.currency)}</span>
                   </li>
@@ -210,6 +213,7 @@ export default function MyHrPage() {
               </ul>
             )}
           </Section>
+          {d.payslips.length > 0 && <YtdSection employeeId={null} currency={d.payslips[0]!.currency} />}
           <MyPayments />
         </aside>
       </div>

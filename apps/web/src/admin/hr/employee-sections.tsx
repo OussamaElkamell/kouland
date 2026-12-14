@@ -317,7 +317,11 @@ export function PayDetailsCard({ employee, canEdit }: { employee: EmployeeDetail
                     { label: t("payDetails.extraWithholding"), value: money(details.data.extraWithholding) },
                   ]
                 : []),
+              ...(us
+                ? [{ label: t("payDetails.regionFilingStatus"), value: details.data.regionFilingStatus ? t(`filingStatus.${details.data.regionFilingStatus}`) : t("payDetails.sameAsFederal") }]
+                : []),
               { label: t("payDetails.regionAllowances"), value: String(details.data.regionAllowances) },
+              ...(details.data.regionDeductionAllowances ? [{ label: t("payDetails.regionDeductionAllowances"), value: String(details.data.regionDeductionAllowances) }] : []),
               { label: t("payDetails.regionExtra"), value: money(details.data.regionExtra) },
             ]}
           />
@@ -374,6 +378,8 @@ function PayDetailsDialog({ employee, details, onClose, onSaved }: { employee: E
     extraWithholding: String(details.extraWithholding),
     regionAllowances: String(details.regionAllowances),
     regionExtra: String(details.regionExtra),
+    regionFilingStatus: details.regionFilingStatus ?? "",
+    regionDeductionAllowances: String(details.regionDeductionAllowances),
   });
   /** keep: leave the saved account; new: type a new one; remove: delete it. */
   const [bankMode, setBankMode] = useState<"keep" | "new" | "remove">(details.bankLast4 ? "keep" : "new");
@@ -387,6 +393,8 @@ function PayDetailsDialog({ employee, details, onClose, onSaved }: { employee: E
     const input: PayDetailsInput = {
       ...values,
       regionAllowances: Number(values.regionAllowances),
+      regionDeductionAllowances: Number(values.regionDeductionAllowances),
+      regionFilingStatus: (values.regionFilingStatus || null) as PayDetailsInput["regionFilingStatus"],
       bankAccountType: (values.bankAccountType || null) as PayDetailsInput["bankAccountType"],
       bank: bankMode === "remove" ? null : bankMode === "new" && typed ? bank : undefined,
     };
@@ -509,6 +517,23 @@ function PayDetailsDialog({ employee, details, onClose, onSaved }: { employee: E
               <Input id="pd-allowances" type="number" min={0} max={99} value={values.regionAllowances} onChange={(e) => set("regionAllowances", e.target.value)} />
             </Field>
             {amount("regionExtra", t("payDetails.regionExtra"))}
+            {us && (
+              <Field htmlFor="pd-region-status" label={t("payDetails.regionFilingStatus")} hint={t("payDetails.regionFilingStatusHint")}>
+                <Select id="pd-region-status" value={values.regionFilingStatus} onChange={(v) => set("regionFilingStatus", v as typeof values.regionFilingStatus)}>
+                  <option value="">{t("payDetails.sameAsFederal")}</option>
+                  {FILING_STATUSES.map((f) => (
+                    <option key={f} value={f}>
+                      {t(`filingStatus.${f}`)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {us && (
+              <Field htmlFor="pd-region-deductions" label={t("payDetails.regionDeductionAllowances")} hint={t("payDetails.regionDeductionAllowancesHint")} error={form.errorFor("regionDeductionAllowances")}>
+                <Input id="pd-region-deductions" type="number" min={0} max={99} value={values.regionDeductionAllowances} onChange={(e) => set("regionDeductionAllowances", e.target.value)} />
+              </Field>
+            )}
           </div>
         </fieldset>
         <p className="field-hint">{t("payDetails.encrypted")}</p>

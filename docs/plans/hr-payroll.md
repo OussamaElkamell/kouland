@@ -87,15 +87,37 @@ of the HR module that already exists. Built one stage at a time with a review af
   approved yet.
 - Left to later stages: tax engine and pay stubs (4); notifications for breaks and approvals (6).
 
-### Stage 4: payroll engine
+### Stage 4: payroll engine (built 2026-12-14)
 - Earning types (regular, overtime, bonus, commission, incentive, allowance, holiday, paid leave, reimbursement,
-  other) and deduction types (taxes, health insurance, retirement pre- or post-tax, advance repayment, garnishment,
-  other), with recurring per-employee amounts.
-- Tax engine and rule sets (see Decisions), employer contributions shown apart (employer Social Security, Medicare,
-  FUTA/SUTA where set).
-- Workflow: create period, import approved hours and salaries, calculate, review and adjust, approve (by someone with
-  the approve right), finalize. Finalized payroll is locked; corrections are adjustment records or a correction run.
-- Year-to-date totals per employee, per earning and deduction.
+  other) and deduction types (health insurance, retirement pre- or after-tax, advance repayment, garnishment, other).
+  Each workspace gets the default types on first use and can add its own (HR → Payroll → Payroll settings). A type's
+  category decides its tax treatment: earnings are taxable or not; deductions are after tax, before income tax
+  (401(k)) or before income tax and FICA (section 125 health plan).
+- Recurring per-employee items on the employee page: a fixed amount or a percentage of taxable gross, optional dates
+  and a total limit (advances stop once finalized runs reach it).
+- Tax engine (`apps/api/src/hr/payroll-tax.ts`, pure and unit-tested), calculated per payslip on the annualized
+  wages:
+  - Federal income tax: IRS Publication 15-T 2026 and 2027, annual percentage method for W-4 2020 or later
+    (Worksheet 1A). Correction runs use the 22 % supplemental rate.
+  - Social Security 6.2 % up to the wage base ($184,500 in 2026, $192,300 in 2027), Medicare 1.45 %, additional
+    Medicare 0.9 % over $200,000, and the employer shares; FUTA 0.6 % on the first $7,000.
+  - California (EDD Method B, 2026 and 2027): income tax with the state filing status and allowances (DE 4), SDI
+    (1.3 % in 2026, 1.4 % in 2027, no wage limit) and employer ETT 0.1 % on $7,000. Checked against the EDD worked
+    examples. Correction runs use the 6.6 % supplemental rate.
+  - Own rules per workspace for other states and countries: income tax (annual brackets, standard deduction, credit
+    per allowance) or employee or employer contributions (rate, annual wage limit, for example SUTA). An own
+    California income tax rule replaces the built-in one. US federal rules cannot be replaced.
+  - Wage limits use the year-to-date wages of finalized runs paid in the same year. A year without official tables
+    uses the latest earlier ones and the payslip says so.
+- Workflow: create (imports approved hours, salaries and recurring items), recalculate (keeps lines changed by hand
+  and taxes fixed by hand), adjust payslips (types, amounts, tax overrides), approve, finalize. Payroll edit prepares;
+  a different person with Payroll manage approves and finalizes (administrators can do both). An approved run can be
+  sent back to draft with a reason. Finalized runs are locked.
+- Corrections: a correction run linked to a finalized run, for chosen employees, holding only the differences
+  (negative amounts allowed), paid on its own date. The original stays locked; year to date includes both.
+- Year-to-date totals per employee, per earning, tax and deduction, on the payslip, the employee page and My HR.
+- Sources: IRS Pub. 15-T (2026, 2027), SSA wage base announcements, EDD Method B tables (2026, 2027). The figures
+  live in `packages/contracts/src/crm/payroll.ts` and must be updated each year.
 
 ### Stage 5: PDF paystubs and the employee portal
 - PDF paystub generated on finalize (Kouland Technology logo, company details, document number, employee and period,

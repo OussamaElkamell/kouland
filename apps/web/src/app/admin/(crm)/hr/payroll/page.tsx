@@ -8,9 +8,10 @@ import { PAY_FREQUENCIES, type PayFrequency } from "@kouland/contracts";
 import { Field, Icon, Textarea } from "@kouland/ui";
 import { DateInput } from "@/components/date-input";
 import { HrTabs, useMoney } from "@/admin/hr/hr-ui";
+import { PayRunStatusBadge } from "@/admin/hr/payroll-ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
-import { Badge, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select, rowLink } from "@/admin/ui";
+import { EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, Select, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 /** HR: pay runs, newest first. */
@@ -23,6 +24,13 @@ export default function PayrollPage() {
   const [creating, setCreating] = useState(false);
 
   if (!can("PAYROLL", "VIEW")) return <ErrorNotice message={t("noAccess")} />;
+  const tp = useTranslations("payroll");
+  const settings = (
+    <Link href="/admin/hr/payroll/settings" className="btn btn-outline btn-sm">
+      <Icon name="cog" className="h-4 w-4" />
+      {tp("settingsTitle")}
+    </Link>
+  );
   const add = can("PAYROLL", "EDIT") && (
     <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
       <Icon name="plus" className="h-4 w-4" />
@@ -32,7 +40,16 @@ export default function PayrollPage() {
 
   return (
     <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} actions={add} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          <span className="flex flex-wrap gap-2">
+            {settings}
+            {add}
+          </span>
+        }
+      />
       <HrTabs active="payroll" />
       <p className="mb-4 rounded-lg bg-info/10 px-4 py-3 text-sm">{t("payrollNotice")}</p>
       <div className="card overflow-hidden">
@@ -53,14 +70,14 @@ export default function PayrollPage() {
                     {format.date(run.periodStart)} – {format.date(run.periodEnd)}
                   </Link>
                   <p className="mt-0.5 text-xs text-text-muted">
-                    {t(`payFrequency.${run.payFrequency}`)} · {t("paidOn", { date: format.date(run.payDate) })} · {t("employeesCount", { count: run.employeeCount })}
+                    {run.kind === "CORRECTION" ? tp("correctionShort") : t(`payFrequency.${run.payFrequency}`)} · {t("paidOn", { date: format.date(run.payDate) })} · {t("employeesCount", { count: run.employeeCount })}
                   </p>
                 </div>
                 <span className="text-right text-sm">
                   <span className="block font-semibold tabular-nums">{money(run.totalNet)}</span>
                   <span className="block text-xs text-text-muted tabular-nums">{t("grossValue", { amount: money(run.totalGross) })}</span>
                 </span>
-                <Badge tone={run.status === "FINALIZED" ? "success" : "warning"}>{t(`payRunStatus.${run.status}`)}</Badge>
+                <PayRunStatusBadge run={run} />
               </li>
             ))}
           </ul>

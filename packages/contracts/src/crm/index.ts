@@ -15,4 +15,5 @@ export * from "./recruitment";
 export * from "./hr";
 export * from "./attendance";
 export * from "./timesheets";
+export * from "./payroll";
 export * from "./payments";

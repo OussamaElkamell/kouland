@@ -54,15 +54,18 @@ tickets and tasks, each only for people with access to that area.
    Every change is kept; nothing in the history is ever edited.
 5. Access: **HR** covers records, time off and schedules; **Payroll** covers salaries, bank and tax details and pay
    runs. Payroll "view and edit" prepares pay runs; only Payroll "view, edit and delete" (and administrators) can
-   finalize them. Settings → Departments: a department head sees the department on My HR and decides its time off.
+   approve and finalize them. Settings → Departments: a department head sees the department on My HR and decides its time off.
 6. Time off: employees ask on My HR; their manager, their department head or HR decides.
 7. Attendance: employees clock in and out, and start and end meals and breaks, on My HR. Each time needs a live photo;
    the time is the server's. HR → Attendance shows who is working now, past days, corrections to decide and **Work
    locations** (times recorded elsewhere are marked, not refused). Managers see their team from My HR. Recorded times
    are never edited: a correction replaces them and keeps the originals. Access: the **Attendance** area (people who
    had HR got the same level).
-8. Payroll: HR → Payroll → New pay run for each period, check the payslips, add deductions, **Finalize**. Employees
-   see their payslips on My HR; **Export CSV** is for the accountant. Taxes are not calculated yet (planned).
+8. Payroll: HR → Payroll → New pay run for each period. The CRM imports approved hours, salaries and recurring items
+   and calculates federal and California taxes (and your own rules for other places, in **Payroll settings**). Check
+   and adjust the payslips, then someone other than the preparer **Approves** and **Finalizes**. A finalized run is
+   locked: fix it with a **Correction run**. Employees see payslips and year-to-date totals on My HR; **Export CSV**
+   is for the accountant. The built-in tax tables must be updated each year.
 9. Timesheets: HR → Settings sets the workweek start, the pay period anchor, **break rules** and **overtime rules**
    (built in: US federal, CA, AK, NV, CO; add your own for other countries, or customize a built-in one). Employees
    send their timesheet from My HR when the period ends; managers approve it in HR → Attendance → **Timesheets**; HR

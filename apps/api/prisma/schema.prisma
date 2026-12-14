@@ -266,6 +266,9 @@ model Workspace {
   breakPolicies    BreakPolicy[]
   overtimeRules    OvertimeRule[]
   timesheets       Timesheet[]
+  payItemTypes     PayItemType[]
+  employeePayItems EmployeePayItem[]
+  taxRules         TaxRule[]
 
   @@map("workspaces")
 }
@@ -1255,6 +1258,7 @@ model Employee {
   attendanceFixes   AttendanceCorrection[]
   workLocations     WorkLocation[]
   timesheets        Timesheet[]
+  payItems          EmployeePayItem[]
   workspace         Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId])
@@ -1294,29 +1298,33 @@ enum TaxFilingStatus {
 /// How the employee is paid and their tax withholding inputs (US Form W-4, 2020 or later). Payroll access only. The
 /// bank account is encrypted with INTEGRATIONS_KEY; only its last four digits are kept in clear.
 model EmployeePayDetails {
-  employeeId       String          @id
-  paymentMethod    PaymentMethodHr @default(DIRECT_DEPOSIT)
-  bankName         String?
-  bankAccountType  String?
+  employeeId                String           @id
+  paymentMethod             PaymentMethodHr  @default(DIRECT_DEPOSIT)
+  bankName                  String?
+  bankAccountType           String?
   /// Encrypted JSON: { accountHolder, routingNumber, accountNumber }.
-  bankEnc          String?
-  bankLast4        String?
-  filingStatus     TaxFilingStatus @default(SINGLE)
+  bankEnc                   String?
+  bankLast4                 String?
+  filingStatus              TaxFilingStatus  @default(SINGLE)
   /// W-4 step 2 checkbox.
-  multipleJobs     Boolean         @default(false)
+  multipleJobs              Boolean          @default(false)
   /// W-4 step 3, 4(a), 4(b) and 4(c), in dollars (yearly amounts except extra withholding, per pay period).
-  dependentsAmount Decimal         @default(0) @db.Decimal(12, 2)
-  otherIncome      Decimal         @default(0) @db.Decimal(12, 2)
-  deductionsAmount Decimal         @default(0) @db.Decimal(12, 2)
-  extraWithholding Decimal         @default(0) @db.Decimal(12, 2)
+  dependentsAmount          Decimal          @default(0) @db.Decimal(12, 2)
+  otherIncome               Decimal          @default(0) @db.Decimal(12, 2)
+  deductionsAmount          Decimal          @default(0) @db.Decimal(12, 2)
+  extraWithholding          Decimal          @default(0) @db.Decimal(12, 2)
   /// Claims exemption from federal income tax withholding.
-  exempt           Boolean         @default(false)
+  exempt                    Boolean          @default(false)
   /// State or country withholding inputs, as that jurisdiction's form asks (allowances, extra amount).
-  regionAllowances Int             @default(0)
-  regionExtra      Decimal         @default(0) @db.Decimal(12, 2)
-  updatedAt        DateTime        @updatedAt
-  updatedById      String?
-  employee         Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  regionAllowances          Int              @default(0)
+  regionExtra               Decimal          @default(0) @db.Decimal(12, 2)
+  /// State filing status when it differs from the federal one (California DE 4); null: the same.
+  regionFilingStatus        TaxFilingStatus?
+  /// California DE 4: additional allowances for estimated deductions.
+  regionDeductionAllowances Int              @default(0)
+  updatedAt                 DateTime         @updatedAt
+  updatedById               String?
+  employee                  Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@map("employee_pay_details")
 }
@@ -1712,53 +1720,82 @@ model LeaveRequest {
 
 enum PayRunStatus {
   DRAFT
+  APPROVED
   FINALIZED
+}
+
+/// REGULAR: a pay period. CORRECTION: an off-cycle run linked to a finalized run, holding only the difference.
+enum PayRunKind {
+  REGULAR
+  CORRECTION
 }
 
 /// A pay period's payroll records. DRAFT while HR fills it in; FINALIZED locks it and publishes the payslips.
 model PayRun {
-  id           String       @id @default(cuid())
-  workspaceId  String
+  id             String       @id @default(cuid())
+  workspaceId    String
   /// Calendar dates, YYYY-MM-DD.
-  periodStart  String
-  periodEnd    String
-  payDate      String
-  payFrequency PayFrequency
-  status       PayRunStatus @default(DRAFT)
-  notes        String?
-  createdById  String?
-  finalizedAt  DateTime?
-  createdAt    DateTime     @default(now())
-  createdBy    User?        @relation("PayRunCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  payslips     Payslip[]
-  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  periodStart    String
+  periodEnd      String
+  payDate        String
+  payFrequency   PayFrequency
+  status         PayRunStatus @default(DRAFT)
+  kind           PayRunKind   @default(REGULAR)
+  correctsId     String?
+  notes          String?
+  /// The last person who created, recalculated or changed it; someone else approves it (administrators excepted).
+  preparedById   String?
+  preparedByName String?
+  approvedAt     DateTime?
+  approvedById   String?
+  approvedByName String?
+  returnedReason String?
+  createdById    String?
+  finalizedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  createdBy      User?        @relation("PayRunCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  payslips       Payslip[]
+  corrects       PayRun?      @relation("PayRunCorrections", fields: [correctsId], references: [id], onDelete: Restrict)
+  corrections    PayRun[]     @relation("PayRunCorrections")
+  workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([periodEnd])
+  @@index([correctsId])
   @@index([workspaceId])
   @@map("pay_runs")
 }
 
-/// One employee's pay for a pay run. `lines`: [{ kind: "EARNING" | "DEDUCTION", label, amount }]. Amounts are what
-/// HR enters; the CRM does not calculate taxes.
+/// One employee's pay for a pay run. `lines`: earnings, deductions, employee taxes (TAX) and employer taxes (EMPLOYER),
+/// see payslipLineSchema. Taxes are calculated by the CRM and can be overridden by hand.
 model Payslip {
-  id          String    @id @default(cuid())
-  workspaceId String
-  payRunId    String
-  employeeId  String
+  id                String    @id @default(cuid())
+  workspaceId       String
+  payRunId          String
+  employeeId        String
   /// Hourly employees: hours worked in the period.
-  hours       Decimal?  @db.Decimal(7, 2)
-  lines       Json
-  gross       Decimal   @db.Decimal(12, 2)
-  deductions  Decimal   @db.Decimal(12, 2)
-  net         Decimal   @db.Decimal(12, 2)
+  hours             Decimal?  @db.Decimal(7, 2)
+  lines             Json
+  gross             Decimal   @db.Decimal(12, 2)
+  /// Deductions other than taxes.
+  deductions        Decimal   @db.Decimal(12, 2)
+  /// Employee taxes withheld.
+  taxes             Decimal   @default(0) @db.Decimal(12, 2)
+  net               Decimal   @db.Decimal(12, 2)
+  /// Employer taxes, paid on top (not in the net).
+  employerTaxes     Decimal   @default(0) @db.Decimal(12, 2)
+  /// The wages each tax was figured on ({ "SS": 2000, "RULE:abc": 2000 }), for the year's wage bases.
+  bases             Json      @default("{}")
+  /// Federal tables used, and whether they are older than the pay date's year.
+  taxYear           Int?
+  taxTablesOutdated Boolean   @default(false)
   /// Copied when the run is created, so later changes to the employee do not alter past payslips.
-  jobTitle    String
-  payType     PayType
-  payRate     Decimal   @db.Decimal(12, 2)
-  updatedAt   DateTime  @updatedAt
-  payRun      PayRun    @relation(fields: [payRunId], references: [id], onDelete: Cascade)
-  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  jobTitle          String
+  payType           PayType
+  payRate           Decimal   @db.Decimal(12, 2)
+  updatedAt         DateTime  @updatedAt
+  payRun            PayRun    @relation(fields: [payRunId], references: [id], onDelete: Cascade)
+  employee          Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([payRunId, employeeId])
   @@index([employeeId])
@@ -1849,4 +1886,72 @@ model Payment {
   @@index([status])
   @@index([workspaceId])
   @@map("payments")
+}
+
+/// Earning and deduction types of a workspace. `category`: EARNING_CATEGORIES or DEDUCTION_CATEGORIES; `name` null shows
+/// the category's translated name. `pretax` (deductions): NONE, INCOME (before income taxes) or ALL (before all taxes).
+model PayItemType {
+  id          String            @id @default(cuid())
+  workspaceId String
+  kind        String
+  category    String
+  name        String?
+  taxable     Boolean           @default(true)
+  pretax      String            @default("NONE")
+  isActive    Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  items       EmployeePayItem[]
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("pay_item_types")
+}
+
+/// An earning or deduction added to each regular pay run for an employee: a fixed amount or a percentage of the
+/// taxable gross, between two dates, until `totalLimit` has been paid or taken (advances).
+model EmployeePayItem {
+  id          String      @id @default(cuid())
+  workspaceId String
+  employeeId  String
+  typeId      String
+  amount      Decimal?    @db.Decimal(12, 2)
+  percent     Decimal?    @db.Decimal(5, 2)
+  startDate   String?
+  endDate     String?
+  totalLimit  Decimal?    @db.Decimal(12, 2)
+  note        String?
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  employee    Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type        PayItemType @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([workspaceId])
+  @@map("employee_pay_items")
+}
+
+/// A workspace's own tax for a country or region: INCOME_TAX (yearly brackets), EMPLOYEE_CONTRIBUTION or
+/// EMPLOYER_CONTRIBUTION (a rate on wages, up to a yearly wage cap). US federal and California taxes are built in.
+model TaxRule {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  name              String
+  country           String
+  region            String?
+  kind              String
+  /// Null: every year.
+  year              Int?
+  rate              Decimal?  @db.Decimal(6, 3)
+  wageCap           Decimal?  @db.Decimal(12, 2)
+  /// [{ over, rate }] for INCOME_TAX.
+  brackets          Json      @default("[]")
+  standardDeduction Decimal   @default(0) @db.Decimal(12, 2)
+  allowanceCredit   Decimal   @default(0) @db.Decimal(12, 2)
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("tax_rules")
 }

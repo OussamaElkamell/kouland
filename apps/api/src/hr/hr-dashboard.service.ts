@@ -1,5 +1,5 @@
 import { Controller, Get, Injectable } from "@nestjs/common";
-import { BOARD_STATUSES, levelAllows, type BoardStatus, type HrDashboard, type PayslipLine } from "@kouland/contracts";
+import { BOARD_STATUSES, levelAllows, type BoardStatus, type HrDashboard } from "@kouland/contracts";
 import { CurrentUser, type AuthUser } from "../auth/auth-user";
 import { Crm, RequireAccess } from "../auth/crm.guard";
 import { PrismaService } from "../prisma/prisma.service";
@@ -7,7 +7,7 @@ import { currentWorkspaceId } from "../workspace/context";
 import { AttendanceService } from "./attendance.service";
 import { localTime } from "./attendance-rules";
 import { decimal, employeeRef, hasPayroll, round2 } from "./hr-common";
-import { PayrollService } from "./payroll.service";
+import { linesOf, PayrollService } from "./payroll.service";
 
 const DAY = 86_400_000;
 const PRESENT: BoardStatus[] = ["WORKING", "MEAL", "BREAK", "FINISHED"];
@@ -106,7 +106,8 @@ export class HrDashboardService {
         where: { status: "FINALIZED" },
         orderBy: [{ payDate: "desc" }, { periodEnd: "desc" }],
         take: 2,
-        select: { id: true, periodStart: true, periodEnd: true, payDate: true, payslips: { select: { gross: true, deductions: true, net: true, lines: true, employee: { select: { currency: true } } } } },
+        select: { id: true, periodStart: true, periodEnd: true, payDate: true, payslips: { select: { gross: true, deductions: true,
+            taxes: true, net: true, lines: true, employee: { select: { currency: true } } } } },
       }),
       this.prisma.payRun.findFirst({
         where: { status: "DRAFT" },
@@ -129,10 +130,12 @@ export class HrDashboardService {
         payDate: run.payDate,
         employeeCount: slips.length,
         gross,
-        deductions: round2(slips.reduce((s, p) => s + decimal(p.deductions), 0)),
+        // Taxes withheld count as deductions here.
+        deductions: round2(slips.reduce((s, p) => s + decimal(p.deductions) + decimal(p.taxes), 0)),
         net: round2(slips.reduce((s, p) => s + decimal(p.net), 0)),
         averageGross: slips.length ? round2(gross / slips.length) : 0,
-        lines: slips.flatMap((p) => p.lines as unknown as PayslipLine[]),
+        // Category codes (REGULAR, FIT…) stand in for labels; the screen translates them.
+        lines: slips.flatMap((p) => linesOf(p.lines).map((l) => ({ kind: l.kind, label: l.label && l.label !== "×2" ? l.label : (l.category ?? ""), amount: l.amount }))),
       };
     };
     const [latestRun, previousRun] = finalized.map(totals);
@@ -144,7 +147,7 @@ export class HrDashboardService {
         ? {
             ...strip(latestRun),
             earnings: byLabel(latestRun.lines.filter((l) => l.kind === "EARNING"), 6),
-            deductionLines: byLabel(latestRun.lines.filter((l) => l.kind === "DEDUCTION"), 6),
+            deductionLines: byLabel(latestRun.lines.filter((l) => l.kind === "DEDUCTION" || l.kind === "TAX"), 6),
           }
         : null,
       previous: previousRun ? strip(previousRun) : null,

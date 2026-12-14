@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { BoardStatus, HrDashboard } from "@kouland/contracts";
 import { Bars, CheckRow, DashCard, Donut, KpiCard, Ring, RingFigures, Trend } from "@/admin/charts";
 import { HrTabs } from "@/admin/hr/hr-ui";
+import { useLineName } from "@/admin/hr/payroll-ui";
 import { useFormat, useLoad } from "@/admin/hooks";
 import { Badge, ErrorNotice, LoadingRows, PageHeader, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
@@ -37,6 +38,7 @@ export default function HrOverviewPage() {
 
 function Overview({ d }: { d: HrDashboard }) {
   const t = useTranslations("hrDashboard");
+  const lineName = useLineName();
   const format = useFormat();
   const pay = d.payroll;
   const latest = pay?.latest ?? null;
@@ -89,7 +91,7 @@ function Overview({ d }: { d: HrDashboard }) {
         {latest ? (
           <DashCard title={t("payBreakdown")} href={`/admin/hr/payroll/${latest.id}`} link={t("viewRun")}>
             <Donut
-              slices={latest.earnings.map((line) => ({ label: line.label || t("other"), value: line.amount, display: money(line.amount) }))}
+              slices={latest.earnings.map((line) => ({ label: line.label ? lineName({ kind: "EARNING", category: line.label, label: null }) : t("other"), value: line.amount, display: money(line.amount) }))}
               total={format.compactMoney(latest.gross, pay!.currency)}
               totalLabel={t("grossPay")}
               emptyText={t("noEarnings")}
@@ -187,7 +189,7 @@ function Overview({ d }: { d: HrDashboard }) {
         )}
         {latest ? (
           <DashCard title={t("deductionsTitle", { date: format.date(latest.payDate) })}>
-            <Bars bars={latest.deductionLines.map((line) => ({ label: line.label || t("other"), value: line.amount }))} format={(v) => format.compactMoney(v, pay!.currency)} emptyText={t("noDeductions")} />
+            <Bars bars={latest.deductionLines.map((line) => ({ label: line.label ? lineName({ kind: "DEDUCTION", category: line.label, label: null }) : t("other"), value: line.amount }))} format={(v) => format.compactMoney(v, pay!.currency)} emptyText={t("noDeductions")} />
           </DashCard>
         ) : (
           <DashCard title={t("hiresTitle")}>

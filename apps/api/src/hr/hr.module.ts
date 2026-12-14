@@ -22,8 +22,6 @@ import {
   leaveListQuerySchema,
   leaveRequestInputSchema,
   leaveTypeInputSchema,
-  payRunInputSchema,
-  payslipInputSchema,
   selfUpdateSchema,
   type EmployeeDetail,
   type EmployeeDocument,
@@ -53,6 +51,8 @@ import { TimesheetsService } from "./timesheets.service";
 import { HrSettingsService } from "./hr-settings.service";
 import { LeaveService } from "./leave.service";
 import { PayrollService } from "./payroll.service";
+import { PayItemsService } from "./pay-items.service";
+import { MyPayController, PayItemsController, PayrollController } from "./payroll.controller";
 
 /** Employee records and documents (HR access). */
 @Controller("hr/employees")
@@ -257,62 +257,6 @@ export class LeaveController {
   }
 }
 
-/** Payroll records (Payroll access; finalizing needs Manage); a payslip is also readable by its employee once its run is finalized. */
-@Controller("hr")
-@Crm()
-export class PayrollController {
-  constructor(private readonly payroll: PayrollService) {}
-
-  @Get("pay-runs")
-  @RequireAccess("PAYROLL", "VIEW")
-  list(): Promise<PayRunSummary[]> {
-    return this.payroll.list();
-  }
-
-  @Get("pay-runs/:id")
-  @RequireAccess("PAYROLL", "VIEW")
-  get(@Param("id") id: string): Promise<PayRunDetail> {
-    return this.payroll.get(id);
-  }
-
-  @Post("pay-runs")
-  @RequireAccess("PAYROLL", "EDIT")
-  create(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(payRunInputSchema)) body: z.output<typeof payRunInputSchema>): Promise<PayRunDetail> {
-    return this.payroll.create(user, body);
-  }
-
-  @Post("pay-runs/:id/finalize")
-  @RequireAccess("PAYROLL", "MANAGE")
-  finalize(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<PayRunDetail> {
-    return this.payroll.finalize(user, id);
-  }
-
-  @Delete("pay-runs/:id")
-  @HttpCode(204)
-  @RequireAccess("PAYROLL", "MANAGE")
-  remove(@Param("id") id: string): Promise<void> {
-    return this.payroll.remove(id);
-  }
-
-  @Get("pay-runs/:id/export")
-  @RequireAccess("PAYROLL", "VIEW")
-  async export(@Param("id") id: string, @Res() res: Response): Promise<void> {
-    const file = await this.payroll.exportCsv(id);
-    sendFile(res, { fileName: file.fileName, mimeType: "text/csv; charset=utf-8", data: Buffer.from(file.csv, "utf8") }, true);
-  }
-
-  @Get("payslips/:id")
-  payslip(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<Payslip> {
-    return this.payroll.payslip(user, id);
-  }
-
-  @Put("payslips/:id")
-  @RequireAccess("PAYROLL", "EDIT")
-  updatePayslip(@Param("id") id: string, @Body(new ZodValidationPipe(payslipInputSchema)) body: z.output<typeof payslipInputSchema>): Promise<Payslip> {
-    return this.payroll.updatePayslip(id, body);
-  }
-}
-
 /** My HR: the signed-in person's own record, time off and payslips, and their team's requests. */
 @Controller("hr/me")
 @Crm()
@@ -404,7 +348,7 @@ export class HrSettingsController {
 }
 
 @Module({
-  controllers: [HrDashboardController, MyAttendanceController, MyTimesheetController, AttendanceController, TimesheetsController, TimeRulesController, EmployeesController, LeaveController, PayrollController, MyHrController, HrSettingsController],
-  providers: [EmployeesService, LeaveService, PayrollService, HrSettingsService, AttendanceService, HrDashboardService, TimesheetsService],
+  controllers: [HrDashboardController, MyAttendanceController, MyTimesheetController, AttendanceController, TimesheetsController, TimeRulesController, EmployeesController, LeaveController, PayrollController, PayItemsController, MyPayController, MyHrController, HrSettingsController],
+  providers: [EmployeesService, LeaveService, PayrollService, PayItemsService, HrSettingsService, AttendanceService, HrDashboardService, TimesheetsService],
 })
 export class HrModule {}

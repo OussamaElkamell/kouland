@@ -43,7 +43,7 @@ export const SCOPED_MODELS = new Set([
   "WorkLocation",
   "BreakPolicy",
   "OvertimeRule",
-  "Timesheet",
+  "Timesheet", "PayItemType", "EmployeePayItem", "TaxRule",
   "LeaveType",
   "LeaveRequest",
   "PayRun",

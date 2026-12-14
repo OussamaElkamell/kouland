@@ -111,6 +111,8 @@ const EMPTY_PAY_DETAILS: PayDetails = {
   extraWithholding: 0,
   exempt: false,
   regionAllowances: 0,
+  regionFilingStatus: null,
+  regionDeductionAllowances: 0,
   regionExtra: 0,
   updatedAt: null,
 };
@@ -403,6 +405,8 @@ export class EmployeesService {
       exempt: row.exempt,
       regionAllowances: row.regionAllowances,
       regionExtra: decimal(row.regionExtra),
+      regionFilingStatus: row.regionFilingStatus,
+      regionDeductionAllowances: row.regionDeductionAllowances,
       updatedAt: row.updatedAt.toISOString(),
     };
   }

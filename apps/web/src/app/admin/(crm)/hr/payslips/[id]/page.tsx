@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import type { Payslip } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
 import { useMoney } from "@/admin/hr/hr-ui";
+import { YtdTable, useLineName } from "@/admin/hr/payroll-ui";
 import { useFormat, useLoad } from "@/admin/hooks";
 import { ErrorNotice, LoadingRows } from "@/admin/ui";
 import { api } from "@/lib/api";
@@ -13,6 +14,8 @@ import { api } from "@/lib/api";
 /** A payslip, laid out for printing or saving as PDF. HR sees every one; an employee sees their own once finalized. */
 export default function PayslipPage() {
   const t = useTranslations("hr");
+  const tp = useTranslations("payroll");
+  const name = useLineName();
   const format = useFormat();
   const money = useMoney();
   const router = useRouter();
@@ -24,6 +27,8 @@ export default function PayslipPage() {
   const p: Payslip = payslip.data;
   const earnings = p.lines.filter((l) => l.kind === "EARNING");
   const deductions = p.lines.filter((l) => l.kind === "DEDUCTION");
+  const taxes = p.lines.filter((l) => l.kind === "TAX");
+  const employer = p.lines.filter((l) => l.kind === "EMPLOYER");
 
   const table = (title: string, lines: Payslip["lines"], total: number) => (
     <div>
@@ -37,7 +42,11 @@ export default function PayslipPage() {
           ) : (
             lines.map((l, i) => (
               <tr key={i}>
-                <td className="py-2">{l.label}</td>
+                <td className="py-2">
+                  {name(l)}
+                  {l.hours !== null && l.rate !== null && <span className="block text-xs text-text-muted">{tp("hoursAtRate", { hours: l.hours, rate: money(l.rate, p.currency) })}</span>}
+                  {l.percent !== null && <span className="block text-xs text-text-muted">{tp("percentOfGross", { percent: l.percent })}</span>}
+                </td>
                 <td className="py-2 text-right tabular-nums">{money(l.amount, p.currency)}</td>
               </tr>
             ))
@@ -63,7 +72,7 @@ export default function PayslipPage() {
           {t("printPayslip")}
         </button>
       </div>
-      {p.payRun.status === "DRAFT" && <p className="mb-4 rounded-lg bg-warning/10 px-4 py-3 text-sm print:hidden">{t("payslipDraft")}</p>}
+      {p.payRun.status !== "FINALIZED" && <p className="mb-4 rounded-lg bg-warning/10 px-4 py-3 text-sm print:hidden">{t("payslipDraft")}</p>}
 
       <article className="card p-6 sm:p-10 print:border-0 print:p-0 print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-6">
@@ -97,13 +106,29 @@ export default function PayslipPage() {
 
         <section className="grid gap-8 py-6 sm:grid-cols-2">
           {table(t("earnings"), earnings, p.gross)}
-          {table(t("deductionsLabel"), deductions, p.deductions)}
+          <div className="flex flex-col gap-6">
+            {table(tp("taxes"), taxes, p.taxes)}
+            {table(t("deductionsLabel"), deductions, p.deductions)}
+          </div>
         </section>
 
         <footer className="flex items-center justify-between rounded-xl bg-surface-2 px-5 py-4 print:border">
           <span className="font-semibold">{t("netPay")}</span>
           <span className="font-display text-2xl font-extrabold tabular-nums">{money(p.net, p.currency)}</span>
         </footer>
+        {employer.length > 0 && (
+          <section className="mt-6 border-t pt-6">
+            {table(tp("employerTaxes"), employer, p.employerTaxes)}
+            <p className="mt-1 text-xs text-text-muted">{tp("employerHint")}</p>
+          </section>
+        )}
+        {p.ytd && (
+          <section className="mt-6 border-t pt-6">
+            <h2 className="mb-4 font-display text-lg font-bold">{tp("ytdOn", { year: p.ytd.year })}</h2>
+            <YtdTable ytd={p.ytd} currency={p.currency} />
+          </section>
+        )}
+        {p.taxTablesOutdated && <p className="mt-6 rounded-lg bg-warning/10 px-4 py-3 text-sm print:hidden">{tp("tablesOutdated", { year: p.taxYear ?? "" })}</p>}
         <p className="mt-6 text-xs text-text-faint">{t("payslipFooter")}</p>
       </article>
     </div>

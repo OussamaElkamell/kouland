@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { DOCUMENT_ACCEPT, DOCUMENT_CATEGORIES, type EmployeeDetail, type EmployeeStatus, type LeaveBalance } from "@kouland/contracts";
 import { Field, Icon, Input } from "@kouland/ui";
 import { EmployeePhoto, HistorySection, PayCard, PayDetailsCard, statusActions, StatusDialog } from "@/admin/hr/employee-sections";
+import { EmployeePayItems, YtdSection } from "@/admin/hr/payroll-ui";
 import { Balances, EMPLOYEE_STATUS_TONE, LeaveDates, LeaveStatusBadge, Section, useJurisdiction, useMoney } from "@/admin/hr/hr-ui";
 import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
 import { EmployeePayments } from "@/admin/payments/employee-payments";
@@ -16,6 +17,7 @@ import { api } from "@/lib/api";
 
 export default function EmployeePage() {
   const t = useTranslations("hr");
+  const tp = useTranslations("payroll");
   const format = useFormat();
   const money = useMoney();
   const router = useRouter();
@@ -187,6 +189,7 @@ export default function EmployeePage() {
         <aside className="flex flex-col gap-6">
           {seesPay && <PayCard employee={e} canEdit={can("PAYROLL", "EDIT")} onSaved={changed} />}
           {seesPay && <PayDetailsCard employee={e} canEdit={can("PAYROLL", "EDIT")} />}
+          {seesPay && <EmployeePayItems employeeId={id} canEdit={can("PAYROLL", "EDIT")} />}
           <Documents employee={e} canEdit={canEdit} onChange={employee.reload} />
           {seesPay && (
           <Section title={t("payslips")}>
@@ -200,7 +203,8 @@ export default function EmployeePage() {
                   <li key={p.id} {...rowLink} className="group flex cursor-pointer items-center justify-between gap-2 py-2.5 text-sm">
                     <Link href={`/admin/hr/payslips/${p.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
                       {format.date(p.payRun.periodStart)} – {format.date(p.payRun.periodEnd)}
-                      {p.payRun.status === "DRAFT" && <span className="ml-2 text-xs font-normal text-text-muted">{t("draft")}</span>}
+                      {p.payRun.status !== "FINALIZED" && <span className="ml-2 text-xs font-normal text-text-muted">{t("draft")}</span>}
+                      {p.payRun.kind === "CORRECTION" && <span className="ml-2 text-xs font-normal text-text-muted">{tp("correction")}</span>}
                     </Link>
                     <span className="tabular-nums">{money(p.net, p.currency)}</span>
                   </li>
@@ -209,6 +213,7 @@ export default function EmployeePage() {
             )}
           </Section>
           )}
+          {seesPay && <YtdSection employeeId={id} currency={e.currency} />}
         </aside>
       </div>
 

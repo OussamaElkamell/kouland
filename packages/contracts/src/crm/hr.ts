@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { payslipLineSchema, ytdSchema } from "./payroll-lines";
 import { amount, ERROR_CODES, idSchema, optionalAmount, optionalDate, optionalEmail, optionalPhone, optionalText, pageQuery, refSchema, text } from "./common";
 
 // ---- HR: Kouland's own employees (US): records, time off and payroll records ----
@@ -34,9 +35,9 @@ export type PayFrequency = (typeof PAY_FREQUENCIES)[number];
 export const PERIODS_PER_YEAR: Record<PayFrequency, number> = { WEEKLY: 52, BIWEEKLY: 26, SEMIMONTHLY: 24, MONTHLY: 12 };
 export const DOCUMENT_CATEGORIES = ["CONTRACT", "IDENTITY", "TAX_FORM", "CERTIFICATE", "OTHER"] as const;
 export const LEAVE_STATUSES = ["PENDING", "APPROVED", "REFUSED", "CANCELLED"] as const;
-export const PAY_RUN_STATUSES = ["DRAFT", "FINALIZED"] as const;
+export const PAY_RUN_STATUSES = ["DRAFT", "APPROVED", "FINALIZED"] as const;
 
-const requiredDate = z
+export const requiredDate = z
   .string({ required_error: ERROR_CODES.required })
   .trim()
   .min(1, ERROR_CODES.required)
@@ -250,6 +251,10 @@ export const payDetailsSchema = z.object({
   exempt: z.boolean(),
   regionAllowances: z.number().int(),
   regionExtra: z.number(),
+  /** State filing status when it differs from the federal one (California DE 4); null: the same. */
+  regionFilingStatus: z.enum(FILING_STATUSES).nullable(),
+  /** California DE 4: additional allowances for estimated deductions. */
+  regionDeductionAllowances: z.number().int(),
   updatedAt: z.string().nullable(),
 });
 export type PayDetails = z.infer<typeof payDetailsSchema>;
@@ -289,6 +294,11 @@ export const payDetailsInputSchema = z.object({
   exempt: z.boolean().default(false),
   regionAllowances: z.coerce.number().int().min(0, ERROR_CODES.invalid).max(99, ERROR_CODES.invalid).default(0),
   regionExtra: amount.default(0),
+  regionFilingStatus: z
+    .enum(FILING_STATUSES)
+    .nullish()
+    .transform((v) => v ?? null),
+  regionDeductionAllowances: z.coerce.number().int().min(0, ERROR_CODES.invalid).max(99, ERROR_CODES.invalid).default(0),
 });
 export type PayDetailsInput = z.input<typeof payDetailsInputSchema>;
 
@@ -448,14 +458,7 @@ export type AllowanceInput = z.input<typeof allowanceInputSchema>;
 
 // ---- Payroll records ----
 
-export const payslipLineSchema = z.object({
-  kind: z.enum(["EARNING", "DEDUCTION"]),
-  label: text(80),
-  amount: amount,
-});
-export type PayslipLine = z.output<typeof payslipLineSchema>;
-
-export const payRunRefSchema = z.object({ id: z.string(), periodStart: z.string(), periodEnd: z.string(), payDate: z.string(), status: z.enum(PAY_RUN_STATUSES) });
+export const payRunRefSchema = z.object({ id: z.string(), periodStart: z.string(), periodEnd: z.string(), payDate: z.string(), status: z.enum(PAY_RUN_STATUSES), kind: z.enum(["REGULAR", "CORRECTION"]) });
 
 export const payslipSchema = z.object({
   id: z.string(),
@@ -472,9 +475,19 @@ export const payslipSchema = z.object({
     .nullable(),
   lines: z.array(payslipLineSchema),
   gross: z.number(),
+  /** Employee taxes withheld. */
+  taxes: z.number(),
+  /** Other deductions (benefits, retirement, repayments…). */
   deductions: z.number(),
   net: z.number(),
+  /** Paid by the company on top of the gross; not in the net. */
+  employerTaxes: z.number(),
   currency: z.string(),
+  /** Tax tables used: the pay date's year, or an earlier year when that year's figures are not in the CRM yet. */
+  taxYear: z.number().int().nullable(),
+  taxTablesOutdated: z.boolean(),
+  /** Year to date including this payslip (finalized runs only, plus this one). Null in lists. */
+  ytd: ytdSchema.nullable(),
 });
 export type Payslip = z.infer<typeof payslipSchema>;
 
@@ -485,6 +498,9 @@ export const payRunSummarySchema = z.object({
   payDate: z.string(),
   payFrequency: z.enum(PAY_FREQUENCIES),
   status: z.enum(PAY_RUN_STATUSES),
+  kind: z.enum(["REGULAR", "CORRECTION"]),
+  /** Correction runs: the run they correct. */
+  corrects: z.object({ id: z.string(), periodStart: z.string(), periodEnd: z.string(), payDate: z.string() }).nullable(),
   employeeCount: z.number().int(),
   totalGross: z.number(),
   totalNet: z.number(),
@@ -494,8 +510,22 @@ export type PayRunSummary = z.infer<typeof payRunSummarySchema>;
 
 export const payRunDetailSchema = payRunSummarySchema.extend({
   notes: z.string().nullable(),
+  totalTaxes: z.number(),
   totalDeductions: z.number(),
+  totalEmployerTaxes: z.number(),
+  preparedBy: z.string().nullable(),
+  approvedAt: z.string().nullable(),
+  approvedBy: z.string().nullable(),
+  returnedReason: z.string().nullable(),
   finalizedAt: z.string().nullable(),
+  /** Correction runs made from this one. */
+  corrections: z.array(z.object({ id: z.string(), payDate: z.string(), status: z.enum(PAY_RUN_STATUSES) })),
+  /** What the signed-in person may do now. */
+  canEdit: z.boolean(),
+  canApprove: z.boolean(),
+  /** Why approving is refused (the same person prepared it). */
+  approveBlocked: z.enum(["SAME_PERSON"]).nullable(),
+  canFinalize: z.boolean(),
   payslips: z.array(payslipSchema),
 });
 export type PayRunDetail = z.infer<typeof payRunDetailSchema>;
@@ -512,13 +542,6 @@ export const payRunInputSchema = z
   .refine((value) => value.periodEnd >= value.periodStart, { path: ["periodEnd"], message: ERROR_CODES.date });
 export type PayRunInput = z.input<typeof payRunInputSchema>;
 
-/** PUT /hr/payslips/:id (draft runs only). */
-export const payslipInputSchema = z.object({
-  hours: z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number().min(0, ERROR_CODES.invalid).max(1000, ERROR_CODES.invalid)]).transform((v) => (v === "" || v === undefined ? null : v)),
-  lines: z.array(payslipLineSchema).max(30),
-});
-export type PayslipInput = z.input<typeof payslipInputSchema>;
-
 // ---- My HR (self-service) ----
 
 /** GET /hr/me */
@@ -528,7 +551,7 @@ export const myHrSchema = z.object({
   balances: z.array(leaveBalanceSchema),
   requests: z.array(leaveRequestSchema),
   /** Payslips of finalized pay runs, newest first. */
-  payslips: z.array(payslipSchema.omit({ lines: true }).extend({ lines: z.array(payslipLineSchema) })),
+  payslips: z.array(payslipSchema),
   /** Requests waiting for the person as a manager. */
   teamRequests: z.array(leaveRequestSchema),
   /** People the person manages (directly or through others) and, for a department head, the department. */
