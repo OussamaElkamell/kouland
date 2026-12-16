@@ -15,9 +15,10 @@ const STATE_TONE: Record<MyAttendance["state"], Tone> = { OUT: "neutral", WORKIN
 const isPrimary = (kind: AttendanceKind) => kind === "CLOCK_IN" || kind === "MEAL_END" || kind === "BREAK_END";
 const REFRESH_MS = 60_000;
 
-/** My HR: the time clock, the last two weeks and the correction requests. */
-export function TimeClock() {
+/** My HR: the time clock, or the person's correction requests. */
+export function TimeClock({ part }: { part: "clock" | "corrections" }) {
   const t = useTranslations("attendance");
+  const tq = useTranslations("portal");
   const format = useFormat();
   const mine = useLoad(() => api.hr.myAttendance(), []);
   const [punching, setPunching] = useState<AttendanceKind | null>(null);
@@ -48,90 +49,79 @@ export function TimeClock() {
 
   return (
     <>
-      <Section title={t("clock")} actions={<Badge tone={STATE_TONE[d.state]}>{t(`state.${d.state}`)}</Badge>}>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-          <div>
-            <ServerClock now={d.now} timeZone={d.timeZone} />
-            <p className="mt-1 text-sm text-text-muted">
-              {d.since ? t("since", { time: format.timeIn(d.since, d.timeZone) }) : d.schedule ? t("todaySchedule", { start: d.schedule.start, end: d.schedule.end }) : t("noScheduleToday")}
-            </p>
+      {part === "clock" && (
+        <Section title={t("clock")} actions={<Badge tone={STATE_TONE[d.state]}>{t(`state.${d.state}`)}</Badge>}>
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <div>
+              <ServerClock now={d.now} timeZone={d.timeZone} />
+              <p className="mt-1 text-sm text-text-muted">
+                {d.since ? t("since", { time: format.timeIn(d.since, d.timeZone) }) : d.schedule ? t("todaySchedule", { start: d.schedule.start, end: d.schedule.end }) : t("noScheduleToday")}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {d.allowed.map((kind) => (
+                <button key={kind} type="button" className={`btn ${isPrimary(kind) ? "btn-primary" : "btn-outline"}`} onClick={() => setPunching(kind)}>
+                  {t(`action_.${kind}`)}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {d.allowed.map((kind) => (
-              <button key={kind} type="button" className={`btn ${isPrimary(kind) ? "btn-primary" : "btn-outline"}`} onClick={() => setPunching(kind)}>
-                {t(`action_.${kind}`)}
+          {!d.canClock && <p className="mt-4 rounded-lg bg-surface-2 px-3 py-2 text-sm">{t("cannotClock")}</p>}
+          {needsFix && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+              <span>{t("forgotClockOut", { date: format.date(needsFix.workDate) })}</span>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setFixing({ date: needsFix.workDate })}>
+                {t("askCorrection")}
               </button>
-            ))}
-          </div>
-        </div>
-        {!d.canClock && <p className="mt-4 rounded-lg bg-surface-2 px-3 py-2 text-sm">{t("cannotClock")}</p>}
-        {needsFix && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-            <span>{t("forgotClockOut", { date: format.date(needsFix.workDate) })}</span>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => setFixing({ date: needsFix.workDate })}>
+            </div>
+          )}
+        </Section>
+      )}
+
+      {part === "corrections" && (
+        <Section
+          title={t("myCorrections")}
+          actions={
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setFixing({})}>
+              <Icon name="pencil" className="h-4 w-4" />
               {t("askCorrection")}
             </button>
-          </div>
-        )}
-      </Section>
-
-      <Section
-        title={t("myAttendance")}
-        actions={
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => setFixing({})}>
-            <Icon name="pencil" className="h-4 w-4" />
-            {t("askCorrection")}
-          </button>
-        }
-      >
-        {d.days.length === 0 ? (
-          <p className="text-sm text-text-muted">{t("noDays")}</p>
-        ) : (
-          <ul className="divide-y">
-            {d.days.map((day) => (
-              <li key={day.workDate} className="flex flex-col gap-2 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold">{format.date(day.workDate)}</span>
-                  <DayFlags day={day} />
-                </div>
-                <DayEvents day={day} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {recent.length > 0 && (
-          <>
-            <h3 className="mb-2 mt-6 text-sm font-semibold">{t("myCorrections")}</h3>
-            <FormError message={cancel.formError} />
-            <ul className="divide-y">
-              {recent.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-start gap-3 py-3">
-                  <CorrectionDetails correction={c} />
-                  {c.status === "PENDING" && (
-                    <button
-                      type="button"
-                      className="text-xs font-semibold text-brand-text hover:underline"
-                      disabled={cancel.pending}
-                      onClick={() =>
-                        void cancel
-                          .submit(async () => {
-                            await api.hr.cancelCorrection(c.id);
-                            return true;
-                          })
-                          .then((ok) => {
-                            if (ok) void mine.reload();
-                          })
-                      }
-                    >
-                      {t("withdraw")}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Section>
+          }
+        >
+          <p className="-mt-2 mb-2 text-sm text-text-muted">{tq("correctionsHint")}</p>
+          {recent.length > 0 && (
+            <>
+              <FormError message={cancel.formError} />
+              <ul className="divide-y">
+                {recent.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-start gap-3 py-3">
+                    <CorrectionDetails correction={c} />
+                    {c.status === "PENDING" && (
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-brand-text hover:underline"
+                        disabled={cancel.pending}
+                        onClick={() =>
+                          void cancel
+                            .submit(async () => {
+                              await api.hr.cancelCorrection(c.id);
+                              return true;
+                            })
+                            .then((ok) => {
+                              if (ok) void mine.reload();
+                            })
+                        }
+                      >
+                        {t("withdraw")}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Section>
+      )}
 
       {punching && (
         <PunchDialog
@@ -266,9 +256,12 @@ function PunchDialog({ kind, onClose, onDone, onNoCamera }: { kind: AttendanceKi
     };
   }, [photo, attempt, stop]);
 
-  useEffect(() => () => {
-    if (photo) URL.revokeObjectURL(photo.url);
-  }, [photo]);
+  useEffect(
+    () => () => {
+      if (photo) URL.revokeObjectURL(photo.url);
+    },
+    [photo],
+  );
 
   function take() {
     const source = video.current;

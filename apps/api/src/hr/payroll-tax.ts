@@ -96,6 +96,7 @@ const line = (kind: "TAX" | "EMPLOYER", category: string, amount: number, base: 
   rate: null,
   percent: null,
   recurringId: null,
+  expenseId: null,
   auto: true,
   base: round2(base),
 });
@@ -155,7 +156,9 @@ function underCap(amount: number, ytd: number, cap: number | null): number {
 
 /** All taxes of one payslip, employee and employer. */
 export function calculateTaxes(input: TaxInput): TaxResult {
-  const { wages, ytdBases, w4 } = input;
+  const { ytdBases, w4 } = input;
+  // Only a correction takes wages back. In a regular run, pre-tax deductions over the earnings leave nothing to tax.
+  const wages = input.supplemental ? input.wages : { income: Math.max(0, input.wages.income), social: Math.max(0, input.wages.social) };
   const out: PayslipLine[] = [];
   const ytd = (code: string) => ytdBases[code] ?? 0;
   let taxYear: number | null = null;

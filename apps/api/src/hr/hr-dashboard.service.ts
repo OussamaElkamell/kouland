@@ -7,7 +7,8 @@ import { currentWorkspaceId } from "../workspace/context";
 import { AttendanceService } from "./attendance.service";
 import { localTime } from "./attendance-rules";
 import { decimal, employeeRef, hasPayroll, round2 } from "./hr-common";
-import { linesOf, PayrollService } from "./payroll.service";
+import { PayrollService } from "./payroll.service";
+import { linesOf } from "./payroll-ytd";
 
 const DAY = 86_400_000;
 const PRESENT: BoardStatus[] = ["WORKING", "MEAL", "BREAK", "FINISHED"];

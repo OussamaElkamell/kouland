@@ -357,6 +357,11 @@ export const hrSettingsSchema = z.object({
   workweekStart: z.coerce.number().int().min(1, ERROR_CODES.invalid).max(7, ERROR_CODES.invalid).default(7),
   /** The first day of any weekly or every-two-weeks pay period; the others follow from it. */
   periodAnchor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, ERROR_CODES.date).default("2026-01-04"),
+  /** Printed on paystubs under the company's legal name. */
+  companyAddress: z.string().trim().max(300, ERROR_CODES.tooLong).default(""),
+  companyPhone: z.string().trim().max(40, ERROR_CODES.tooLong).default(""),
+  /** The employer's tax number (EIN in the US). */
+  companyTaxId: z.string().trim().max(40, ERROR_CODES.tooLong).default(""),
 });
 export type HrSettings = z.output<typeof hrSettingsSchema>;
 export type HrSettingsInput = z.input<typeof hrSettingsSchema>;
@@ -486,10 +491,18 @@ export const payslipSchema = z.object({
   /** Tax tables used: the pay date's year, or an earlier year when that year's figures are not in the CRM yet. */
   taxYear: z.number().int().nullable(),
   taxTablesOutdated: z.boolean(),
+  /** The PDF's number and version, once the run is finalized. */
+  document: z.object({ number: z.string(), version: z.number().int() }).nullable(),
   /** Year to date including this payslip (finalized runs only, plus this one). Null in lists. */
   ytd: ytdSchema.nullable(),
 });
 export type Payslip = z.infer<typeof payslipSchema>;
+
+/** GET /hr/payslips/:id: the payslip with the company it is from. */
+export const payslipDetailSchema = payslipSchema.extend({
+  company: z.object({ name: z.string(), address: z.string(), phone: z.string(), taxId: z.string(), showLogo: z.boolean() }),
+});
+export type PayslipDetail = z.infer<typeof payslipDetailSchema>;
 
 export const payRunSummarySchema = z.object({
   id: z.string(),

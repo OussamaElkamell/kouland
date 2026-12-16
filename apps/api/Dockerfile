@@ -40,6 +40,7 @@ COPY --from=build --chown=node:node /app/apps/api/package.json /app/apps/api/
 COPY --from=build --chown=node:node /app/apps/api/node_modules /app/apps/api/node_modules
 COPY --from=build --chown=node:node /app/apps/api/prisma /app/apps/api/prisma
 COPY --from=build --chown=node:node /app/apps/api/dist /app/apps/api/dist
+COPY --from=build --chown=node:node /app/apps/api/assets /app/apps/api/assets
 USER node
 WORKDIR /app/apps/api
 EXPOSE 4100

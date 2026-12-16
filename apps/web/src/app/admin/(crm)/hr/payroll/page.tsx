@@ -21,10 +21,12 @@ export default function PayrollPage() {
   const money = useMoney();
   const { can } = useCan();
   const runs = useLoad(() => api.hr.payRuns(), []);
+  const waiting = useLoad(() => api.hr.reimbursements("pending"), []);
   const [creating, setCreating] = useState(false);
 
   if (!can("PAYROLL", "VIEW")) return <ErrorNotice message={t("noAccess")} />;
   const tp = useTranslations("payroll");
+  const tq = useTranslations("portal");
   const settings = (
     <Link href="/admin/hr/payroll/settings" className="btn btn-outline btn-sm">
       <Icon name="cog" className="h-4 w-4" />
@@ -45,6 +47,10 @@ export default function PayrollPage() {
         subtitle={t("subtitle")}
         actions={
           <span className="flex flex-wrap gap-2">
+            <Link href="/admin/hr/payroll/reimbursements" className="btn btn-outline btn-sm">
+              {tq("reimbursements")}
+              {!!waiting.data?.length && <span className="ml-1 rounded-full bg-brand px-1.5 text-[0.65rem] font-bold text-on-brand">{waiting.data.length}</span>}
+            </Link>
             {settings}
             {add}
           </span>

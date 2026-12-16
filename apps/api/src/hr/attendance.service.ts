@@ -324,6 +324,17 @@ export class AttendanceService {
       .sort((a, b) => (a.workDate === b.workDate ? a.employee.name.localeCompare(b.employee.name) : a.workDate < b.workDate ? 1 : -1));
   }
 
+  /** The person's own punches between two dates, with their photos, newest first. */
+  async myDays(user: AuthUser, from: string, to: string): Promise<AttendanceDay[]> {
+    const employee = await this.me(user);
+    const start = new Date(Date.parse(`${from}T00:00:00Z`) - LOOK_BACK);
+    const end = new Date(Date.parse(`${to}T00:00:00Z`) + 3 * DAY);
+    const rows = (await this.eventsOf([employee.id], start, end)).get(employee.id) ?? [];
+    return this.groupDays(employee, rows, this.zoneOf(employee, await this.workspaceZone()), new Date())
+      .filter((day) => day.workDate >= from && day.workDate <= to)
+      .sort((a, b) => b.workDate.localeCompare(a.workDate));
+  }
+
   /** The photo of a punch: the person's own, their team's, or anyone's with Attendance access. */
   async photo(user: AuthUser, eventId: string): Promise<{ fileName: string; mimeType: string; data: Buffer }> {
     const event = await this.prisma.attendanceEvent.findUnique({ where: { id: eventId }, select: { employeeId: true, employee: { select: { userId: true } } } });

@@ -2,12 +2,13 @@ import { ForbiddenException, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
   PERIODS_PER_YEAR,
-  payslipLineSchema,
+  paystubNumber,
   type correctionRunInputSchema,
   type PayRunDetail,
   type payRunInputSchema,
   type PayRunSummary,
   type Payslip,
+  type PayslipDetail,
   type payslipInputSchema,
   type PayslipLine,
   type Ytd,
@@ -21,6 +22,9 @@ import { currentWorkspaceId } from "../workspace/context";
 import { bad, decimal, employeeRef, hasPayroll } from "./hr-common";
 import { PayItemsService } from "./pay-items.service";
 import { basesOf, calculateTaxes, DEFAULT_W4, round2, totalsOf, wagesOf, type OwnTaxRule, type W4 } from "./payroll-tax";
+import { addToYtd, emptyYtd, linesOf, yearOf, ytdOf, ytdOut } from "./payroll-ytd";
+import { PaystubsService } from "./paystubs.service";
+import { ReimbursementsService } from "./reimbursements.service";
 import { TimesheetsService } from "./timesheets.service";
 
 const PAYSLIP_SELECT = {
@@ -38,6 +42,7 @@ const PAYSLIP_SELECT = {
   jobTitle: true,
   payType: true,
   payRate: true,
+  paystub: { select: { seq: true, version: true } },
   payRun: { select: { id: true, periodStart: true, periodEnd: true, payDate: true, status: true, payFrequency: true, kind: true } },
   employee: { select: { id: true, firstName: true, lastName: true, currency: true, userId: true, overtimeExempt: true } },
 } satisfies Prisma.PayslipSelect;
@@ -86,17 +91,8 @@ function w4Of(e: TaxEmployee): W4 {
   };
 }
 
-/** Lines as stored; older payslips (typed in before stage 4) get the defaults of the newer fields. */
-export function linesOf(raw: unknown): PayslipLine[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.map((l) => payslipLineSchema.parse(l));
-}
-
 /** Hours from approved timesheets matter for people paid by the hour or paid overtime. */
 const usesTimesheets = (row: { payType: string; employee: { overtimeExempt: boolean } }) => row.payType === "HOURLY" || !row.employee.overtimeExempt;
-
-/** The year of a pay date ("2026-12-31" → 2026): taxes and year-to-date follow the pay date. */
-const yearOf = (date: string) => Number(date.slice(0, 4));
 
 const earning = (category: string, amount: number, v: Partial<PayslipLine> = {}): PayslipLine => ({
   kind: "EARNING",
@@ -110,36 +106,10 @@ const earning = (category: string, amount: number, v: Partial<PayslipLine> = {})
   rate: null,
   percent: null,
   recurringId: null,
+  expenseId: null,
   auto: true,
   base: null,
   ...v,
-});
-
-/** Year-to-date sums of one employee. */
-type YtdAcc = { gross: number; taxes: number; deductions: number; net: number; employerTaxes: number; lines: Map<string, Ytd["lines"][number]>; bases: Record<string, number> };
-const emptyYtd = (): YtdAcc => ({ gross: 0, taxes: 0, deductions: 0, net: 0, employerTaxes: 0, lines: new Map(), bases: {} });
-function addToYtd(acc: YtdAcc, p: { gross: number; taxes: number; deductions: number; net: number; employerTaxes: number; lines: PayslipLine[]; bases: Record<string, number> }) {
-  acc.gross += p.gross;
-  acc.taxes += p.taxes;
-  acc.deductions += p.deductions;
-  acc.net += p.net;
-  acc.employerTaxes += p.employerTaxes;
-  for (const l of p.lines) {
-    const key = `${l.kind}|${l.category ?? ""}|${l.typeId ?? ""}|${l.category && !l.typeId ? "" : (l.label ?? "")}`;
-    const row = acc.lines.get(key) ?? { kind: l.kind, category: l.category, label: l.label, amount: 0 };
-    row.amount = round2(row.amount + l.amount);
-    acc.lines.set(key, row);
-  }
-  for (const [code, base] of Object.entries(p.bases)) acc.bases[code] = round2((acc.bases[code] ?? 0) + base);
-}
-const ytdOut = (year: number, acc: YtdAcc): Ytd => ({
-  year,
-  gross: round2(acc.gross),
-  taxes: round2(acc.taxes),
-  deductions: round2(acc.deductions),
-  net: round2(acc.net),
-  employerTaxes: round2(acc.employerTaxes),
-  lines: [...acc.lines.values()].filter((l) => l.amount !== 0),
 });
 
 function toPayslip(row: PayslipRow, extra: { hours?: Hours; ytd?: Ytd | null } = {}): Payslip {
@@ -166,6 +136,7 @@ function toPayslip(row: PayslipRow, extra: { hours?: Hours; ytd?: Ytd | null } =
     currency: row.employee.currency,
     taxYear: row.taxYear,
     taxTablesOutdated: row.taxTablesOutdated,
+    document: row.paystub ? { number: paystubNumber(row.paystub.seq), version: row.paystub.version } : null,
     ytd: extra.ytd ?? null,
   };
 }
@@ -203,6 +174,8 @@ export class PayrollService {
     private readonly notifications: NotificationsService,
     private readonly timesheets: TimesheetsService,
     private readonly payItems: PayItemsService,
+    private readonly paystubs: PaystubsService,
+    private readonly reimbursements: ReimbursementsService,
   ) {}
 
   async list(): Promise<PayRunSummary[]> {
@@ -229,27 +202,9 @@ export class PayrollService {
 
   // ---- Year to date ----
 
-  /** Finalized payslips of these employees paid in `year`, apart from `exceptRunId`, up to `upTo` (pay date) if given. */
-  private async ytdOf(employeeIds: string[], year: number, exceptRunId?: string, upTo?: string): Promise<Map<string, YtdAcc>> {
-    const rows = await this.prisma.payslip.findMany({
-      where: {
-        employeeId: { in: employeeIds },
-        payRun: { status: "FINALIZED", payDate: { gte: `${year}-01-01`, lte: upTo ?? `${year}-12-31` }, ...(exceptRunId ? { id: { not: exceptRunId } } : {}) },
-      },
-      select: { employeeId: true, lines: true, gross: true, taxes: true, deductions: true, net: true, employerTaxes: true, bases: true },
-    });
-    const out = new Map<string, YtdAcc>();
-    for (const r of rows) {
-      const acc = out.get(r.employeeId) ?? emptyYtd();
-      addToYtd(acc, { gross: decimal(r.gross), taxes: decimal(r.taxes), deductions: decimal(r.deductions), net: decimal(r.net), employerTaxes: decimal(r.employerTaxes), lines: linesOf(r.lines), bases: (r.bases as Record<string, number>) ?? {} });
-      out.set(r.employeeId, acc);
-    }
-    return out;
-  }
-
   /** GET /hr/employees/:id/ytd and My HR: the year's finalized pay. */
   async ytd(employeeId: string, year: number): Promise<Ytd> {
-    return ytdOut(year, (await this.ytdOf([employeeId], year)).get(employeeId) ?? emptyYtd());
+    return ytdOut(year, (await ytdOf(this.prisma, [employeeId], year)).get(employeeId) ?? emptyYtd());
   }
 
   // ---- Calculation ----
@@ -286,7 +241,7 @@ export class PayrollService {
   }
 
   /** Earnings from salary or approved hours, and the recurring items, for a regular run. */
-  private async regularLines(employees: Array<{ id: string; payType: "SALARY" | "HOURLY"; payRate: Prisma.Decimal; payFrequency: keyof typeof PERIODS_PER_YEAR; overtimeExempt: boolean }>, periodStart: string, periodEnd: string, frequency: keyof typeof PERIODS_PER_YEAR) {
+  private async regularLines(employees: Array<{ id: string; payType: "SALARY" | "HOURLY"; payRate: Prisma.Decimal; payFrequency: keyof typeof PERIODS_PER_YEAR; overtimeExempt: boolean }>, periodStart: string, periodEnd: string, frequency: keyof typeof PERIODS_PER_YEAR, runId: string) {
     const periods = PERIODS_PER_YEAR[frequency];
     const approved = await this.timesheets.approvedHours(employees, periodStart, periodEnd);
     const recurring = await this.payItems.forRun(
@@ -294,6 +249,7 @@ export class PayrollService {
       periodStart,
       periodEnd,
     );
+    const expenses = await this.reimbursements.toPay(employees.map((e) => e.id), runId);
     const out = new Map<string, { lines: PayslipLine[]; hours: number | null }>();
     for (const e of employees) {
       const rate = decimal(e.payRate);
@@ -323,10 +279,12 @@ export class PayrollService {
           rate: null,
           percent: item.percent,
           recurringId: item.id,
+          expenseId: null,
           auto: true,
           base: null,
         });
       }
+      for (const x of expenses.filter((r) => r.employeeId === e.id)) lines.push(earning("REIMBURSEMENT", x.amount, { label: x.description.slice(0, 80), expenseId: x.id }));
       out.set(e.id, { lines, hours: e.payType === "HOURLY" ? h.regularHours : null });
     }
     return out;
@@ -356,7 +314,7 @@ export class PayrollService {
     const employeeIds = run.payslips.map((p) => p.employee.id);
     const hours = run.kind === "REGULAR" ? await this.timesheets.approvedHours(employeeIds.map((eid) => ({ id: eid, payFrequency: run.payFrequency })), run.periodStart, run.periodEnd) : new Map<string, Hours>();
     const year = yearOf(run.payDate);
-    const prior = await this.ytdOf(employeeIds, year, run.id, run.payDate);
+    const prior = await ytdOf(this.prisma, employeeIds, year, run.id, run.payDate);
     const payslips = run.payslips.map((row) => {
       const acc = prior.get(row.employee.id) ?? emptyYtd();
       const p = toPayslip(row, { hours: hours.get(row.employee.id) });
@@ -407,9 +365,9 @@ export class PayrollService {
       select: { id: true },
     });
     const ctx: RunContext = { id: run.id, payDate: input.payDate, payFrequency: input.payFrequency, kind: "REGULAR" };
-    const built = await this.regularLines(employees, input.periodStart, input.periodEnd, input.payFrequency);
+    const built = await this.regularLines(employees, input.periodStart, input.periodEnd, input.payFrequency, run.id);
     const taxEmployees = await this.taxEmployees(employees.map((e) => e.id));
-    const ytd = await this.ytdOf(employees.map((e) => e.id), yearOf(input.payDate), run.id);
+    const ytd = await ytdOf(this.prisma, employees.map((e) => e.id), yearOf(input.payDate), run.id);
     const rules = await this.payItems.activeRules();
     await this.prisma.payslip.createMany({
       data: employees.map((e) => {
@@ -427,6 +385,7 @@ export class PayrollService {
         };
       }),
     });
+    await this.reimbursements.link(run.id);
     return this.get(user, run.id);
   }
 
@@ -462,19 +421,25 @@ export class PayrollService {
       select: { id: true, lines: true, hours: true, employee: { select: { id: true, payType: true, payRate: true, payFrequency: true, overtimeExempt: true } } },
     });
     const ids = slips.map((s) => s.employee.id);
-    const built = run.kind === "REGULAR" ? await this.regularLines(slips.map((s) => s.employee), run.periodStart, run.periodEnd, run.payFrequency) : null;
+    const built = run.kind === "REGULAR" ? await this.regularLines(slips.map((s) => s.employee), run.periodStart, run.periodEnd, run.payFrequency, id) : null;
     const taxEmployees = await this.taxEmployees(ids);
-    const ytd = await this.ytdOf(ids, yearOf(run.payDate), run.id);
+    const ytd = await ytdOf(this.prisma, ids, yearOf(run.payDate), run.id);
     const rules = await this.payItems.activeRules();
     await this.prisma.$transaction(
       slips.map((s) => {
         const manual = linesOf(s.lines).filter((l) => !l.auto);
         const fresh = built?.get(s.employee.id);
-        const lines = [...(fresh?.lines ?? []), ...manual];
+        // An imported line someone changed by hand stays as they left it: it is not imported a second time.
+        const sameLine = (a: PayslipLine, b: PayslipLine) =>
+          a.recurringId || b.recurringId ? a.recurringId === b.recurringId : a.expenseId || b.expenseId ? a.expenseId === b.expenseId : !a.typeId && a.kind === b.kind && a.category === b.category && a.label === b.label;
+        const imported = (fresh?.lines ?? []).filter((l) => !manual.some((m) => sameLine(m, l)));
+        const regularByHand = manual.some((m) => m.category === "REGULAR" && !m.typeId && !m.recurringId);
+        const lines = [...imported, ...manual];
         const c = this.calculate(run, taxEmployees.get(s.employee.id)!, lines, ytd.get(s.employee.id)?.bases ?? {}, rules);
-        return this.prisma.payslip.update({ where: { id: s.id }, data: { hours: fresh ? fresh.hours : s.hours, ...this.stored(c) } });
+        return this.prisma.payslip.update({ where: { id: s.id }, data: { hours: fresh && !regularByHand ? fresh.hours : s.hours, ...this.stored(c) } });
       }),
     );
+    await this.reimbursements.link(id);
     await this.prisma.payRun.update({ where: { id }, data: this.prepared(user) });
     return this.get(user, id);
   }
@@ -488,7 +453,7 @@ export class PayrollService {
     const previous = linesOf(row.lines);
     const lines: PayslipLine[] = input.lines.map((l) => {
       if (!correction && l.amount < 0) throw bad("lines", "Amounts cannot be negative outside a correction run.", "amount");
-      const before = l.recurringId ? previous.find((p) => p.recurringId === l.recurringId) : undefined;
+      const before = l.recurringId ? previous.find((p) => p.recurringId === l.recurringId) : l.expenseId ? previous.find((p) => p.expenseId === l.expenseId) : undefined;
       const type = before ?? previous.find((p) => p.typeId && p.typeId === l.typeId);
       return {
         kind: l.kind,
@@ -503,6 +468,8 @@ export class PayrollService {
         // Changing a percentage item's amount by hand fixes it at that amount.
         percent: before && before.percent !== null && before.amount !== l.amount ? null : (l.percent ?? null),
         recurringId: l.recurringId ?? null,
+        // Only a request already on this payslip: others are added by the CRM once approved.
+        expenseId: l.expenseId && before ? l.expenseId : null,
         // A line keeps being recalculated only while its amount is unchanged.
         auto: l.auto && (before ? before.amount === l.amount || before.percent !== null : previous.some((p) => p.auto && p.kind === l.kind && p.category === l.category && p.amount === l.amount)),
         base: null,
@@ -524,17 +491,20 @@ export class PayrollService {
     if (row.payType === "HOURLY" && hours !== null && !correction) {
       const regular = lines.find((l) => l.kind === "EARNING" && l.category === "REGULAR" && l.recurringId === null);
       const rate = decimal(row.payRate);
-      if (regular) Object.assign(regular, { amount: round2(hours * rate), hours, rate });
+      // Hours typed by hand stay when the run is recalculated.
+      const imported = regular?.auto === true && previous.some((p) => p.auto && p.kind === "EARNING" && p.category === "REGULAR" && p.hours === hours);
+      if (regular) Object.assign(regular, { amount: round2(hours * rate), hours, rate, auto: imported });
       else lines.unshift(earning("REGULAR", hours * rate, { hours, rate, auto: false }));
     } else if (correction) hours = null;
     const overrides: PayslipLine[] = Object.entries(input.taxOverrides)
       .filter(([, amount]) => amount !== null)
       .map(([code, amount]) => ({ ...earning(code, amount!), kind: (code.endsWith("_ER") || code === "FUTA" || code === "CA_ETT" || previous.some((p) => p.category === code && p.kind === "EMPLOYER") ? "EMPLOYER" : "TAX") as PayslipLine["kind"], auto: false }));
     const employee = (await this.taxEmployees([row.employeeId])).get(row.employeeId)!;
-    const ytd = await this.ytdOf([row.employeeId], yearOf(run.payDate), run.id);
+    const ytd = await ytdOf(this.prisma, [row.employeeId], yearOf(run.payDate), run.id);
     const c = this.calculate(run, employee, [...lines, ...overrides], ytd.get(row.employeeId)?.bases ?? {}, await this.payItems.activeRules());
     if (!correction && c.net < 0) throw bad("lines", "Taxes and deductions cannot be larger than the gross pay.", "negative");
     const updated = await this.prisma.payslip.update({ where: { id }, data: { hours, ...this.stored(c) }, select: PAYSLIP_SELECT });
+    await this.reimbursements.link(run.id);
     await this.prisma.payRun.update({ where: { id: run.id }, data: this.prepared(user) });
     return toPayslip(updated);
   }
@@ -548,6 +518,7 @@ export class PayrollService {
     if (run._count.payslips === 0) throw bad("payslips", "This pay run has no payslips.", "empty");
     const negative = await this.prisma.payslip.count({ where: { payRunId: id, net: { lt: 0 }, payRun: { kind: "REGULAR" } } });
     if (negative) throw bad("payslips", "A payslip has a negative net pay.", "negative");
+    if (!(await this.reimbursements.linked(id))) throw bad("payslips", "A reimbursement on a payslip is no longer approved, or another pay run pays it. Recalculate the run.", "expenses");
     await this.prisma.payRun.update({ where: { id }, data: { status: "APPROVED", approvedAt: new Date(), approvedById: user.id, approvedByName: user.name, returnedReason: null } });
     return this.get(user, id);
   }
@@ -568,12 +539,13 @@ export class PayrollService {
     if (run.status === "FINALIZED") throw bad("status", "This pay run is already finalized.", "locked");
     if (run.status !== "APPROVED") throw bad("status", "A pay run must be approved before it is finalized.", "notApproved");
     await this.prisma.payRun.update({ where: { id }, data: { status: "FINALIZED", finalizedAt: new Date() } });
+    await this.paystubs.createForRun(id);
     await this.notifications.notify({
       userIds: run.payslips.map((p) => p.employee.userId).filter((v): v is string => Boolean(v)),
       actorId: user.id,
       type: "PAYSLIP_READY",
       data: { title: `${run.periodStart} – ${run.periodEnd}` },
-      link: "/admin/my-hr",
+      link: "/admin/my-hr?view=pay",
     });
     return this.get(user, id);
   }
@@ -654,16 +626,16 @@ export class PayrollService {
   // ---- Payslips ----
 
   /** A payslip, with year to date: for Payroll, or for its employee once its run is finalized. */
-  async payslip(user: AuthUser, id: string): Promise<Payslip> {
+  async payslip(user: AuthUser, id: string): Promise<PayslipDetail> {
     const row = await this.prisma.payslip.findUnique({ where: { id }, select: PAYSLIP_SELECT });
     if (!row) throw notFound("Payslip");
     const own = row.employee.userId === user.id && row.payRun.status === "FINALIZED";
     if (!own && !hasPayroll(user, "VIEW")) throw notFound("Payslip");
     const year = yearOf(row.payRun.payDate);
-    const acc = (await this.ytdOf([row.employee.id], year, row.payRun.id, row.payRun.payDate)).get(row.employee.id) ?? emptyYtd();
+    const acc = (await ytdOf(this.prisma, [row.employee.id], year, row.payRun.id, row.payRun.payDate)).get(row.employee.id) ?? emptyYtd();
     const p = toPayslip(row);
     addToYtd(acc, { ...p, bases: {} });
-    return { ...p, ytd: ytdOut(year, acc) };
+    return { ...p, ytd: ytdOut(year, acc), company: await this.paystubs.company() };
   }
 
   async forEmployee(employeeId: string, finalizedOnly: boolean): Promise<Payslip[]> {

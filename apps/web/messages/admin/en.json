@@ -63,7 +63,8 @@
       "notApproved": "Approve the pay run before finalizing it.",
       "notFinalized": "Only a finalized pay run can be corrected.",
       "empty": "There is nothing to work on.",
-      "negative": "Net pay cannot be negative."
+      "negative": "Net pay cannot be negative.",
+      "expenses": "A reimbursement changed since this run was made. Recalculate it first."
     }
   },
   "nav": {
@@ -666,7 +667,11 @@
     "LEAVE_DECIDED_APPROVED": "Your time off ({title}) was approved",
     "LEAVE_DECIDED_REFUSED": "Your time off ({title}) was refused",
     "PAYSLIP_READY": "Your payslip for {title} is ready",
-    "PAYMENT_RECEIVED": "{who} paid {amount} ({number})"
+    "PAYMENT_RECEIVED": "{who} paid {amount} ({number})",
+    "REIMBURSEMENT_REQUEST": "{by} asked for a reimbursement: {title}",
+    "REIMBURSEMENT_DECIDED_APPROVED": "Your reimbursement ({title}) was approved",
+    "REIMBURSEMENT_DECIDED_REFUSED": "Your reimbursement ({title}) was refused",
+    "ANNOUNCEMENT": "News: {title}"
   },
   "departments": {
     "title": "Departments",
@@ -1295,7 +1300,8 @@
       "time-off": "Time off",
       "payroll": "Payroll",
       "settings": "Settings",
-      "attendance": "Attendance"
+      "attendance": "Attendance",
+      "announcements": "Announcements"
     },
     "views": {
       "current": "Current",
@@ -1537,7 +1543,6 @@
     "hoursValue": "{hours} hours",
     "total": "Total",
     "netPay": "Net pay",
-    "payslipFooter": "Payroll record from Kouland Technology, Inc. Keep it for your records.",
     "workArrangement": {
       "OFFICE": "Office",
       "REMOTE": "Remote",
@@ -1666,7 +1671,7 @@
       "overtimeExempt": "Overtime"
     },
     "settings": {
-      "subtitle": "Employee IDs, work schedules, timesheets, breaks and overtime.",
+      "subtitle": "Company details, employee IDs, work schedules, timesheets, breaks and overtime.",
       "numbers": "Employee IDs",
       "prefix": "Prefix",
       "prefixHint": "New IDs look like {example}. Existing IDs never change.",
@@ -2670,5 +2675,87 @@
       "wageCap": "Annual wage limit",
       "wageCapHint": "Wages over this amount in a year are not taxed."
     }
+  },
+  "portal": {
+    "views": {
+      "overview": "Overview",
+      "time": "Time",
+      "pay": "Pay",
+      "details": "My details"
+    },
+    "paperSize": "Paper size",
+    "paper": {
+      "letter": "US Letter",
+      "a4": "A4"
+    },
+    "openPdf": "Open PDF",
+    "version": "version {version}",
+    "taxIdValue": "Employer tax ID: {id}",
+    "issuedBy": "Issued by {company}. Keep it for your records.",
+    "news": "News",
+    "pinned": "Pinned",
+    "expired": "No longer shown",
+    "attendance": "My attendance",
+    "attendanceHint": "Your clock-ins, breaks and clock-outs, with the photos taken. Select a time for its details.",
+    "noAttendance": "Nothing recorded in this period.",
+    "range": "Period",
+    "lastDays": "Last {count} days",
+    "salaryHistory": "Salary history",
+    "noSalaryHistory": "Your pay has not been set yet.",
+    "reimbursements": "Reimbursements",
+    "reimbursementsHint": "Money you spent for the company. Once approved, it is added to your next payslip, without taxes.",
+    "askReimbursement": "Request a reimbursement",
+    "noReimbursements": "No requests yet.",
+    "whatFor": "What was it for?",
+    "whatForHint": "It appears on your payslip.",
+    "expenseDate": "Date of the expense",
+    "receipt": "Receipt",
+    "receiptHint": "A photo or a PDF, up to 5 MB.",
+    "noReceipt": "No receipt",
+    "openReceipt": "Open receipt",
+    "reimbursementStatus": {
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "REFUSED": "Refused",
+      "CANCELLED": "Cancelled"
+    },
+    "paid": "Paid on {date}",
+    "inPayRun": "In the next pay run",
+    "reimbursementsSubtitle": "What employees spent for the company. Approved requests go into their next pay run.",
+    "reimbursementViews": {
+      "pending": "To decide",
+      "topay": "To be paid",
+      "all": "All"
+    },
+    "reimbursementsEmpty": {
+      "pending": "Nothing to decide",
+      "topay": "Nothing waiting to be paid",
+      "all": "No requests yet"
+    },
+    "approveReimbursement": "Approve the reimbursement",
+    "refuseReimbursement": "Refuse the reimbursement",
+    "approveHint": "It is added to the employee's next pay run. For a draft run already made, use Recalculate.",
+    "announcementsSubtitle": "News shown to employees on My HR.",
+    "newAnnouncement": "New announcement",
+    "editAnnouncement": "Edit the announcement",
+    "noAnnouncements": "No announcements",
+    "noAnnouncementsBody": "Holidays, policy changes, events: what employees should know.",
+    "deleteAnnouncement": "Delete this announcement?",
+    "publish": "Publish",
+    "announcementTitle": "Title",
+    "announcementBody": "Message",
+    "audience": "Who sees it",
+    "everyone": "Everyone",
+    "expiresOn": "Show until",
+    "pin": "Keep it at the top",
+    "publishHint": "Employees with a CRM account get a notification.",
+    "company": "Company details",
+    "companyHint": "Printed on paystubs under the company's name. Paystubs already made do not change.",
+    "companyAddress": "Address",
+    "companyPhone": "Phone",
+    "companyTaxId": "Employer tax ID",
+    "companyTaxIdHint": "The EIN in the US.",
+    "correctionsHint": "Forgot to clock in or out? Ask for a correction: your manager or HR decides.",
+    "chooseFile": "Choose a file"
   }
 }

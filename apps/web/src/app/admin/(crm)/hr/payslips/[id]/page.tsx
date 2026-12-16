@@ -3,18 +3,20 @@
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { Payslip } from "@kouland/contracts";
+import type { Payslip, PayslipDetail } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
 import { useMoney } from "@/admin/hr/hr-ui";
+import { PaystubButtons } from "@/admin/hr/portal-ui";
 import { YtdTable, useLineName } from "@/admin/hr/payroll-ui";
 import { useFormat, useLoad } from "@/admin/hooks";
 import { ErrorNotice, LoadingRows } from "@/admin/ui";
 import { api } from "@/lib/api";
 
-/** A payslip, laid out for printing or saving as PDF. HR sees every one; an employee sees their own once finalized. */
+/** A payslip on screen, with its PDF once the run is finalized. HR sees every one; an employee sees their own once finalized. */
 export default function PayslipPage() {
   const t = useTranslations("hr");
   const tp = useTranslations("payroll");
+  const tq = useTranslations("portal");
   const name = useLineName();
   const format = useFormat();
   const money = useMoney();
@@ -24,7 +26,7 @@ export default function PayslipPage() {
 
   if (payslip.error) return <ErrorNotice message={payslip.error.status === 404 ? t("payslipNotFound") : payslip.error.message} onRetry={payslip.reload} />;
   if (!payslip.data) return <LoadingRows rows={8} />;
-  const p: Payslip = payslip.data;
+  const p: PayslipDetail = payslip.data;
   const earnings = p.lines.filter((l) => l.kind === "EARNING");
   const deductions = p.lines.filter((l) => l.kind === "DEDUCTION");
   const taxes = p.lines.filter((l) => l.kind === "TAX");
@@ -62,26 +64,37 @@ export default function PayslipPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-4 flex justify-between gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap justify-between gap-2 print:hidden">
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => router.back()}>
           <Icon name="arrow" className="h-4 w-4 rotate-180" />
           {t("back")}
         </button>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
-          <Icon name="document" className="h-4 w-4" />
-          {t("printPayslip")}
-        </button>
+        {p.payRun.status === "FINALIZED" ? (
+          <PaystubButtons payslipId={p.id} currency={p.currency} />
+        ) : (
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => window.print()}>
+            <Icon name="document" className="h-4 w-4" />
+            {t("printPayslip")}
+          </button>
+        )}
       </div>
       {p.payRun.status !== "FINALIZED" && <p className="mb-4 rounded-lg bg-warning/10 px-4 py-3 text-sm print:hidden">{t("payslipDraft")}</p>}
 
       <article className="card p-6 sm:p-10 print:border-0 print:p-0 print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-6">
           <div>
-            <Image src="/brand/kouland-technology-logo.png" alt="Kouland Technology, Inc." width={828} height={261} className="h-10 w-auto" />
-            <p className="mt-2 text-xs text-text-muted">Kouland Technology, Inc.</p>
+            {p.company.showLogo && <Image src="/brand/kouland-technology-logo.png" alt="" width={828} height={261} className="mb-2 h-10 w-auto" />}
+            <p className={p.company.showLogo ? "text-xs font-semibold" : "font-display text-lg font-bold"}>{p.company.name}</p>
+            <p className="whitespace-pre-line text-xs text-text-muted">{[p.company.address, p.company.phone, p.company.taxId && tq("taxIdValue", { id: p.company.taxId })].filter(Boolean).join("\n")}</p>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right">
             <h1 className="font-display text-2xl font-extrabold">{t("payslip")}</h1>
+            {p.document && (
+              <p className="text-sm font-semibold tabular-nums">
+                {p.document.number}
+                {p.document.version > 1 && ` · ${tq("version", { version: p.document.version })}`}
+              </p>
+            )}
             <p className="text-sm text-text-muted">
               {format.date(p.payRun.periodStart)} – {format.date(p.payRun.periodEnd)}
             </p>
@@ -129,7 +142,7 @@ export default function PayslipPage() {
           </section>
         )}
         {p.taxTablesOutdated && <p className="mt-6 rounded-lg bg-warning/10 px-4 py-3 text-sm print:hidden">{tp("tablesOutdated", { year: p.taxYear ?? "" })}</p>}
-        <p className="mt-6 text-xs text-text-faint">{t("payslipFooter")}</p>
+        <p className="mt-6 text-xs text-text-faint">{tq("issuedBy", { company: p.company.name.replace(/\.$/, "") })}</p>
       </article>
     </div>
   );

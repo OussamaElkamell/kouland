@@ -11,6 +11,9 @@ import { currentWorkspaceId } from "../workspace/context";
 const EMAILED: readonly NotificationType[] = ["TICKET_ASSIGNED", "TASK_ASSIGNED", "APPOINTMENT_ASSIGNED", "TASK_REMINDER", "APPOINTMENT_REMINDER"];
 const LEVELS_AT_LEAST: Record<AccessLevel, AccessLevel[]> = { VIEW: ["VIEW", "EDIT", "MANAGE"], EDIT: ["EDIT", "MANAGE"], MANAGE: ["MANAGE"] };
 
+/** Areas that belong to the company, not to a platform: limiting someone to some platforms does not change them. */
+const COMPANY_WIDE: readonly PermissionArea[] = ["HR", "ATTENDANCE", "PAYROLL"];
+
 export interface NotifyInput {
   userIds: Array<string | null | undefined>;
   type: NotificationType;
@@ -67,7 +70,7 @@ export class NotificationsService {
           { role: "ADMIN" },
           {
             permissions: { some: { area, level: { in: LEVELS_AT_LEAST[level] } } },
-            OR: [{ allPlatforms: true }, ...(platformId ? [{ platforms: { some: { platformId } } }] : [])],
+            ...(COMPANY_WIDE.includes(area) ? {} : { OR: [{ allPlatforms: true }, ...(platformId ? [{ platforms: { some: { platformId } } }] : [])] }),
           },
         ],
       }),

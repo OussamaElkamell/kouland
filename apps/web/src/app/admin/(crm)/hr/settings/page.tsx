@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { scheduleDayMinutes, type ScheduleDay, type WorkSchedule } from "@kouland/contracts";
-import { Field, Icon, Input } from "@kouland/ui";
+import { Field, Icon, Input, Textarea } from "@kouland/ui";
 import { HrTabs, Section } from "@/admin/hr/hr-ui";
 import { BreakPolicies, OvertimeRules, TimesheetSettings } from "@/admin/hr/time-rules";
 import { useLoad, useSubmit } from "@/admin/hooks";
@@ -26,6 +26,7 @@ export default function HrSettingsPage() {
       <PageHeader title={t("title")} subtitle={t("settings.subtitle")} />
       <HrTabs active="settings" />
       <div className="flex flex-col gap-6">
+        <CompanySettings canEdit={can("HR", "EDIT")} />
         <NumberSettings canEdit={can("HR", "EDIT")} />
         <Schedules canEdit={can("HR", "EDIT")} canDelete={can("HR", "MANAGE")} />
         <TimesheetSettings canEdit={can("HR", "EDIT")} />
@@ -37,6 +38,66 @@ export default function HrSettingsPage() {
         )}
       </div>
     </>
+  );
+}
+
+/** What paystubs print under the company's name. Paystubs already made keep what they had. */
+function CompanySettings({ canEdit }: { canEdit: boolean }) {
+  const t = useTranslations("portal");
+  const th = useTranslations("hr");
+  const tc = useTranslations("common");
+  const settings = useLoad(() => api.hr.settings(), []);
+  const form = useSubmit();
+  const [values, setValues] = useState({ companyAddress: "", companyPhone: "", companyTaxId: "" });
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (settings.data) setValues({ companyAddress: settings.data.companyAddress, companyPhone: settings.data.companyPhone, companyTaxId: settings.data.companyTaxId });
+  }, [settings.data]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaved(false);
+    const result = await form.submit(async () => api.hr.updateSettings({ ...(await api.hr.settings()), ...values }));
+    if (result) {
+      settings.setData(result);
+      setSaved(true);
+    }
+  }
+
+  return (
+    <Section title={t("company")}>
+      <p className="-mt-2 mb-4 text-sm text-text-muted">{t("companyHint")}</p>
+      {settings.error ? (
+        <ErrorNotice message={settings.error.message} onRetry={settings.reload} />
+      ) : !settings.data ? (
+        <LoadingRows rows={2} />
+      ) : (
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <FormError message={form.formError} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Field htmlFor="co-address" label={t("companyAddress")} error={form.errorFor("companyAddress")}>
+                <Textarea id="co-address" rows={3} value={values.companyAddress} disabled={!canEdit} onChange={(e) => setValues({ ...values, companyAddress: e.target.value })} />
+              </Field>
+            </div>
+            <Field htmlFor="co-phone" label={t("companyPhone")} error={form.errorFor("companyPhone")}>
+              <Input id="co-phone" type="tel" value={values.companyPhone} disabled={!canEdit} onChange={(e) => setValues({ ...values, companyPhone: e.target.value })} />
+            </Field>
+            <Field htmlFor="co-tax" label={t("companyTaxId")} hint={t("companyTaxIdHint")} error={form.errorFor("companyTaxId")}>
+              <Input id="co-tax" value={values.companyTaxId} disabled={!canEdit} onChange={(e) => setValues({ ...values, companyTaxId: e.target.value })} />
+            </Field>
+          </div>
+          {canEdit && (
+            <div className="flex items-center gap-3">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={form.pending}>
+                {form.pending ? tc("saving") : tc("save")}
+              </button>
+              {saved && <span className="text-sm text-success">{th("settings.saved")}</span>}
+            </div>
+          )}
+        </form>
+      )}
+    </Section>
   );
 }
 
@@ -54,7 +115,7 @@ function NumberSettings({ canEdit }: { canEdit: boolean }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
-    const result = await form.submit(() => api.hr.updateSettings({ ...settings.data, employeeNumberPrefix: prefix }));
+    const result = await form.submit(async () => api.hr.updateSettings({ ...(await api.hr.settings()), employeeNumberPrefix: prefix }));
     if (result) {
       settings.setData(result);
       setSaved(true);

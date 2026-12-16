@@ -41,6 +41,8 @@ export const payslipLineSchema = z.object({
   /** A percentage of the taxable gross (recurring retirement contributions). */
   percent: z.number().nullable().default(null),
   recurringId: z.string().nullable().default(null),
+  /** The approved reimbursement request this line pays. */
+  expenseId: z.string().nullable().default(null),
   /** Calculated by the CRM. False: entered or overridden by a person, kept on recalculation. */
   auto: z.boolean().default(false),
   /** Taxes: the wages the tax was figured on. */
@@ -60,6 +62,7 @@ export const payslipLineInputSchema = z.object({
     .transform((v) => (v === "" || v === undefined ? null : v)),
   percent: z.number().nullable().optional(),
   recurringId: z.string().nullable().optional(),
+  expenseId: z.string().nullable().optional(),
   auto: z.boolean().default(false),
 });
 

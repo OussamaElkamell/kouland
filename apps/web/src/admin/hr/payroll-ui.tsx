@@ -100,7 +100,7 @@ export function YtdTable({ ytd, currency = "USD" }: { ytd: Ytd; currency?: strin
 
 // ---- Payslip editor ----
 
-type EditLine = { kind: "EARNING" | "DEDUCTION"; typeId: string; category: string; label: string; amount: string; hours: number | null; percent: number | null; recurringId: string | null; auto: boolean; original: number };
+type EditLine = { kind: "EARNING" | "DEDUCTION"; typeId: string; category: string; label: string; amount: string; hours: number | null; percent: number | null; recurringId: string | null; expenseId: string | null; auto: boolean; original: number };
 
 /**
  * One payslip of a draft run: earnings and deductions (by type), the hours of hourly staff, and the taxes. Taxes are
@@ -119,7 +119,7 @@ export function PayslipEditor({ payslip, correction, onClose, onSaved }: { paysl
   const [lines, setLines] = useState<EditLine[]>(
     payslip.lines
       .filter((l): l is PayslipLine & { kind: "EARNING" | "DEDUCTION" } => l.kind === "EARNING" || l.kind === "DEDUCTION")
-      .map((l) => ({ kind: l.kind, typeId: l.typeId ?? "", category: l.category ?? "OTHER", label: l.label ?? "", amount: String(l.amount), hours: l.hours, percent: l.percent, recurringId: l.recurringId, auto: l.auto, original: l.amount })),
+      .map((l) => ({ kind: l.kind, typeId: l.typeId ?? "", category: l.category ?? "OTHER", label: l.label ?? "", amount: String(l.amount), hours: l.hours, percent: l.percent, recurringId: l.recurringId, expenseId: l.expenseId, auto: l.auto, original: l.amount })),
   );
   const taxes = payslip.lines.filter((l) => l.kind === "TAX" || l.kind === "EMPLOYER");
   const [overrides, setOverrides] = useState<Record<string, string>>(Object.fromEntries(taxes.filter((l) => !l.auto && l.category).map((l) => [l.category!, String(l.amount)])));
@@ -134,7 +134,7 @@ export function PayslipEditor({ payslip, correction, onClose, onSaved }: { paysl
   const update = (index: number, next: Partial<EditLine>) => setLines((all) => all.map((l, i) => (i === index ? { ...l, ...next } : l)));
   const add = (kind: EditLine["kind"]) => {
     const first = types.data?.find((x) => x.kind === kind && x.isActive);
-    setLines((all) => [...all, { kind, typeId: first?.id ?? "", category: first?.category ?? "OTHER", label: "", amount: "", hours: null, percent: null, recurringId: null, auto: false, original: 0 }]);
+    setLines((all) => [...all, { kind, typeId: first?.id ?? "", category: first?.category ?? "OTHER", label: "", amount: "", hours: null, percent: null, recurringId: null, expenseId: null, auto: false, original: 0 }]);
   };
   const remove = (index: number) => setLines((all) => all.filter((_, i) => i !== index));
 
@@ -152,6 +152,7 @@ export function PayslipEditor({ payslip, correction, onClose, onSaved }: { paysl
           hours: l.hours,
           percent: l.percent,
           recurringId: l.recurringId,
+          expenseId: l.expenseId,
           auto: l.auto && num(l.amount) === l.original,
         })),
         taxOverrides: Object.fromEntries(Object.entries(overrides).map(([code, v]) => [code, v.trim() === "" ? null : v])),

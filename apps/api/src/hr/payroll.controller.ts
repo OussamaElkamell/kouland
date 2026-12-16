@@ -13,6 +13,7 @@ import {
   type PayRunDetail,
   type PayRunSummary,
   type Payslip,
+  type PayslipDetail,
   type TaxRule,
   type Ytd,
 } from "@kouland/contracts";
@@ -101,7 +102,7 @@ export class PayrollController {
   }
 
   @Get("payslips/:id")
-  payslip(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<Payslip> {
+  payslip(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<PayslipDetail> {
     return this.payroll.payslip(user, id);
   }
 

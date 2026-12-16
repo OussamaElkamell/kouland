@@ -34,7 +34,7 @@ export function TimesheetSettings({ canEdit }: { canEdit: boolean }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
-    const result = await form.submit(() => api.hr.updateSettings({ ...settings.data, workweekStart: Number(workweekStart), periodAnchor: anchor }));
+    const result = await form.submit(async () => api.hr.updateSettings({ ...(await api.hr.settings()), workweekStart: Number(workweekStart), periodAnchor: anchor }));
     if (result) {
       settings.setData(result);
       setSaved(true);

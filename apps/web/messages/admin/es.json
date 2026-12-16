@@ -63,7 +63,8 @@
       "notApproved": "Apruebe la nómina antes de finalizarla.",
       "notFinalized": "Solo se puede corregir una nómina finalizada.",
       "empty": "No hay nada que procesar.",
-      "negative": "El pago neto no puede ser negativo."
+      "negative": "El pago neto no puede ser negativo.",
+      "expenses": "Un reembolso cambió desde que se creó esta nómina. Recalcúlela primero."
     }
   },
   "nav": {
@@ -666,7 +667,11 @@
     "LEAVE_DECIDED_APPROVED": "Tu ausencia ({title}) fue aprobada",
     "LEAVE_DECIDED_REFUSED": "Tu ausencia ({title}) fue rechazada",
     "PAYSLIP_READY": "Tu nómina de {title} está disponible",
-    "PAYMENT_RECEIVED": "{who} pagó {amount} ({number})"
+    "PAYMENT_RECEIVED": "{who} pagó {amount} ({number})",
+    "REIMBURSEMENT_REQUEST": "{by} solicitó un reembolso: {title}",
+    "REIMBURSEMENT_DECIDED_APPROVED": "Su reembolso ({title}) fue aprobado",
+    "REIMBURSEMENT_DECIDED_REFUSED": "Su reembolso ({title}) fue rechazado",
+    "ANNOUNCEMENT": "Noticia: {title}"
   },
   "departments": {
     "title": "Departamentos",
@@ -1295,7 +1300,8 @@
       "time-off": "Ausencias",
       "payroll": "Nómina",
       "settings": "Ajustes",
-      "attendance": "Asistencia"
+      "attendance": "Asistencia",
+      "announcements": "Anuncios"
     },
     "views": {
       "current": "Actuales",
@@ -1537,7 +1543,6 @@
     "hoursValue": "{hours} horas",
     "total": "Total",
     "netPay": "Neto a pagar",
-    "payslipFooter": "Registro de nómina de Kouland Technology, Inc. Consérvalo.",
     "workArrangement": {
       "OFFICE": "En la oficina",
       "REMOTE": "Remoto",
@@ -1666,7 +1671,7 @@
       "overtimeExempt": "Horas extra"
     },
     "settings": {
-      "subtitle": "Números de empleado, horarios, hojas de horas, pausas y horas extra.",
+      "subtitle": "Datos de la empresa, ID de empleados, horarios, hojas de horas, pausas y horas extra.",
       "numbers": "Números de empleado",
       "prefix": "Prefijo",
       "prefixHint": "Los números nuevos se ven así: {example}. Los existentes nunca cambian.",
@@ -2670,5 +2675,87 @@
       "wageCap": "Límite salarial anual",
       "wageCapHint": "El salario por encima de este importe en el año no tributa."
     }
+  },
+  "portal": {
+    "views": {
+      "overview": "Resumen",
+      "time": "Tiempo",
+      "pay": "Pagos",
+      "details": "Mis datos"
+    },
+    "paperSize": "Tamaño del papel",
+    "paper": {
+      "letter": "Carta (EE. UU.)",
+      "a4": "A4"
+    },
+    "openPdf": "Abrir el PDF",
+    "version": "versión {version}",
+    "taxIdValue": "ID fiscal del empleador: {id}",
+    "issuedBy": "Emitido por {company}. Consérvelo.",
+    "news": "Noticias",
+    "pinned": "Fijada",
+    "expired": "Ya no se muestra",
+    "attendance": "Mi asistencia",
+    "attendanceHint": "Sus entradas, pausas y salidas, con las fotos tomadas. Seleccione una hora para ver el detalle.",
+    "noAttendance": "No hay nada registrado en este período.",
+    "range": "Período",
+    "lastDays": "Últimos {count} días",
+    "salaryHistory": "Historial del salario",
+    "noSalaryHistory": "Su salario aún no está definido.",
+    "reimbursements": "Reembolsos",
+    "reimbursementsHint": "Dinero que gastó por la empresa. Una vez aprobado, se suma a su próximo recibo de nómina, sin impuestos.",
+    "askReimbursement": "Solicitar un reembolso",
+    "noReimbursements": "Aún no hay solicitudes.",
+    "whatFor": "¿En qué lo gastó?",
+    "whatForHint": "Aparece en su recibo de nómina.",
+    "expenseDate": "Fecha del gasto",
+    "receipt": "Comprobante",
+    "receiptHint": "Una foto o un PDF, hasta 5 MB.",
+    "noReceipt": "Sin comprobante",
+    "openReceipt": "Abrir el comprobante",
+    "reimbursementStatus": {
+      "PENDING": "En espera",
+      "APPROVED": "Aprobado",
+      "REFUSED": "Rechazado",
+      "CANCELLED": "Cancelado"
+    },
+    "paid": "Pagado el {date}",
+    "inPayRun": "En la próxima nómina",
+    "reimbursementsSubtitle": "Lo que los empleados gastaron por la empresa. Las solicitudes aprobadas van a su próxima nómina.",
+    "reimbursementViews": {
+      "pending": "Por decidir",
+      "topay": "Por pagar",
+      "all": "Todas"
+    },
+    "reimbursementsEmpty": {
+      "pending": "Nada por decidir",
+      "topay": "Nada por pagar",
+      "all": "Aún no hay solicitudes"
+    },
+    "approveReimbursement": "Aprobar el reembolso",
+    "refuseReimbursement": "Rechazar el reembolso",
+    "approveHint": "Se suma a la próxima nómina del empleado. Si ya hay un borrador de nómina, use Recalcular.",
+    "announcementsSubtitle": "Noticias que los empleados ven en Mis RR. HH.",
+    "newAnnouncement": "Nuevo anuncio",
+    "editAnnouncement": "Editar el anuncio",
+    "noAnnouncements": "No hay anuncios",
+    "noAnnouncementsBody": "Feriados, cambios de políticas, eventos: lo que los empleados deben saber.",
+    "deleteAnnouncement": "¿Eliminar este anuncio?",
+    "publish": "Publicar",
+    "announcementTitle": "Título",
+    "announcementBody": "Mensaje",
+    "audience": "Quién lo ve",
+    "everyone": "Todos",
+    "expiresOn": "Mostrar hasta",
+    "pin": "Mantener arriba",
+    "publishHint": "Los empleados con cuenta en el CRM reciben una notificación.",
+    "company": "Datos de la empresa",
+    "companyHint": "Se imprimen en los recibos de nómina debajo del nombre de la empresa. Los recibos ya creados no cambian.",
+    "companyAddress": "Dirección",
+    "companyPhone": "Teléfono",
+    "companyTaxId": "ID fiscal del empleador",
+    "companyTaxIdHint": "El EIN en EE. UU.",
+    "correctionsHint": "¿Olvidó registrar una entrada o salida? Pida una corrección: su gerente o RR. HH. decide.",
+    "chooseFile": "Elegir un archivo"
   }
 }

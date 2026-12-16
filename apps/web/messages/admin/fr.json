@@ -63,7 +63,8 @@
       "notApproved": "Approuvez la paie avant de la finaliser.",
       "notFinalized": "Seule une paie finalisée peut être corrigée.",
       "empty": "Il n'y a rien à traiter.",
-      "negative": "Le net à payer ne peut pas être négatif."
+      "negative": "Le net à payer ne peut pas être négatif.",
+      "expenses": "Un remboursement a changé depuis la création de cette paie. Recalculez-la d’abord."
     }
   },
   "nav": {
@@ -666,7 +667,11 @@
     "LEAVE_DECIDED_APPROVED": "Votre congé ({title}) est accepté",
     "LEAVE_DECIDED_REFUSED": "Votre congé ({title}) est refusé",
     "PAYSLIP_READY": "Votre fiche de paie {title} est disponible",
-    "PAYMENT_RECEIVED": "{who} a payé {amount} ({number})"
+    "PAYMENT_RECEIVED": "{who} a payé {amount} ({number})",
+    "REIMBURSEMENT_REQUEST": "{by} demande un remboursement : {title}",
+    "REIMBURSEMENT_DECIDED_APPROVED": "Votre remboursement ({title}) a été approuvé",
+    "REIMBURSEMENT_DECIDED_REFUSED": "Votre remboursement ({title}) a été refusé",
+    "ANNOUNCEMENT": "Actualité : {title}"
   },
   "departments": {
     "title": "Services",
@@ -683,7 +688,7 @@
     "sortOrder": "Ordre",
     "active": "Actif",
     "head": "Responsable du service",
-    "headHint": "Voit les employés du service dans Mon espace RH et décide de leurs congés.",
+    "headHint": "Voit les employés du service dans Mes RH et décide de leurs congés.",
     "noHead": "Aucun responsable",
     "headValue": "Responsable : {name}"
   },
@@ -1295,7 +1300,8 @@
       "time-off": "Congés",
       "payroll": "Paie",
       "settings": "Paramètres",
-      "attendance": "Présence"
+      "attendance": "Présence",
+      "announcements": "Annonces"
     },
     "views": {
       "current": "Actuels",
@@ -1537,7 +1543,6 @@
     "hoursValue": "{hours} heures",
     "total": "Total",
     "netPay": "Net à payer",
-    "payslipFooter": "Fiche de paie de Kouland Technology, Inc. À conserver.",
     "workArrangement": {
       "OFFICE": "Au bureau",
       "REMOTE": "À distance",
@@ -1666,7 +1671,7 @@
       "overtimeExempt": "Heures supplémentaires"
     },
     "settings": {
-      "subtitle": "Matricules, horaires, feuilles de temps, pauses et heures supplémentaires.",
+      "subtitle": "Coordonnées de l’entreprise, matricules, horaires, feuilles de temps, pauses et heures supplémentaires.",
       "numbers": "Matricules",
       "prefix": "Préfixe",
       "prefixHint": "Les nouveaux matricules ressemblent à {example}. Les matricules existants ne changent jamais.",
@@ -2061,7 +2066,7 @@
     "teamTitle": "Présence de l’équipe",
     "teamAttendance": "Présence",
     "teamAttendanceWaiting": "{count, plural, one {# correction à traiter} other {# corrections à traiter}}",
-    "myHr": "Mon espace RH",
+    "myHr": "Mes RH",
     "noAccess": "Vous n’avez pas accès à la présence.",
     "views": {
       "live": "En direct",
@@ -2670,5 +2675,87 @@
       "wageCap": "Plafond annuel",
       "wageCapHint": "Le salaire au-delà de ce montant dans l'année n'est pas taxé."
     }
+  },
+  "portal": {
+    "views": {
+      "overview": "Vue d’ensemble",
+      "time": "Temps",
+      "pay": "Paie",
+      "details": "Mes coordonnées"
+    },
+    "paperSize": "Format du papier",
+    "paper": {
+      "letter": "US Letter",
+      "a4": "A4"
+    },
+    "openPdf": "Ouvrir le PDF",
+    "version": "version {version}",
+    "taxIdValue": "N° fiscal de l’employeur : {id}",
+    "issuedBy": "Émis par {company}. À conserver.",
+    "news": "Actualités",
+    "pinned": "Épinglée",
+    "expired": "N’est plus affichée",
+    "attendance": "Mes pointages",
+    "attendanceHint": "Vos arrivées, pauses et départs, avec les photos prises. Sélectionnez une heure pour voir le détail.",
+    "noAttendance": "Rien d’enregistré sur cette période.",
+    "range": "Période",
+    "lastDays": "{count} derniers jours",
+    "salaryHistory": "Historique du salaire",
+    "noSalaryHistory": "Votre rémunération n’est pas encore définie.",
+    "reimbursements": "Remboursements",
+    "reimbursementsHint": "L’argent que vous avez avancé pour l’entreprise. Une fois approuvé, il s’ajoute à votre prochaine fiche de paie, sans impôts.",
+    "askReimbursement": "Demander un remboursement",
+    "noReimbursements": "Aucune demande pour l’instant.",
+    "whatFor": "Pour quelle dépense ?",
+    "whatForHint": "Ce texte apparaît sur votre fiche de paie.",
+    "expenseDate": "Date de la dépense",
+    "receipt": "Justificatif",
+    "receiptHint": "Une photo ou un PDF, 5 Mo maximum.",
+    "noReceipt": "Pas de justificatif",
+    "openReceipt": "Ouvrir le justificatif",
+    "reimbursementStatus": {
+      "PENDING": "En attente",
+      "APPROVED": "Approuvé",
+      "REFUSED": "Refusé",
+      "CANCELLED": "Annulé"
+    },
+    "paid": "Payé le {date}",
+    "inPayRun": "Dans la prochaine paie",
+    "reimbursementsSubtitle": "Ce que les salariés ont avancé pour l’entreprise. Les demandes approuvées vont dans leur prochaine paie.",
+    "reimbursementViews": {
+      "pending": "À décider",
+      "topay": "À payer",
+      "all": "Toutes"
+    },
+    "reimbursementsEmpty": {
+      "pending": "Rien à décider",
+      "topay": "Rien à payer",
+      "all": "Aucune demande pour l’instant"
+    },
+    "approveReimbursement": "Approuver le remboursement",
+    "refuseReimbursement": "Refuser le remboursement",
+    "approveHint": "Il s’ajoute à la prochaine paie du salarié. Si un brouillon de paie existe déjà, utilisez Recalculer.",
+    "announcementsSubtitle": "Les actualités affichées aux salariés dans Mes RH.",
+    "newAnnouncement": "Nouvelle annonce",
+    "editAnnouncement": "Modifier l’annonce",
+    "noAnnouncements": "Aucune annonce",
+    "noAnnouncementsBody": "Jours fériés, changements de règles, événements : ce que les salariés doivent savoir.",
+    "deleteAnnouncement": "Supprimer cette annonce ?",
+    "publish": "Publier",
+    "announcementTitle": "Titre",
+    "announcementBody": "Message",
+    "audience": "Qui la voit",
+    "everyone": "Tout le monde",
+    "expiresOn": "Afficher jusqu’au",
+    "pin": "Garder en haut",
+    "publishHint": "Les salariés qui ont un compte CRM reçoivent une notification.",
+    "company": "Coordonnées de l’entreprise",
+    "companyHint": "Imprimées sur les fiches de paie sous le nom de l’entreprise. Les fiches déjà créées ne changent pas.",
+    "companyAddress": "Adresse",
+    "companyPhone": "Téléphone",
+    "companyTaxId": "N° fiscal de l’employeur",
+    "companyTaxIdHint": "L’EIN aux États-Unis.",
+    "correctionsHint": "Vous avez oublié de pointer ? Demandez une correction : votre responsable ou les RH décident.",
+    "chooseFile": "Choisir un fichier"
   }
 }

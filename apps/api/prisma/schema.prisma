@@ -269,6 +269,9 @@ model Workspace {
   payItemTypes     PayItemType[]
   employeePayItems EmployeePayItem[]
   taxRules         TaxRule[]
+  paystubs         Paystub[]
+  reimbursements   ReimbursementRequest[]
+  announcements    Announcement[]
 
   @@map("workspaces")
 }
@@ -663,7 +666,8 @@ model Department {
   emailInboxes EmailInboxDepartment[]
   employees    Employee[]             @relation("EmployeeDepartment")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  announcements Announcement[]
 
   @@unique([workspaceId, name])
   @@map("departments")
@@ -872,6 +876,9 @@ enum NotificationType {
   LEAVE_REQUEST
   LEAVE_DECIDED
   PAYSLIP_READY
+  REIMBURSEMENT_REQUEST
+  REIMBURSEMENT_DECIDED
+  ANNOUNCEMENT
   PAYMENT_RECEIVED
 }
 
@@ -1259,6 +1266,7 @@ model Employee {
   workLocations     WorkLocation[]
   timesheets        Timesheet[]
   payItems          EmployeePayItem[]
+  reimbursements    ReimbursementRequest[]
   workspace         Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId])
@@ -1768,34 +1776,36 @@ model PayRun {
 /// One employee's pay for a pay run. `lines`: earnings, deductions, employee taxes (TAX) and employer taxes (EMPLOYER),
 /// see payslipLineSchema. Taxes are calculated by the CRM and can be overridden by hand.
 model Payslip {
-  id                String    @id @default(cuid())
+  id                String                 @id @default(cuid())
   workspaceId       String
   payRunId          String
   employeeId        String
   /// Hourly employees: hours worked in the period.
-  hours             Decimal?  @db.Decimal(7, 2)
+  hours             Decimal?               @db.Decimal(7, 2)
   lines             Json
-  gross             Decimal   @db.Decimal(12, 2)
+  gross             Decimal                @db.Decimal(12, 2)
   /// Deductions other than taxes.
-  deductions        Decimal   @db.Decimal(12, 2)
+  deductions        Decimal                @db.Decimal(12, 2)
   /// Employee taxes withheld.
-  taxes             Decimal   @default(0) @db.Decimal(12, 2)
-  net               Decimal   @db.Decimal(12, 2)
+  taxes             Decimal                @default(0) @db.Decimal(12, 2)
+  net               Decimal                @db.Decimal(12, 2)
   /// Employer taxes, paid on top (not in the net).
-  employerTaxes     Decimal   @default(0) @db.Decimal(12, 2)
+  employerTaxes     Decimal                @default(0) @db.Decimal(12, 2)
   /// The wages each tax was figured on ({ "SS": 2000, "RULE:abc": 2000 }), for the year's wage bases.
-  bases             Json      @default("{}")
+  bases             Json                   @default("{}")
   /// Federal tables used, and whether they are older than the pay date's year.
   taxYear           Int?
-  taxTablesOutdated Boolean   @default(false)
+  taxTablesOutdated Boolean                @default(false)
   /// Copied when the run is created, so later changes to the employee do not alter past payslips.
   jobTitle          String
   payType           PayType
-  payRate           Decimal   @db.Decimal(12, 2)
-  updatedAt         DateTime  @updatedAt
-  payRun            PayRun    @relation(fields: [payRunId], references: [id], onDelete: Cascade)
-  employee          Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  payRate           Decimal                @db.Decimal(12, 2)
+  updatedAt         DateTime               @updatedAt
+  payRun            PayRun                 @relation(fields: [payRunId], references: [id], onDelete: Cascade)
+  employee          Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workspace         Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  paystub           Paystub?
+  reimbursements    ReimbursementRequest[]
 
   @@unique([payRunId, employeeId])
   @@index([employeeId])
@@ -1954,4 +1964,82 @@ model TaxRule {
 
   @@index([workspaceId])
   @@map("tax_rules")
+}
+
+/// The PDF of a finalized payslip, made once and never changed: paper size is the reader's choice, so both are kept.
+/// A correction run's paystub keeps the number of the one it corrects, with the next version.
+model Paystub {
+  id          String    @id @default(cuid())
+  workspaceId String
+  payslipId   String    @unique
+  /// Sequence in the workspace, shown as PS-000001.
+  seq         Int
+  version     Int       @default(1)
+  locale      String
+  letter      Bytes
+  a4          Bytes
+  createdAt   DateTime  @default(now())
+  payslip     Payslip   @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, seq, version])
+  @@map("paystubs")
+}
+
+enum ReimbursementStatus {
+  PENDING
+  APPROVED
+  REFUSED
+  CANCELLED
+}
+
+/// Money an employee spent for the company. Once approved it goes into their next pay run as an untaxed earning.
+model ReimbursementRequest {
+  id            String              @id @default(cuid())
+  workspaceId   String
+  employeeId    String
+  amount        Decimal             @db.Decimal(12, 2)
+  /// Calendar date, YYYY-MM-DD.
+  expenseDate   String
+  description   String
+  status        ReimbursementStatus @default(PENDING)
+  decisionNote  String?
+  decidedById   String?
+  decidedByName String?
+  decidedAt     DateTime?
+  /// The payslip that pays it; freed when that draft run is deleted or the line is removed.
+  payslipId     String?
+  receiptName   String?
+  receiptMime   String?
+  receipt       Bytes?
+  createdAt     DateTime            @default(now())
+  employee      Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  payslip       Payslip?            @relation(fields: [payslipId], references: [id], onDelete: SetNull)
+  workspace     Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([workspaceId, status])
+  @@index([payslipId])
+  @@map("reimbursement_requests")
+}
+
+/// News from HR, shown on My HR to everyone or to one department.
+model Announcement {
+  id            String      @id @default(cuid())
+  workspaceId   String
+  title         String
+  body          String
+  departmentId  String?
+  isPinned      Boolean     @default(false)
+  /// Last day shown, YYYY-MM-DD; null: until deleted.
+  expiresOn     String?
+  createdByName String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  department    Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([departmentId])
+  @@map("announcements")
 }

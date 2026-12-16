@@ -10,22 +10,28 @@ import { DecisionDialog, LeaveFields } from "@/admin/hr/leave-ui";
 import { TimeClock } from "@/admin/hr/time-clock";
 import { YtdSection } from "@/admin/hr/payroll-ui";
 import { MyTimesheet } from "@/admin/hr/my-timesheet";
-import { useFormat, useLoad, useSubmit } from "@/admin/hooks";
+import { MyAttendance, MyNews, MyReimbursements, MySalaryHistory } from "@/admin/hr/portal-ui";
+import { useFormat, useLoad, useSubmit, useUrlState } from "@/admin/hooks";
 import { MyPayments } from "@/admin/payments/my-payments";
 import { Badge, DetailList, EmptyState, ErrorNotice, FormError, LoadingRows, Modal, PageHeader, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
+const VIEWS = ["overview", "time", "pay", "details"] as const;
+
 /**
- * Self-service: the person's own record, time off, payslips and other payments to them, and their team's requests if
+ * Self-service: the person's own record, news, time, pay and reimbursements, and their team's requests if
  * they manage people.
  */
 export default function MyHrPage() {
   const t = useTranslations("myHr");
   const th = useTranslations("hr");
   const tp = useTranslations("payroll");
+  const tq = useTranslations("portal");
   const format = useFormat();
   const money = useMoney();
   const me = useLoad(() => api.hr.me(), []);
+  const [url, setUrl] = useUrlState({ view: "overview" });
+  const view = VIEWS.find((v) => v === url.view) ?? "overview";
   const [requesting, setRequesting] = useState(false);
   const [deciding, setDeciding] = useState<{ request: LeaveRequest; status: "APPROVED" | "REFUSED" } | null>(null);
   const cancel = useSubmit();
@@ -106,117 +112,149 @@ export default function MyHrPage() {
           </button>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex flex-col gap-6">
-          <TimeClock />
-          <MyTimesheet />
-          {team}
-          {d.team.length > 0 && (
-            <Section title={t("myTeam")} actions={<TeamAttendanceLink />}>
-              <ul className="divide-y">
-                {d.team.map((member) => (
-                  <li key={member.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                    <EmployeeAvatar employee={member} src={member.hasPhoto ? api.hr.teamPhotoUrl(member.id) : null} size="sm" />
-                    <div className="min-w-0 flex-1 text-sm">
-                      <p className="font-semibold">{member.name}</p>
-                      <p className="truncate text-xs text-text-muted">
-                        {[member.jobTitle, member.department?.name, th(`workArrangement.${member.workArrangement}`)].filter(Boolean).join(" · ")}
-                      </p>
-                    </div>
-                    <Badge tone={EMPLOYEE_STATUS_TONE[member.status]}>{th(`status.${member.status}`)}</Badge>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
-          <Section title={t("timeOff", { year: new Date().getFullYear() })}>
-            <Balances balances={d.balances} />
-            <h3 className="mb-2 mt-6 text-sm font-semibold">{t("myRequests")}</h3>
-            <FormError message={cancel.formError} />
-            {d.requests.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("noRequests")}</p>
-            ) : (
-              <ul className="divide-y">
-                {d.requests.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                    <span className="min-w-0">
-                      <span className="font-semibold">{r.leaveType.name}</span>
-                      <span className="block text-xs text-text-muted">
-                        <LeaveDates request={r} />
-                      </span>
-                      {r.decisionNote && <span className="block text-xs text-text-faint">{r.decisionNote}</span>}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <LeaveStatusBadge status={r.status} />
-                      {(r.status === "PENDING" || (r.status === "APPROVED" && r.startDate > today)) && (
-                        <button
-                          type="button"
-                          className="text-xs font-semibold text-brand-text hover:underline"
-                          disabled={cancel.pending}
-                          onClick={() =>
-                            void cancel
-                              .submit(async () => {
-                                await api.hr.cancelLeave(r.id);
-                                return true;
-                              })
-                              .then((ok) => {
-                                if (ok) void me.reload();
-                              })
-                          }
-                        >
-                          {t("cancel")}
-                        </button>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-          <MyDetails employee={e} onSaved={me.reload} />
-        </div>
-
-        <aside className="flex flex-col gap-6">
-          <Section title={t("myJob")}>
-            <DetailList
-              items={[
-                { label: th("fields.employeeNumber"), value: e.employeeNumber },
-                { label: th("fields.jobTitle"), value: e.jobTitle },
-                { label: th("fields.manager"), value: e.manager?.name },
-                { label: th("fields.workArrangement"), value: th(`workArrangement.${e.workArrangement}`) },
-                { label: th("fields.schedule"), value: e.schedule?.name },
-                { label: th("fields.startDate"), value: format.date(e.startDate) },
-                { label: th("fields.employmentType"), value: th(`employmentType.${e.employmentType}`) },
-                ...(e.payType && e.payRate && e.payFrequency
-                  ? [
-                      { label: e.payType === "HOURLY" ? th("fields.hourlyRate") : th("fields.annualSalary"), value: money(e.payRate, e.currency) },
-                      { label: th("fields.payFrequency"), value: th(`payFrequency.${e.payFrequency}`) },
-                    ]
-                  : []),
-              ]}
-            />
-          </Section>
-          <Section title={t("payslips")}>
-            {d.payslips.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("noPayslips")}</p>
-            ) : (
-              <ul className="divide-y">
-                {d.payslips.map((p) => (
-                  <li key={p.id} {...rowLink} className="group flex cursor-pointer items-center justify-between gap-2 py-2.5 text-sm">
-                    <Link href={`/admin/hr/payslips/${p.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
-                      {format.date(p.payRun.periodStart)} – {format.date(p.payRun.periodEnd)}
-                      {p.payRun.kind === "CORRECTION" && <span className="ml-2 text-xs font-normal text-text-muted">{tp("correction")}</span>}
-                    </Link>
-                    <span className="tabular-nums">{money(p.net, p.currency)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-          {d.payslips.length > 0 && <YtdSection employeeId={null} currency={d.payslips[0]!.currency} />}
-          <MyPayments />
-        </aside>
+      <div className="mb-5 flex flex-wrap gap-2">
+        {VIEWS.map((v) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setUrl({ view: v })} className={`btn btn-sm ${view === v ? "btn-secondary" : "btn-outline"}`}>
+            {tq(`views.${v}`)}
+          </button>
+        ))}
       </div>
+      {view === "overview" ? (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="flex flex-col gap-6">
+            <TimeClock part="clock" />
+            {team}
+            <Section title={t("timeOff", { year: new Date().getFullYear() })}>
+              <Balances balances={d.balances} />
+              <h3 className="mb-2 mt-6 text-sm font-semibold">{t("myRequests")}</h3>
+              <FormError message={cancel.formError} />
+              {d.requests.length === 0 ? (
+                <p className="text-sm text-text-muted">{t("noRequests")}</p>
+              ) : (
+                <ul className="divide-y">
+                  {d.requests.map((r) => (
+                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                      <span className="min-w-0">
+                        <span className="font-semibold">{r.leaveType.name}</span>
+                        <span className="block text-xs text-text-muted">
+                          <LeaveDates request={r} />
+                        </span>
+                        {r.decisionNote && <span className="block text-xs text-text-faint">{r.decisionNote}</span>}
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <LeaveStatusBadge status={r.status} />
+                        {(r.status === "PENDING" || (r.status === "APPROVED" && r.startDate > today)) && (
+                          <button
+                            type="button"
+                            className="text-xs font-semibold text-brand-text hover:underline"
+                            disabled={cancel.pending}
+                            onClick={() =>
+                              void cancel
+                                .submit(async () => {
+                                  await api.hr.cancelLeave(r.id);
+                                  return true;
+                                })
+                                .then((ok) => {
+                                  if (ok) void me.reload();
+                                })
+                            }
+                          >
+                            {t("cancel")}
+                          </button>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          </div>
+          <aside className="flex flex-col gap-6">
+            <MyNews />
+            {d.team.length > 0 && (
+              <Section title={t("myTeam")} actions={<TeamAttendanceLink />}>
+                <ul className="divide-y">
+                  {d.team.map((member) => (
+                    <li key={member.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                      <EmployeeAvatar employee={member} src={member.hasPhoto ? api.hr.teamPhotoUrl(member.id) : null} size="sm" />
+                      <div className="min-w-0 flex-1 text-sm">
+                        <p className="font-semibold">{member.name}</p>
+                        <p className="truncate text-xs text-text-muted">{[member.jobTitle, member.department?.name, th(`workArrangement.${member.workArrangement}`)].filter(Boolean).join(" · ")}</p>
+                      </div>
+                      <Badge tone={EMPLOYEE_STATUS_TONE[member.status]}>{th(`status.${member.status}`)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+          </aside>
+        </div>
+      ) : view === "time" ? (
+        <div className="flex flex-col gap-6">
+          <MyTimesheet />
+          <MyAttendance />
+          <TimeClock part="corrections" />
+        </div>
+      ) : view === "pay" ? (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="flex flex-col gap-6">
+            <Section title={t("payslips")}>
+              {d.payslips.length === 0 ? (
+                <p className="text-sm text-text-muted">{t("noPayslips")}</p>
+              ) : (
+                <ul className="divide-y">
+                  {d.payslips.map((p) => (
+                    <li key={p.id} {...rowLink} className="group flex cursor-pointer items-center justify-between gap-2 py-2.5 text-sm">
+                      <Link href={`/admin/hr/payslips/${p.id}`} data-row-link className="font-semibold group-hover:text-brand-text">
+                        {format.date(p.payRun.periodStart)} – {format.date(p.payRun.periodEnd)}
+                        {p.payRun.kind === "CORRECTION" && <span className="ml-2 text-xs font-normal text-text-muted">{tp("correction")}</span>}
+                        <span className="block text-xs font-normal text-text-muted">{th("paidOn", { date: format.date(p.payRun.payDate) })}</span>
+                      </Link>
+                      <span className="flex items-center gap-4">
+                        <span className="font-semibold tabular-nums">{money(p.net, p.currency)}</span>
+                        <a href={api.hr.paystubUrl(p.id, p.currency === "USD" ? "letter" : "a4")} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+                          PDF
+                        </a>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+            <MyReimbursements canAsk={e.status !== "TERMINATED"} />
+            {d.payslips.length > 0 && <YtdSection employeeId={null} currency={d.payslips[0]!.currency} />}
+          </div>
+          <aside className="flex flex-col gap-6">
+            <MySalaryHistory />
+            <MyPayments />
+          </aside>
+        </div>
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <MyDetails employee={e} onSaved={me.reload} />
+          <aside>
+            <Section title={t("myJob")}>
+              <DetailList
+                items={[
+                  { label: th("fields.employeeNumber"), value: e.employeeNumber },
+                  { label: th("fields.jobTitle"), value: e.jobTitle },
+                  { label: th("fields.manager"), value: e.manager?.name },
+                  { label: th("fields.workArrangement"), value: th(`workArrangement.${e.workArrangement}`) },
+                  { label: th("fields.schedule"), value: e.schedule?.name },
+                  { label: th("fields.startDate"), value: format.date(e.startDate) },
+                  { label: th("fields.employmentType"), value: th(`employmentType.${e.employmentType}`) },
+                  ...(e.payType && e.payRate && e.payFrequency
+                    ? [
+                        { label: e.payType === "HOURLY" ? th("fields.hourlyRate") : th("fields.annualSalary"), value: money(e.payRate, e.currency) },
+                        { label: th("fields.payFrequency"), value: th(`payFrequency.${e.payFrequency}`) },
+                      ]
+                    : []),
+                ]}
+              />
+            </Section>
+          </aside>
+        </div>
+      )}
 
       {requesting && (
         <RequestTimeOff

@@ -52,6 +52,10 @@ import { HrSettingsService } from "./hr-settings.service";
 import { LeaveService } from "./leave.service";
 import { PayrollService } from "./payroll.service";
 import { PayItemsService } from "./pay-items.service";
+import { AnnouncementsService } from "./announcements.service";
+import { PaystubsService } from "./paystubs.service";
+import { MyPortalController, PortalAdminController } from "./portal.controller";
+import { ReimbursementsService } from "./reimbursements.service";
 import { MyPayController, PayItemsController, PayrollController } from "./payroll.controller";
 
 /** Employee records and documents (HR access). */
@@ -348,7 +352,7 @@ export class HrSettingsController {
 }
 
 @Module({
-  controllers: [HrDashboardController, MyAttendanceController, MyTimesheetController, AttendanceController, TimesheetsController, TimeRulesController, EmployeesController, LeaveController, PayrollController, PayItemsController, MyPayController, MyHrController, HrSettingsController],
-  providers: [EmployeesService, LeaveService, PayrollService, PayItemsService, HrSettingsService, AttendanceService, HrDashboardService, TimesheetsService],
+  controllers: [HrDashboardController, MyAttendanceController, MyTimesheetController, AttendanceController, TimesheetsController, TimeRulesController, EmployeesController, LeaveController, PayrollController, PayItemsController, MyPayController, MyPortalController, PortalAdminController, MyHrController, HrSettingsController],
+  providers: [EmployeesService, LeaveService, PayrollService, PayItemsService, HrSettingsService, AttendanceService, HrDashboardService, TimesheetsService, PaystubsService, ReimbursementsService, AnnouncementsService],
 })
 export class HrModule {}

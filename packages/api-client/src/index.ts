@@ -48,6 +48,16 @@ import {
   payRunDetailSchema,
   payRunSummarySchema,
   payslipSchema,
+  payslipDetailSchema,
+  salaryChangeSchema,
+  reimbursementSchema,
+  announcementSchema,
+  type PaperSize,
+  type ReimbursementInput,
+  type ReimbursementDecisionInput,
+  type REIMBURSEMENT_VIEWS,
+  type AnnouncementInput,
+  type MyDaysQuery,
   payItemTypeSchema,
   employeePayItemSchema,
   taxRuleSchema,
@@ -471,7 +481,31 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch, workspace, 
       removePayRun: (id: string) => request("DELETE", `/hr/pay-runs/${id}`, noContent),
       /** Address of the pay run's CSV, to open in the browser (not fetched). */
       payRunExportUrl: (id: string) => browserUrl(`/hr/pay-runs/${id}/export`),
-      payslip: (id: string) => request("GET", `/hr/payslips/${id}`, payslipSchema),
+      payslip: (id: string) => request("GET", `/hr/payslips/${id}`, payslipDetailSchema),
+      /** Address of a finalized payslip's PDF, to open in the browser (not fetched). */
+      paystubUrl: (id: string, size: PaperSize, download = false) => browserUrl(`/hr/payslips/${id}/pdf${queryString({ size, download: download ? "1" : undefined })}`),
+      reimbursements: (view: (typeof REIMBURSEMENT_VIEWS)[number] = "pending") => request("GET", `/hr/reimbursements${queryString({ view })}`, z.array(reimbursementSchema)),
+      decideReimbursement: (id: string, input: ReimbursementDecisionInput) => request("POST", `/hr/reimbursements/${id}/decision`, reimbursementSchema, { json: input }),
+      /** Address of a reimbursement's receipt (not fetched). */
+      receiptUrl: (id: string) => browserUrl(`/hr/reimbursements/${id}/receipt`),
+      announcements: () => request("GET", "/hr/announcements", z.array(announcementSchema)),
+      createAnnouncement: (input: AnnouncementInput) => request("POST", "/hr/announcements", announcementSchema, { json: input }),
+      updateAnnouncement: (id: string, input: AnnouncementInput) => request("PUT", `/hr/announcements/${id}`, announcementSchema, { json: input }),
+      removeAnnouncement: (id: string) => request("DELETE", `/hr/announcements/${id}`, noContent),
+      myAnnouncements: () => request("GET", "/hr/me/announcements", z.array(announcementSchema)),
+      mySalaryHistory: () => request("GET", "/hr/me/salary-history", z.array(salaryChangeSchema)),
+      /** The signed-in person's own punches and photos between two dates. */
+      myDays: (query: MyDaysQuery) => request("GET", `/hr/me/attendance/days${queryString(query)}`, z.array(attendanceDaySchema)),
+      myReimbursements: () => request("GET", "/hr/me/reimbursements", z.array(reimbursementSchema)),
+      requestReimbursement: (input: ReimbursementInput, receipt: File | null) => {
+        const form = new FormData();
+        form.append("amount", String(input.amount));
+        form.append("expenseDate", input.expenseDate);
+        form.append("description", input.description);
+        if (receipt) form.append("file", receipt, receipt.name);
+        return request("POST", "/hr/me/reimbursements", reimbursementSchema, { form });
+      },
+      cancelReimbursement: (id: string) => request("POST", `/hr/me/reimbursements/${id}/cancel`, noContent),
       updatePayslip: (id: string, input: PayslipInput) => request("PUT", `/hr/payslips/${id}`, payslipSchema, { json: input }),
       me: () => request("GET", "/hr/me", myHrSchema),
       updateMe: (input: SelfUpdateInput) => request("PATCH", "/hr/me", employeeProfileSchema, { json: input }),

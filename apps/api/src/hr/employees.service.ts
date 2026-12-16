@@ -14,6 +14,7 @@ import {
   type EmployeeProfile,
   type EmployeeSummary,
   type EmploymentChange,
+  type SalaryChange,
   type EmploymentEvent,
   type Page,
   type payChangeSchema,
@@ -339,6 +340,29 @@ export class EmployeesService {
       createdBy: row.createdByName,
       createdAt: row.createdAt.toISOString(),
     }));
+  }
+
+  /** The signed-in person's pay over time, newest first, without HR's reasons. */
+  async salaryHistory(user: AuthUser): Promise<SalaryChange[]> {
+    const employee = await this.prisma.employee.findFirst({ where: { userId: user.id }, select: { id: true, payType: true, payRate: true, payFrequency: true, currency: true, startDate: true } });
+    if (!employee) throw notFound("Employee");
+    const events = await this.prisma.employmentEvent.findMany({ where: { employeeId: employee.id, kind: "PAY" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+    // Each event lists only what changed, so the pay is followed back from today's.
+    const pay: Record<string, string> = { payType: employee.payType, payRate: String(decimal(employee.payRate)), payFrequency: employee.payFrequency };
+    const out: SalaryChange[] = [];
+    const row = (id: string, effectiveDate: string) =>
+      out.push({ id, effectiveDate, payType: pay.payType as SalaryChange["payType"], payRate: Number(pay.payRate), payFrequency: pay.payFrequency as SalaryChange["payFrequency"], currency: employee.currency });
+    let known = true;
+    for (const e of events) {
+      row(e.id, e.effectiveDate);
+      for (const c of e.changes as unknown as EmploymentChange[]) {
+        if (c.from === null) known = false;
+        else pay[c.field] = c.from;
+      }
+    }
+    // Employees from before the history was kept: their first known pay, from their start date.
+    if (known && Number(pay.payRate) > 0) row("start", employee.startDate);
+    return out;
   }
 
   /** The employee changes their own contact details, address and emergency contact. */

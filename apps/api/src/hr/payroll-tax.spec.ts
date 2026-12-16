@@ -83,6 +83,11 @@ describe("calculateTaxes", () => {
     expect(amountOf(r.lines, "FIT")).toBe(220);
     expect(amountOf(r.lines, "CA_PIT")).toBe(66);
   });
+  it("never takes wages back in a regular run, only in a correction", () => {
+    const wages = { income: -50, social: -50 };
+    expect(calculateTaxes(input({ region: "CA", wages })).lines.every((l) => l.amount === 0)).toBe(true);
+    expect(amountOf(calculateTaxes(input({ wages, supplemental: true, ytdBases: { SS: 1000 } })).lines, "SS")).toBe(-3.1);
+  });
   it("uses the latest tables before a year without figures, and says so", () => {
     const r = calculateTaxes(input({ year: 2028 }));
     expect(r.taxYear).toBe(2027);
@@ -111,7 +116,7 @@ describe("calculateTaxes", () => {
 });
 
 describe("wages, totals and bases", () => {
-  const l = (kind: PayslipLine["kind"], amount: number, v: Partial<PayslipLine> = {}): PayslipLine => ({ kind, category: null, label: null, amount, typeId: null, pretax: "NONE", taxable: true, hours: null, rate: null, percent: null, recurringId: null, auto: false, base: null, ...v });
+  const l = (kind: PayslipLine["kind"], amount: number, v: Partial<PayslipLine> = {}): PayslipLine => ({ kind, category: null, label: null, amount, typeId: null, pretax: "NONE", taxable: true, hours: null, rate: null, percent: null, recurringId: null, expenseId: null, auto: false, base: null, ...v });
   it("takes pre-tax deductions out of the right wages", () => {
     const lines = [l("EARNING", 3000), l("EARNING", 200, { taxable: false }), l("DEDUCTION", 150, { pretax: "INCOME" }), l("DEDUCTION", 100, { pretax: "ALL" }), l("DEDUCTION", 50)];
     expect(wagesOf(lines)).toEqual({ income: 2750, social: 2900 });

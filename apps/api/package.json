@@ -22,6 +22,7 @@
     "@nestjs/platform-express": "^10.4.4",
     "@nestjs/throttler": "^6.2.1",
     "@prisma/client": "^6.19.3",
+    "pdfkit": "^0.21.0",
     "prisma": "^6.19.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
@@ -36,6 +37,7 @@
     "@types/jest": "^29.5.13",
     "@types/multer": "^2.3.0",
     "@types/node": "^20.16.10",
+    "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^6.0.2",
     "jest": "^29.7.0",
     "supertest": "^7.0.0",
@@ -61,6 +63,9 @@
           }
         }
       ]
+    },
+    "moduleNameMapper": {
+      "^pdfkit$": "<rootDir>/../test/pdfkit.stub.js"
     },
     "testEnvironment": "node"
   }

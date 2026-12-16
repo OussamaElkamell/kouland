@@ -45,7 +45,8 @@ HR → **Overview** shows headcount, the last pay run (Payroll access), today's 
 and what is waiting for a decision. The main Dashboard shows the same kind of cards and charts for customers, sales,
 tickets and tasks, each only for people with access to that area.
 
-1. HR → Settings: the employee ID prefix (EMP- by default) and the weekly work schedules.
+1. HR → Settings: the **company address, phone and employer tax ID** (printed on paystubs: fill them in before the
+   first pay run is finalized), the employee ID prefix (EMP- by default) and the weekly work schedules.
 2. HR → Time off → Types of time off: create PTO, sick leave, unpaid leave… with days a year.
 3. HR → Add employee: legal name, job, manager, work arrangement (office, remote, hybrid), schedule, payroll tax
    jurisdiction and their CRM account (this gives them My HR). Each employee gets an ID automatically.
@@ -66,10 +67,14 @@ tickets and tasks, each only for people with access to that area.
    and adjust the payslips, then someone other than the preparer **Approves** and **Finalizes**. A finalized run is
    locked: fix it with a **Correction run**. Employees see payslips and year-to-date totals on My HR; **Export CSV**
    is for the accountant. The built-in tax tables must be updated each year.
+   Finalizing also makes the **PDF paystub** (US Letter and A4), which the employee opens, downloads or prints from
+   My HR → Pay. A correction makes a new version; earlier ones stay. HR → Payroll → **Reimbursements** lists what
+   employees spent for the company: an approved request goes into their next pay run, without taxes.
 9. Timesheets: HR → Settings sets the workweek start, the pay period anchor, **break rules** and **overtime rules**
    (built in: US federal, CA, AK, NV, CO; add your own for other countries, or customize a built-in one). Employees
    send their timesheet from My HR when the period ends; managers approve it in HR → Attendance → **Timesheets**; HR
    can approve anyone and reopen. Only approved hours (with overtime and double time) go into a new pay run.
+10. Announcements: HR → **Announcements** publishes news on My HR, for everyone or one department.
 
 ## When someone leaves
 

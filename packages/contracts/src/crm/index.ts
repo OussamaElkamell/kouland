@@ -16,4 +16,5 @@ export * from "./hr";
 export * from "./attendance";
 export * from "./timesheets";
 export * from "./payroll";
+export * from "./portal";
 export * from "./payments";

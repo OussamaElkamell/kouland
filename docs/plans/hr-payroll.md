@@ -119,12 +119,21 @@ of the HR module that already exists. Built one stage at a time with a review af
 - Sources: IRS Pub. 15-T (2026, 2027), SSA wage base announcements, EDD Method B tables (2026, 2027). The figures
   live in `packages/contracts/src/crm/payroll.ts` and must be updated each year.
 
-### Stage 5: PDF paystubs and the employee portal
-- PDF paystub generated on finalize (Kouland Technology logo, company details, document number, employee and period,
-  earnings, deductions, employer contributions, gross and net, year-to-date), A4 and US Letter, stored in the
-  database. A correction creates a new version; old versions stay.
-- My HR: paystubs (view, download, print), payroll history, year-to-date, salary history, timesheets, own attendance
-  photos, time off, reimbursement requests, announcements, editing allowed personal fields.
+### Stage 5: PDF paystubs and the employee portal (built 2026-12-17)
+- **PDF paystubs** (`apps/api/src/hr/paystub-pdf.ts`, pdfkit): made when a run is finalized, in US Letter and A4, and
+  kept in the database. Logo, company details, number, employee and period, earnings, taxes, deductions, employer
+  contributions, gross, net and year to date. Runs finalized before this stage get theirs when first opened.
+- Number `PS-000001`, counted per workspace. A correction keeps the number and takes the next version, so version 1
+  and later ones stay as they were issued. A stored PDF is never made again or changed.
+- Language: the employee's CRM language (en, fr, es), English otherwise. The embedded fonts cover Latin, Greek,
+  Cyrillic and Vietnamese, not Arabic or Chinese.
+- Company address, phone and employer tax ID: HR → Settings. Changing them does not change paystubs already made.
+- **My HR** in four views: overview (clock, announcements, time off), time (timesheets, own attendance with photos,
+  corrections), pay (payslips and PDFs, reimbursements, year to date, salary history) and my details.
+- **Reimbursements:** employees ask on My HR, with an optional receipt. Payroll edit decides, never on one's own
+  request (administrators excepted). An approved one is added to the next regular run without taxes and is paid once.
+- **Announcements:** HR edit publishes for everyone or one department, pinned or until a date. Employees with a CRM
+  account get a notification.
 
 ### Stage 6: dashboard, reports and notifications
 - HR dashboard with the figures in Eric's list, filters by employee, department, date and period.
