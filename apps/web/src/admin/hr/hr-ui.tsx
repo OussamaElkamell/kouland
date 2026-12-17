@@ -285,7 +285,7 @@ export function EmployeeAvatar({ employee, src, size = "md" }: { employee: Pick<
 }
 
 /** Overview · Employees · Attendance · Time off · Payroll · Settings, at the top of every HR page; each needs its own access. */
-export function HrTabs({ active }: { active: "overview" | "employees" | "attendance" | "time-off" | "payroll" | "announcements" | "settings" }) {
+export function HrTabs({ active }: { active: "overview" | "employees" | "attendance" | "time-off" | "payroll" | "reports" | "announcements" | "settings" | "audit" }) {
   const t = useTranslations("hr");
   const { can } = useCan();
   const tabs = [
@@ -293,7 +293,9 @@ export function HrTabs({ active }: { active: "overview" | "employees" | "attenda
     ...(can("ATTENDANCE", "VIEW") ? [{ id: "attendance", href: "/admin/hr/attendance" } as const] : []),
     ...(can("HR", "VIEW") ? [{ id: "time-off", href: "/admin/hr/time-off" } as const] : []),
     ...(can("PAYROLL", "VIEW") ? [{ id: "payroll", href: "/admin/hr/payroll" } as const] : []),
+    ...(can("ATTENDANCE", "VIEW") || can("PAYROLL", "VIEW") ? [{ id: "reports", href: "/admin/hr/reports" } as const] : []),
     ...(can("HR", "VIEW") ? [{ id: "announcements", href: "/admin/hr/announcements" } as const, { id: "settings", href: "/admin/hr/settings" } as const] : []),
+    ...(can("HR", "MANAGE") ? [{ id: "audit", href: "/admin/hr/audit" } as const] : []),
   ] as const;
   return (
     <nav className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b" aria-label={t("title")}>

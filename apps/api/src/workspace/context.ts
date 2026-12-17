@@ -38,6 +38,7 @@ export const SCOPED_MODELS = new Set([
   "WorkSchedule",
   "EmploymentEvent",
   "HrAuditLog",
+  "HrAlertSent",
   "AttendanceEvent",
   "AttendanceCorrection",
   "WorkLocation",

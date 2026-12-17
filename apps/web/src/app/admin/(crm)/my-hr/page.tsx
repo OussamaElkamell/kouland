@@ -232,6 +232,7 @@ export default function MyHrPage() {
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <MyDetails employee={e} onSaved={me.reload} />
+          {me.data?.smsAlerts && <SmsAlerts value={me.data.smsAlerts} number={e.phone} onSaved={me.reload} />}
           <aside>
             <Section title={t("myJob")}>
               <DetailList
@@ -316,6 +317,32 @@ function RequestTimeOff({ types, onClose, onDone }: { types: MyHr["leaveTypes"];
         <p className="text-xs text-text-muted">{t("requestHint")}</p>
       </form>
     </Modal>
+  );
+}
+
+/** The employee's own choice to get HR notifications by text message. */
+function SmsAlerts({ value, number, onSaved }: { value: NonNullable<MyHr["smsAlerts"]>; number: string | null; onSaved: () => void }) {
+  const t = useTranslations("hrAlerts");
+  const form = useSubmit();
+  async function turn(on: boolean) {
+    const done = await form.submit(async () => {
+      await api.hr.setSmsAlerts(on);
+      return true;
+    });
+    if (done) onSaved();
+  }
+  return (
+    <Section title={t("texts")} actions={<Badge tone={value.on ? "success" : "neutral"}>{value.on ? t("on") : t("off")}</Badge>}>
+      <div className="flex flex-col items-start gap-3 text-sm">
+        <FormError message={form.formError} />
+        <p className="text-text-muted">{value.phone ? t("textsBody", { phone: number ?? "" }) : t("textsNoPhone")}</p>
+        {(value.on || value.phone) && (
+          <button type="button" className={`btn btn-sm ${value.on ? "btn-outline" : "btn-primary"}`} disabled={form.pending} onClick={() => void turn(!value.on)}>
+            {value.on ? t("turnOff") : t("turnOn")}
+          </button>
+        )}
+      </div>
+    </Section>
   );
 }
 

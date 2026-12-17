@@ -7,6 +7,7 @@ import { notFound } from "../common/prisma-errors";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { currentWorkspaceId } from "../workspace/context";
+import { HrAuditService } from "./hr-audit.service";
 import { bad, decimal, documentMatches, employeeRef, hasPayroll, imageType, type UploadedFileLike } from "./hr-common";
 import { linesOf } from "./payroll-ytd";
 
@@ -35,6 +36,7 @@ export class ReimbursementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly audit: HrAuditService,
   ) {}
 
   private view(user: AuthUser, row: Row): Reimbursement {
@@ -119,6 +121,7 @@ export class ReimbursementsService {
       data: { status: input.status, decisionNote: input.note, decidedById: user.id, decidedByName: user.name, decidedAt: new Date() },
     });
     if (count === 0) throw bad("status", "This request was already decided.", "alreadyDecided");
+    await this.audit.log(user, "reimbursement.decided", { employeeId: row.employee.id, details: { status: input.status, title: row.description } });
     await this.notifications.notify({ userIds: [row.employee.userId], actorId: user.id, type: "REIMBURSEMENT_DECIDED", data: { title: row.description, status: input.status }, link: "/admin/my-hr?view=pay" });
     return this.view(user, await this.prisma.reimbursementRequest.findUniqueOrThrow({ where: { id }, select: SELECT }));
   }

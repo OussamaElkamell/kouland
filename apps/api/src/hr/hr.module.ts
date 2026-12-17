@@ -23,6 +23,7 @@ import {
   leaveRequestInputSchema,
   leaveTypeInputSchema,
   selfUpdateSchema,
+  smsAlertsSchema,
   type EmployeeDetail,
   type EmployeeDocument,
   type EmployeeOptions,
@@ -48,6 +49,10 @@ import { sendFile, type UploadedFileLike } from "./hr-common";
 import { HrDashboardController, HrDashboardService } from "./hr-dashboard.service";
 import { MyTimesheetController, TimeRulesController, TimesheetsController } from "./timesheets.controller";
 import { TimesheetsService } from "./timesheets.service";
+import { HrAlertsService } from "./hr-alerts.service";
+import { HrAlertsWorker } from "./hr-alerts.worker";
+import { HrAuditController, HrAuditService } from "./hr-audit.service";
+import { HrReportsController, HrReportsService } from "./hr-reports.service";
 import { HrSettingsService } from "./hr-settings.service";
 import { LeaveService } from "./leave.service";
 import { PayrollService } from "./payroll.service";
@@ -161,8 +166,8 @@ export class EmployeesController {
   @Delete(":id")
   @HttpCode(204)
   @RequireAccess("HR", "MANAGE")
-  remove(@Param("id") id: string): Promise<void> {
-    return this.employees.remove(id);
+  remove(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<void> {
+    return this.employees.remove(user, id);
   }
 
   @Get(":id/time-off")
@@ -207,8 +212,8 @@ export class EmployeesController {
   @Delete(":id/documents/:documentId")
   @HttpCode(204)
   @RequireAccess("HR", "EDIT")
-  removeDocument(@Param("id") id: string, @Param("documentId") documentId: string): Promise<void> {
-    return this.employees.removeDocument(id, documentId);
+  removeDocument(@CurrentUser() user: AuthUser, @Param("id") id: string, @Param("documentId") documentId: string): Promise<void> {
+    return this.employees.removeDocument(user, id, documentId);
   }
 }
 
@@ -275,14 +280,15 @@ export class MyHrController {
   async get(@CurrentUser() user: AuthUser): Promise<MyHr> {
     const employee = await this.employees.mine(user);
     const [teamRequests, leaveTypes] = await Promise.all([this.leave.waitingFor(user), this.leave.types()]);
-    if (!employee) return { employee: null, balances: [], requests: [], payslips: [], teamRequests, team: [], leaveTypes };
-    const [balances, requests, payslips, team] = await Promise.all([
+    if (!employee) return { employee: null, balances: [], requests: [], payslips: [], teamRequests, team: [], leaveTypes, smsAlerts: null };
+    const [balances, requests, payslips, team, smsAlerts] = await Promise.all([
       this.leave.balances(employee.id),
       this.leave.forEmployee(employee.id),
       this.payroll.forEmployee(employee.id, true),
       this.employees.team(user),
+      this.employees.smsAlerts(user),
     ]);
-    return { employee, balances, requests, payslips, teamRequests, team, leaveTypes };
+    return { employee, balances, requests, payslips, teamRequests, team, leaveTypes, smsAlerts };
   }
 
   @Get("photo")
@@ -299,6 +305,12 @@ export class MyHrController {
   @Patch()
   update(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(selfUpdateSchema)) body: z.output<typeof selfUpdateSchema>): Promise<EmployeeProfile> {
     return this.employees.updateMine(user, body);
+  }
+
+  @Put("sms-alerts")
+  @HttpCode(204)
+  setSmsAlerts(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(smsAlertsSchema)) body: z.output<typeof smsAlertsSchema>): Promise<void> {
+    return this.employees.setSmsAlerts(user, body.on);
   }
 
   @Post("time-off")
@@ -321,8 +333,8 @@ export class HrSettingsController {
 
   @Put("settings")
   @RequireAccess("HR", "EDIT")
-  update(@Body(new ZodValidationPipe(hrSettingsSchema)) body: HrSettings): Promise<HrSettings> {
-    return this.settings.update(body);
+  update(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(hrSettingsSchema)) body: HrSettings): Promise<HrSettings> {
+    return this.settings.update(user, body);
   }
 
   @Get("schedules")
@@ -352,7 +364,7 @@ export class HrSettingsController {
 }
 
 @Module({
-  controllers: [HrDashboardController, MyAttendanceController, MyTimesheetController, AttendanceController, TimesheetsController, TimeRulesController, EmployeesController, LeaveController, PayrollController, PayItemsController, MyPayController, MyPortalController, PortalAdminController, MyHrController, HrSettingsController],
-  providers: [EmployeesService, LeaveService, PayrollService, PayItemsService, HrSettingsService, AttendanceService, HrDashboardService, TimesheetsService, PaystubsService, ReimbursementsService, AnnouncementsService],
+  controllers: [HrDashboardController, HrReportsController, HrAuditController, MyAttendanceController, MyTimesheetController, AttendanceController, TimesheetsController, TimeRulesController, EmployeesController, LeaveController, PayrollController, PayItemsController, MyPayController, MyPortalController, PortalAdminController, MyHrController, HrSettingsController],
+  providers: [EmployeesService, LeaveService, PayrollService, PayItemsService, HrSettingsService, AttendanceService, HrDashboardService, TimesheetsService, PaystubsService, ReimbursementsService, AnnouncementsService, HrAuditService, HrAlertsService, HrAlertsWorker, HrReportsService],
 })
 export class HrModule {}

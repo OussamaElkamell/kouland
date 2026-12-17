@@ -16,6 +16,7 @@ import type { AuthUser } from "../auth/auth-user";
 import { isUniqueViolation, notFound } from "../common/prisma-errors";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { HrAuditService } from "./hr-audit.service";
 import { bad, decimal, employeeRef, fullName, hasHr } from "./hr-common";
 import { currentWorkspaceId } from "../workspace/context";
 
@@ -55,6 +56,7 @@ export class LeaveService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly audit: HrAuditService,
   ) {}
 
   // ---- Types ----
@@ -174,7 +176,7 @@ export class LeaveService {
   async decide(user: AuthUser, id: string, input: z.output<typeof leaveDecisionSchema>): Promise<LeaveRequest> {
     const request = await this.prisma.leaveRequest.findUnique({
       where: { id },
-      select: { status: true, startDate: true, leaveType: { select: { name: true } }, employee: { select: { userId: true, manager: { select: { userId: true } }, department: { select: { head: { select: { userId: true } } } } } } },
+      select: { status: true, startDate: true, endDate: true, employeeId: true, leaveType: { select: { name: true } }, employee: { select: { userId: true, manager: { select: { userId: true } }, department: { select: { head: { select: { userId: true } } } } } } },
     });
     if (!request) throw notFound("Request");
     const isManager = request.employee.manager?.userId === user.id || request.employee.department?.head?.userId === user.id;
@@ -186,6 +188,7 @@ export class LeaveService {
       data: { status: input.status, decisionNote: input.note, decidedById: user.id, decidedAt: new Date() },
       select: REQUEST_SELECT,
     });
+    await this.audit.log(user, "leave.decided", { employeeId: request.employeeId, details: { status: input.status, type: request.leaveType.name, from: request.startDate, to: request.endDate } });
     if (request.employee.userId) {
       await this.notifications.notify({
         userIds: [request.employee.userId],

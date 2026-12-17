@@ -16,6 +16,7 @@ import {
   type EmploymentChange,
   type SalaryChange,
   type EmploymentEvent,
+  type MyHr,
   type Page,
   type payChangeSchema,
   type PayDetails,
@@ -27,6 +28,8 @@ import type { z } from "zod";
 import type { AuthUser } from "../auth/auth-user";
 import { isUniqueViolation, notFound } from "../common/prisma-errors";
 import { decryptSecret, encryptSecret } from "../common/secrets";
+import { textNumber } from "../notifications/notifications.service";
+import { twilioSmsConfig } from "../phone/twilio";
 import { PrismaService } from "../prisma/prisma.service";
 import { currentWorkspaceId } from "../workspace/context";
 import { workspaceMembers } from "../workspace/members";
@@ -44,6 +47,7 @@ import {
   toEmployeeSummary,
   type UploadedFileLike,
 } from "./hr-common";
+import { HrAuditService, type AuditAction } from "./hr-audit.service";
 import { HrSettingsService } from "./hr-settings.service";
 
 const DOCUMENT_SELECT = {
@@ -124,6 +128,7 @@ export class EmployeesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: HrSettingsService,
+    private readonly log: HrAuditService,
   ) {}
 
   async list(query: z.output<typeof employeeListQuerySchema>): Promise<Page<EmployeeSummary>> {
@@ -228,10 +233,8 @@ export class EmployeesService {
     });
   }
 
-  private async audit(user: AuthUser, employeeId: string, action: string, details?: Record<string, unknown>, tx: Prisma.TransactionClient = this.prisma): Promise<void> {
-    await tx.hrAuditLog.create({
-      data: { workspaceId: currentWorkspaceId(), employeeId, actorId: user.id, actorName: user.name, action, details: details ? (details as Prisma.InputJsonValue) : undefined },
-    });
+  private audit(user: AuthUser, employeeId: string, action: AuditAction, details?: Record<string, unknown>, tx?: Prisma.TransactionClient): Promise<void> {
+    return this.log.log(user, action, { employeeId, details }, tx);
   }
 
   /**
@@ -262,6 +265,7 @@ export class EmployeesService {
               { field: "payFrequency", from: null, to: pay.payFrequency },
             ], null);
           }
+          await this.audit(user, row.id, "employee.created", undefined, tx);
           return row.id;
         });
         return this.get(user, id);
@@ -373,10 +377,29 @@ export class EmployeesService {
     return (await this.mine(user))!;
   }
 
+  /** Text messages: null while they are not set up on the server. `phone`: they have a number texts can reach. */
+  async smsAlerts(user: AuthUser): Promise<MyHr["smsAlerts"]> {
+    if (!twilioSmsConfig()) return null;
+    const row = await this.prisma.employee.findFirst({ where: { userId: user.id }, select: { smsAlertsAt: true, phone: true, taxCountry: true } });
+    return row ? { on: row.smsAlertsAt !== null, phone: textNumber(row.phone, row.taxCountry) !== null } : null;
+  }
+
+  /** The employee turns HR text messages on or off for themselves; nobody else can do it for them. */
+  async setSmsAlerts(user: AuthUser, on: boolean): Promise<void> {
+    const row = await this.prisma.employee.findFirst({ where: { userId: user.id }, select: { id: true, phone: true, taxCountry: true, smsAlertsAt: true } });
+    if (!row) throw notFound("Employee");
+    if (on && !textNumber(row.phone, row.taxCountry)) throw bad("phone", "Add a phone number with its country code first.");
+    if (on === (row.smsAlertsAt !== null)) return;
+    await this.prisma.employee.update({ where: { id: row.id }, data: { smsAlertsAt: on ? new Date() : null } });
+    await this.audit(user, row.id, "sms.changed", { on });
+  }
+
   /** Deletes the record with its documents, time off, history and payslips (MANAGE). Prefer terminating. */
-  async remove(id: string): Promise<void> {
-    const { count } = await this.prisma.employee.deleteMany({ where: { id } });
-    if (count === 0) throw notFound("Employee");
+  async remove(user: AuthUser, id: string): Promise<void> {
+    const row = await this.prisma.employee.findUnique({ where: { id }, select: { employeeNumber: true, firstName: true, lastName: true } });
+    if (!row) throw notFound("Employee");
+    await this.prisma.employee.delete({ where: { id } });
+    await this.audit(user, id, "employee.removed", { name: fullName(row), number: row.employeeNumber });
   }
 
   /**
@@ -508,6 +531,7 @@ export class EmployeesService {
       data: { employeeId, name: input.name, category: input.category, fileName: file.originalname.slice(0, 200), mimeType: file.mimetype, size: file.size, data: Uint8Array.from(file.buffer), uploadedById: user.id },
       select: DOCUMENT_SELECT,
     });
+    await this.audit(user, employeeId, "document.added", { name: row.name, category: row.category });
     return toDocument(row);
   }
 
@@ -518,10 +542,12 @@ export class EmployeesService {
     return { fileName: row.fileName, mimeType: row.mimeType, data: Buffer.from(row.data) };
   }
 
-  async removeDocument(employeeId: string, documentId: string): Promise<void> {
+  async removeDocument(user: AuthUser, employeeId: string, documentId: string): Promise<void> {
     await this.exists(employeeId);
-    const { count } = await this.prisma.employeeDocument.deleteMany({ where: { id: documentId, employeeId } });
-    if (count === 0) throw notFound("Document");
+    const row = await this.prisma.employeeDocument.findFirst({ where: { id: documentId, employeeId }, select: { name: true, category: true } });
+    if (!row) throw notFound("Document");
+    await this.prisma.employeeDocument.deleteMany({ where: { id: documentId, employeeId } });
+    await this.audit(user, employeeId, "document.removed", row);
   }
 
   // ---- Time off allowances ----

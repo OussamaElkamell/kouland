@@ -9,6 +9,7 @@ import { Badge, ErrorNotice, FormError, LoadingRows, Modal, type Tone } from "@/
 import { api } from "@/lib/api";
 import { CorrectionDetails, CorrectionDialog, DayEvents, DayFlags } from "./attendance-ui";
 import { Section } from "./hr-ui";
+import { PrivacyNoticeDialog } from "./privacy-notice";
 
 const STATE_TONE: Record<MyAttendance["state"], Tone> = { OUT: "neutral", WORKING: "success", MEAL: "info", BREAK: "info" };
 /** The button people use most in each state; the others are outlined. */
@@ -19,6 +20,8 @@ const REFRESH_MS = 60_000;
 export function TimeClock({ part }: { part: "clock" | "corrections" }) {
   const t = useTranslations("attendance");
   const tq = useTranslations("portal");
+  const tp = useTranslations("privacyNotice");
+  const [reading, setReading] = useState(false);
   const format = useFormat();
   const mine = useLoad(() => api.hr.myAttendance(), []);
   const [punching, setPunching] = useState<AttendanceKind | null>(null);
@@ -66,6 +69,11 @@ export function TimeClock({ part }: { part: "clock" | "corrections" }) {
               ))}
             </div>
           </div>
+          {d.notice.accepted && (
+            <button type="button" className="mt-3 text-xs font-semibold text-text-muted hover:text-brand-text hover:underline" onClick={() => setReading(true)}>
+              {tp("title")}
+            </button>
+          )}
           {!d.canClock && <p className="mt-4 rounded-lg bg-surface-2 px-3 py-2 text-sm">{t("cannotClock")}</p>}
           {needsFix && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
@@ -123,7 +131,10 @@ export function TimeClock({ part }: { part: "clock" | "corrections" }) {
         </Section>
       )}
 
-      {punching && (
+      {reading && <PrivacyNoticeDialog notice={d.notice} onClose={() => setReading(false)} />}
+      {/* The notice first; once accepted, the punch goes on. */}
+      {punching && !d.notice.accepted && <PrivacyNoticeDialog notice={d.notice} onClose={() => setPunching(null)} onAccepted={mine.setData} />}
+      {punching && d.notice.accepted && (
         <PunchDialog
           kind={punching}
           onClose={() => {

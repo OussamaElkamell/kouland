@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import type { Notification, NotificationList } from "@kouland/contracts";
+import { useLocale, useTranslations } from "next-intl";
+import { hrAlertText, isHrAlert, type Notification, type NotificationList } from "@kouland/contracts";
 import { Icon } from "@kouland/ui";
 import { api } from "@/lib/api";
 import { useFormat } from "./hooks";
+import { toCrmLocale } from "./locale";
 
 const POLL_MS = 60_000;
 
@@ -15,6 +16,7 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
   const t = useTranslations("notifications");
   const tStatus = useTranslations("status");
   const format = useFormat();
+  const locale = toCrmLocale(useLocale());
   const router = useRouter();
   const [list, setList] = useState<NotificationList | null>(null);
   const [open, setOpen] = useState(false);
@@ -50,6 +52,8 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
   }, [open]);
 
   function describe(item: Notification): string {
+    // HR notifications read the same here, in emails and in texts.
+    if (isHrAlert(item.type)) return hrAlertText(item.type, item.data, locale);
     const d = item.data;
     const s = (key: string) => (d[key] === undefined || d[key] === null ? "" : String(d[key]));
     const values = {
@@ -64,8 +68,6 @@ export function NotificationBell({ placement = "down" }: { placement?: "down" | 
       preview: s("preview"),
     };
     if (item.type === "TICKET_STATUS") return t("TICKET_STATUS", { ...values, status: tStatus(`ticket.${s("status") || "OPEN"}`) });
-    if (item.type === "REIMBURSEMENT_DECIDED") return t(s("status") === "APPROVED" ? "REIMBURSEMENT_DECIDED_APPROVED" : "REIMBURSEMENT_DECIDED_REFUSED", values);
-    if (item.type === "LEAVE_DECIDED") return t(s("status") === "APPROVED" ? "LEAVE_DECIDED_APPROVED" : "LEAVE_DECIDED_REFUSED", values);
     if (item.type === "OPPORTUNITY_STATUS") return t("OPPORTUNITY_STATUS", { ...values, status: tStatus(`opportunity.${s("status") || "WON"}`) });
     return t(item.type, values);
   }

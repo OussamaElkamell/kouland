@@ -222,6 +222,8 @@ export const myAttendanceSchema = z.object({
   /** The last two weeks, newest first. */
   days: z.array(attendanceDaySchema),
   corrections: z.array(attendanceCorrectionSchema),
+  /** The privacy notice, to accept before clocking. Empty text: the CRM's own, which says how long photos are kept. */
+  notice: z.object({ version: z.number().int(), text: z.string(), accepted: z.boolean(), photoDays: z.number().int() }),
 });
 export type MyAttendance = z.infer<typeof myAttendanceSchema>;
 

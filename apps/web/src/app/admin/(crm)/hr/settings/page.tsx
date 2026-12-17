@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { scheduleDayMinutes, type ScheduleDay, type WorkSchedule } from "@kouland/contracts";
 import { Field, Icon, Input, Textarea } from "@kouland/ui";
 import { HrTabs, Section } from "@/admin/hr/hr-ui";
+import { AlertSettings, PrivacySettings, RetentionSettings } from "@/admin/hr/hr-settings-cards";
 import { BreakPolicies, OvertimeRules, TimesheetSettings } from "@/admin/hr/time-rules";
 import { useLoad, useSubmit } from "@/admin/hooks";
 import { useCan } from "@/admin/session";
@@ -16,7 +17,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 /** "40 h" or "37.5 h" a week. */
 const weeklyHours = (days: ScheduleDay[]) => Math.round((days.reduce((sum, d) => sum + scheduleDayMinutes(d), 0) / 60) * 10) / 10;
 
-/** HR → Settings: how employee numbers start, and the weekly work schedules. */
+/** HR → Settings: company details, employee numbers, schedules, time rules, notifications, privacy and retention. */
 export default function HrSettingsPage() {
   const t = useTranslations("hr");
   const { can } = useCan();
@@ -36,6 +37,9 @@ export default function HrSettingsPage() {
             <OvertimeRules canEdit={can("ATTENDANCE", "EDIT")} canDelete={can("ATTENDANCE", "MANAGE")} />
           </>
         )}
+        <AlertSettings canEdit={can("HR", "EDIT")} />
+        <PrivacySettings canEdit={can("HR", "EDIT")} />
+        <RetentionSettings canEdit={can("HR", "MANAGE")} />
       </div>
     </>
   );

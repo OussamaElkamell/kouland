@@ -41,7 +41,9 @@ and releases in [RELEASE.md](RELEASE.md).
 
 ## HR in short
 
-HR → **Overview** shows headcount, the last pay run (Payroll access), today's attendance (Attendance access), time off
+Full guides: [administrators](hr/ADMIN-GUIDE.md), [employees](hr/EMPLOYEE-GUIDE.md), [API and tests](hr/API-AND-TESTS.md).
+
+HR → **Overview**, filtered by dates, department or employee, shows headcount, pay runs (Payroll access), today's attendance (Attendance access), time off
 and what is waiting for a decision. The main Dashboard shows the same kind of cards and charts for customers, sales,
 tickets and tasks, each only for people with access to that area.
 
@@ -75,6 +77,11 @@ tickets and tasks, each only for people with access to that area.
    send their timesheet from My HR when the period ends; managers approve it in HR → Attendance → **Timesheets**; HR
    can approve anyone and reopen. Only approved hours (with overtime and double time) go into a new pay run.
 10. Announcements: HR → **Announcements** publishes news on My HR, for everyone or one department.
+11. Reports: HR → **Reports** gives attendance, timesheets and payroll as PDF or CSV. Managers get their team's, without pay.
+12. Notifications: HR → Settings chooses, per event, the CRM bell, email and text message. Texts are off at first, and only
+    go to employees who turned them on in My HR.
+13. Privacy: employees accept the **privacy notice** before their first clock-in. HR → Settings also sets how long photos
+    and former employees' documents are kept (forever until you choose). HR → **Audit log** shows who saw or changed what.
 
 ## When someone leaves
 

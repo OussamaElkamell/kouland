@@ -28,6 +28,13 @@ import {
   attendanceDaySchema,
   myAttendanceSchema,
   hrDashboardSchema,
+  type AuditQuery,
+  type HrReportQuery,
+  type HrReportKind,
+  type HrDashboardQuery,
+  auditPageSchema,
+  hrReportSchema,
+  hrReportOptionsSchema,
   workLocationSchema,
   type AttendanceDaysQuery,
   type CorrectionDecisionInput,
@@ -514,7 +521,16 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch, workspace, 
       /** A team member's photo, for their manager or department head (not fetched). */
       teamPhotoUrl: (id: string) => browserUrl(`/hr/me/team/${id}/photo`),
       /** HR at a glance (HR view); payroll and attendance blocks need their own access. */
-      dashboard: () => request("GET", "/hr/dashboard", hrDashboardSchema),
+      dashboard: (query: HrDashboardQuery = {}) => request("GET", `/hr/dashboard${queryString(query)}`, hrDashboardSchema),
+      /** The reports the person may open, and whom they can filter by. */
+      reportOptions: () => request("GET", "/hr/reports/options", hrReportOptionsSchema),
+      report: (kind: HrReportKind, query: HrReportQuery) => request("GET", `/hr/reports/${kind}${queryString({ ...query, format: "json" })}`, hrReportSchema),
+      /** Address of a report file, to open in the browser (not fetched). */
+      reportUrl: (kind: HrReportKind, query: HrReportQuery, format: "csv" | "pdf") => browserUrl(`/hr/reports/${kind}${queryString({ ...query, format })}`),
+      audit: (query: AuditQuery = {}) => request("GET", `/hr/audit${queryString(query)}`, auditPageSchema),
+      /** The employee accepts the privacy notice of the time clock. */
+      acceptPrivacyNotice: (version: number) => request("POST", "/hr/me/attendance/privacy-notice", myAttendanceSchema, { json: { version } }),
+      setSmsAlerts: (on: boolean) => request("PUT", "/hr/me/sms-alerts", noContent, { json: { on } }),
       /** The signed-in person's time clock. */
       myAttendance: () => request("GET", "/hr/me/attendance", myAttendanceSchema),
       /** Clock in, meal, break or clock out, with the live photo. */

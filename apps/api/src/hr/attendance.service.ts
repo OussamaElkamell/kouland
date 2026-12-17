@@ -43,6 +43,9 @@ import {
   type Position,
 } from "./attendance-rules";
 import { EmployeesService } from "./employees.service";
+import { HrAlertsService, type Subject } from "./hr-alerts.service";
+import { HrAuditService } from "./hr-audit.service";
+import { HrSettingsService } from "./hr-settings.service";
 import { breakAlert } from "./timesheet-rules";
 import { TimesheetsService } from "./timesheets.service";
 import { bad, EMPLOYEE_SUMMARY_SELECT, employeeRef, imageType, toEmployeeSummary, type UploadedFileLike } from "./hr-common";
@@ -60,6 +63,7 @@ const EMPLOYEE_SELECT = {
   lastName: true,
   employeeNumber: true,
   workArrangement: true,
+  privacyVersion: true,
   schedule: { select: { name: true, timeZone: true, days: true, graceMinutes: true } },
 } satisfies Prisma.EmployeeSelect;
 type Clocker = Prisma.EmployeeGetPayload<{ select: typeof EMPLOYEE_SELECT }>;
@@ -123,7 +127,14 @@ export class AttendanceService {
     private readonly prisma: PrismaService,
     private readonly employees: EmployeesService,
     private readonly timesheets: TimesheetsService,
+    private readonly settings: HrSettingsService,
+    private readonly alerts: HrAlertsService,
+    private readonly audit: HrAuditService,
   ) {}
+
+  private subject(employee: Clocker): Subject {
+    return { ...employeeRef(employee), userId: employee.userId };
+  }
 
   // ---- Who may see or decide what ----
 
@@ -244,17 +255,44 @@ export class AttendanceService {
       schedule: schedule ? { name: employee.schedule!.name, start: schedule.start, end: schedule.end } : null,
       days: this.groupDays(employee, rows, zone, now).filter((day) => day.workDate >= since),
       corrections: corrections.map((row) => this.toCorrection(row, zone, false)),
+      notice: await this.noticeFor(employee),
     };
   }
+
+  // ---- Privacy notice ----
+
+  /** The current notice, and whether the employee accepted that version. */
+  private async noticeFor(employee: Pick<Clocker, "privacyVersion">): Promise<MyAttendance["notice"]> {
+    const { privacyNotice, privacyNoticeVersion, photoRetentionDays } = await this.settings.get();
+    return { version: privacyNoticeVersion, text: privacyNotice, accepted: employee.privacyVersion === privacyNoticeVersion, photoDays: photoRetentionDays };
+  }
+
+  /** The employee read the notice about photos and location. `version` is the one they saw. */
+  async acceptNotice(user: AuthUser, version: number): Promise<MyAttendance> {
+    const employee = await this.me(user);
+    const { privacyNoticeVersion } = await this.settings.get();
+    if (version !== privacyNoticeVersion) throw this.conflict("noticeChanged", "The privacy notice has changed. Read the new one.");
+    if (employee.privacyVersion !== version) {
+      await this.prisma.employee.update({ where: { id: employee.id }, data: { privacyVersion: version, privacyAcceptedAt: new Date() } });
+      await this.audit.log(user, "privacy.accepted", { employeeId: employee.id, details: { version } });
+    }
+    return this.mine(user);
+  }
+
+  // ---- The team ----
 
   /** Where everyone (or the person's team) is right now. */
   async board(user: AuthUser): Promise<AttendanceBoard> {
     const ids = await this.scope(user);
-    const mayCorrect = await this.decider(user);
     const now = new Date();
+    return { now: now.toISOString(), scope: ids ? "team" : "all", rows: await this.boardRows(ids ? { id: { in: ids } } : {}, await this.decider(user), now) };
+  }
+
+  /** The live board's rows for some employees (also read by the dashboard and the alerts worker). */
+  async boardRows(where: Prisma.EmployeeWhereInput, mayCorrect: (employee: { id: string; userId: string | null }) => boolean, now: Date): Promise<BoardRow[]> {
     const workspaceZone = await this.workspaceZone();
     const employees = await this.prisma.employee.findMany({
-      where: { ...(ids ? { id: { in: ids } } : {}), status: { in: ["ACTIVE", "ON_LEAVE"] } },
+      where: { AND: [where, { status: { in: ["ACTIVE", "ON_LEAVE"] } }] },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
       select: { ...EMPLOYEE_SUMMARY_SELECT, userId: true, taxCountry: true, taxRegion: true, employmentType: true, schedule: EMPLOYEE_SELECT.schedule },
     });
@@ -303,7 +341,7 @@ export class AttendanceService {
         breakAlert: state === "OUT" ? null : breakAlert(last, this.timesheets.policiesOf(policies, e), now),
       });
     }
-    return { now: now.toISOString(), scope: ids ? "team" : "all", rows };
+    return rows;
   }
 
   /** Punches per employee and day between two dates. */
@@ -362,6 +400,7 @@ export class AttendanceService {
   async punch(user: AuthUser, input: z.output<typeof punchInputSchema>, file: UploadedFileLike | undefined, meta: { ip: string | null; userAgent: string | null }): Promise<MyAttendance> {
     const employee = await this.me(user);
     if (employee.status !== "ACTIVE") throw this.conflict("notActive", "Only active employees can use the time clock.");
+    if (!(await this.noticeFor(employee)).accepted) throw this.conflict("privacyNotice", "Read and accept the privacy notice before using the time clock.");
     if (!file || file.size === 0) throw bad("file", "A live photo is required.", "required");
     if (file.size > ATTENDANCE_PHOTO_MAX_BYTES) throw bad("file", "The photo is too large.", "tooLarge");
     const mimeType = imageType(file.buffer);
@@ -376,7 +415,7 @@ export class AttendanceService {
       locations.filter((l) => l.employeeId),
     );
 
-    await this.prisma.$transaction(async (tx) => {
+    const recorded = await this.prisma.$transaction(async (tx) => {
       await this.lock(tx, employee.id);
       const now = new Date();
       const rows = await tx.attendanceEvent.findMany({
@@ -388,7 +427,8 @@ export class AttendanceService {
       if (last && last.kind === input.kind && now.getTime() - last.at.getTime() < 60_000) throw this.conflict("alreadyRecorded", "This was already recorded.");
       const { state } = this.read(rows, now);
       if (!CLOCK_TRANSITIONS[state][input.kind]) throw this.conflict("notNow", "This is not possible right now.");
-      await tx.attendanceEvent.create({
+      return tx.attendanceEvent.create({
+        select: { kind: true, at: true, workDate: true, lateMinutes: true, placeStatus: true, placeName: true, placeDistance: true },
         data: {
           workspaceId: currentWorkspaceId(),
           employeeId: employee.id,
@@ -407,6 +447,8 @@ export class AttendanceService {
         },
       });
     });
+    const start = recorded.workDate ? (scheduleOn(this.daysOf(employee), recorded.workDate)?.start ?? null) : null;
+    await this.alerts.punched(this.subject(employee), { ...recorded, zone, start });
     return this.mine(user);
   }
 
@@ -534,6 +576,7 @@ export class AttendanceService {
       const changes = await this.prepare(tx, employee, input.workDate, zone, input.changes);
       return tx.attendanceCorrection.create({ data: this.correctionData(user, employee, input, changes), include: CORRECTION_INCLUDE });
     });
+    await this.alerts.correctionAsked(user, this.subject(employee), input.workDate);
     return this.toCorrection(row, zone, false);
   }
 
@@ -554,6 +597,7 @@ export class AttendanceService {
       await this.apply(tx, user, employee, created, zone, changes);
       return created;
     });
+    await this.alerts.correctionDecided(user, this.subject(employee), input.workDate, "APPROVED");
     return this.toCorrection(row, zone, false);
   }
 
@@ -582,12 +626,16 @@ export class AttendanceService {
         data: { status: input.status, decisionNote: input.note, decidedById: user.id, decidedByName: user.name, decidedAt: new Date() },
       });
       if (count === 0) throw bad("status", "This correction was already decided.", "alreadyDecided");
-      if (input.status !== "APPROVED") return;
+      if (input.status !== "APPROVED") {
+        await this.audit.log(user, "correction.refused", { employeeId: found.employeeId, details: { workDate: found.workDate } }, tx);
+        return;
+      }
       await this.timesheets.assertOpen(tx, found.employeeId, found.workDate);
       // The punches may have changed since it was asked: check again.
       const changes = await this.prepare(tx, found.employee, found.workDate, zone, found.changes as unknown as CorrectionChange[]);
       await this.apply(tx, user, found.employee, found, zone, changes);
     });
+    await this.alerts.correctionDecided(user, this.subject(found.employee), found.workDate, input.status);
     const row = await this.prisma.attendanceCorrection.findUniqueOrThrow({ where: { id }, include: CORRECTION_INCLUDE });
     return this.toCorrection(row, zone, false);
   }

@@ -8,6 +8,7 @@ import {
   correctionInputSchema,
   correctionListQuerySchema,
   correctionRecordSchema,
+  privacyAcceptSchema,
   punchInputSchema,
   workLocationInputSchema,
   type AttendanceBoard,
@@ -43,6 +44,12 @@ export class MyAttendanceController {
     @Req() req: Request,
   ): Promise<MyAttendance> {
     return this.attendance.punch(user, body, file, { ip: req.ip ?? null, userAgent: req.get("user-agent") ?? null });
+  }
+
+  @Post("privacy-notice")
+  @HttpCode(200)
+  acceptNotice(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(privacyAcceptSchema)) body: z.output<typeof privacyAcceptSchema>): Promise<MyAttendance> {
+    return this.attendance.acceptNotice(user, body.version);
   }
 
   @Post("corrections")

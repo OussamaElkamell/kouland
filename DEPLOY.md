@@ -163,7 +163,7 @@ Both services listen on the port Railway gives them (`PORT`).
 
 | `COOKIE_SECURE` | Optional. The CRM session cookie is HTTPS-only when the request came over HTTPS (needs `TRUST_PROXY`); `true` forces it |
 | `CRM_TIME_ZONE` | Optional. Time zone used to word dates in notification emails. Default `America/Chicago` |
-| `REMINDERS` | Optional. `off` stops the task and appointment reminder worker on this instance |
+| `REMINDERS` | Optional. `off` stops the task, appointment and HR reminder workers on this instance |
 | `EMAIL_SYNC` | Optional. `off` stops adding new emails of the shared inboxes to customers' history on this instance |
 | `APP_URL` | The website's address, e.g. `https://kouland.com`: invitation and password emails link to `APP_URL/admin/link`. Defaults to the first `CORS_ORIGINS` entry |
 | `COOKIE_DOMAIN` | Optional. Leave empty; `kouland.com` would also send the CRM cookie to the website |

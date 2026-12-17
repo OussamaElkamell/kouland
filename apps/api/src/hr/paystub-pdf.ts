@@ -54,7 +54,7 @@ export interface StubData {
 /** Next to src/ and dist/ alike. */
 const ASSETS = join(__dirname, "../../assets/paystub");
 let assets: { regular: Buffer; semibold: Buffer; display: Buffer; logo: Buffer } | null = null;
-const loadAssets = () =>
+export const loadAssets = () =>
   (assets ??= {
     regular: readFileSync(join(ASSETS, "Inter-Regular.ttf")),
     semibold: readFileSync(join(ASSETS, "Inter-SemiBold.ttf")),

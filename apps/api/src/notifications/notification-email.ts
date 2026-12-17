@@ -56,10 +56,18 @@ export function buildNotificationEmail(input: {
   data: Record<string, string>;
   url: string;
 }): { subject: string; html: string; text: string } {
+  const words = TEXT[input.locale][input.type];
+  return layout({ ...input, subject: words.subject(input.data), line: words.line(input.data) });
+}
+
+/** An HR notification: the same sentence as in the bell. Nothing else, so no pay figures leave the CRM. */
+export function buildHrAlertEmail(input: { sentence: string; locale: CrmLocale; name: string; url: string }): { subject: string; html: string; text: string } {
+  return layout({ ...input, subject: input.sentence, line: `${input.sentence}.` });
+}
+
+function layout(input: { subject: string; line: string; locale: CrmLocale; name: string; url: string }): { subject: string; html: string; text: string } {
   const t = TEXT[input.locale];
-  const words = t[input.type];
-  const subject = words.subject(input.data);
-  const line = words.line(input.data);
+  const { subject, line } = input;
   const e = escapeHtml;
   const text = [t.hello(input.name), "", line, "", `${t.open}: ${input.url}`, "", t.footer].join("\n");
   const html = `<!doctype html>

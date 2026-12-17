@@ -163,8 +163,10 @@ export function endCall(config: TwilioConfig, callSid: string, status: "canceled
   return post(config, `Calls/${callSid}`, new URLSearchParams({ Status: status }));
 }
 
-export function sendMessage(config: TwilioConfig, input: { to: string; body: string; statusCallback: string; from?: string }) {
-  return post(config, "Messages", new URLSearchParams({ To: input.to, From: input.from || config.phoneNumber, Body: input.body, StatusCallback: input.statusCallback }));
+export function sendMessage(config: TwilioConfig, input: { to: string; body: string; statusCallback?: string; from?: string }) {
+  const params = new URLSearchParams({ To: input.to, From: input.from || config.phoneNumber, Body: input.body });
+  if (input.statusCallback) params.set("StatusCallback", input.statusCallback);
+  return post(config, "Messages", params);
 }
 
 // ---- TwiML ----

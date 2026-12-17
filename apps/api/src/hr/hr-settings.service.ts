@@ -1,13 +1,14 @@
-import { Injectable } from "@nestjs/common";
+import { ForbiddenException, Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
-import { hrSettingsSchema, type HrSettings, type ScheduleDay, type WorkSchedule, type workScheduleInputSchema } from "@kouland/contracts";
+import { type HrSettings, type ScheduleDay, type WorkSchedule, type workScheduleInputSchema } from "@kouland/contracts";
 import type { z } from "zod";
+import type { AuthUser } from "../auth/auth-user";
 import { isUniqueViolation, notFound, taken } from "../common/prisma-errors";
 import { PrismaService } from "../prisma/prisma.service";
 import { currentWorkspaceId } from "../workspace/context";
-import { bad } from "./hr-common";
-
-const SETTINGS_KEY = "hr.settings";
+import { HrAuditService } from "./hr-audit.service";
+import { bad, hasHr } from "./hr-common";
+import { HR_SETTINGS_KEY, readHrSettings } from "./hr-settings.read";
 
 const SCHEDULE_SELECT = {
   id: true,
@@ -35,27 +36,32 @@ function validTimeZone(zone: string): boolean {
   }
 }
 
-/** HR settings of the workspace (employee numbers) and its work schedules. */
+/** HR settings of the workspace (numbers, company details, notifications, retention, privacy notice) and its work schedules. */
 @Injectable()
 export class HrSettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: HrAuditService,
+  ) {}
 
-  async get(): Promise<HrSettings> {
-    const row = await this.prisma.setting.findUnique({ where: { workspaceId_key: { workspaceId: currentWorkspaceId(), key: SETTINGS_KEY } } });
-    let stored: unknown = {};
-    try {
-      stored = row ? JSON.parse(row.value) : {};
-    } catch {
-      stored = {};
-    }
-    const parsed = hrSettingsSchema.safeParse(stored);
-    return parsed.success ? parsed.data : hrSettingsSchema.parse({});
+  get(): Promise<HrSettings> {
+    return readHrSettings(this.prisma);
   }
 
-  async update(input: HrSettings): Promise<HrSettings> {
+  /** HR edit; how long photos and documents are kept needs HR manage, because what is past it is deleted for good. */
+  async update(user: AuthUser, input: HrSettings): Promise<HrSettings> {
+    const before = await this.get();
+    const retention = before.photoRetentionDays !== input.photoRetentionDays || before.documentRetentionYears !== input.documentRetentionYears;
+    if (retention && !hasHr(user, "MANAGE")) throw new ForbiddenException("Changing how long files are kept needs full HR access.");
+    const next = { ...input, privacyNoticeVersion: before.privacyNoticeVersion + (input.privacyNotice === before.privacyNotice ? 0 : 1) };
+    const changed = (Object.keys(next) as Array<keyof HrSettings>).filter((key) => key !== "privacyNoticeVersion" && JSON.stringify(next[key]) !== JSON.stringify(before[key]));
+    if (changed.length === 0) return before;
     const workspaceId = currentWorkspaceId();
-    const value = JSON.stringify(input);
-    await this.prisma.setting.upsert({ where: { workspaceId_key: { workspaceId, key: SETTINGS_KEY } }, create: { workspaceId, key: SETTINGS_KEY, value }, update: { value } });
+    const value = JSON.stringify(next);
+    await this.prisma.setting.upsert({ where: { workspaceId_key: { workspaceId, key: HR_SETTINGS_KEY } }, create: { workspaceId, key: HR_SETTINGS_KEY, value }, update: { value } });
+    await this.audit.log(user, "settings.updated", {
+      details: { changed, ...(retention ? { photoRetentionDays: next.photoRetentionDays, documentRetentionYears: next.documentRetentionYears } : {}) },
+    });
     return this.get();
   }
 

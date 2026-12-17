@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hrAlertSettingsSchema } from "./hr-alerts";
 import { payslipLineSchema, ytdSchema } from "./payroll-lines";
 import { amount, ERROR_CODES, idSchema, optionalAmount, optionalDate, optionalEmail, optionalPhone, optionalText, pageQuery, refSchema, text } from "./common";
 
@@ -362,6 +363,16 @@ export const hrSettingsSchema = z.object({
   companyPhone: z.string().trim().max(40, ERROR_CODES.tooLong).default(""),
   /** The employer's tax number (EIN in the US). */
   companyTaxId: z.string().trim().max(40, ERROR_CODES.tooLong).default(""),
+  /** How each HR notification is sent. */
+  alerts: hrAlertSettingsSchema.default({}),
+  /** Attendance photos older than this many days are deleted for good; 0 keeps them. */
+  photoRetentionDays: z.coerce.number().int().refine((v) => v === 0 || (v >= 30 && v <= 3650), ERROR_CODES.invalid).default(0),
+  /** Documents of employees who left this many years ago are deleted for good; 0 keeps them. Paystubs always stay. */
+  documentRetentionYears: z.coerce.number().int().min(0, ERROR_CODES.invalid).max(50, ERROR_CODES.invalid).default(0),
+  /** Shown before the first clock-in. Empty: the CRM's own text. */
+  privacyNotice: z.string().trim().max(10_000, ERROR_CODES.tooLong).default(""),
+  /** Set by the server: goes up when the notice changes, and everyone accepts it again. */
+  privacyNoticeVersion: z.coerce.number().int().min(1).default(1),
 });
 export type HrSettings = z.output<typeof hrSettingsSchema>;
 export type HrSettingsInput = z.input<typeof hrSettingsSchema>;
@@ -570,6 +581,8 @@ export const myHrSchema = z.object({
   /** People the person manages (directly or through others) and, for a department head, the department. */
   team: z.array(employeeSummarySchema).default([]),
   leaveTypes: z.array(leaveTypeSchema),
+  /** Null: text messages are not set up on the server. `phone`: the number they go to has the right form. */
+  smsAlerts: z.object({ on: z.boolean(), phone: z.boolean() }).nullable(),
 });
 export type MyHr = z.infer<typeof myHrSchema>;
 

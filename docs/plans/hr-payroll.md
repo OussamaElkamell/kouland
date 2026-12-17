@@ -135,13 +135,17 @@ of the HR module that already exists. Built one stage at a time with a review af
 - **Announcements:** HR edit publishes for everyone or one department, pinned or until a date. Employees with a CRM
   account get a notification.
 
-### Stage 6: dashboard, reports and notifications
-- HR dashboard with the figures in Eric's list, filters by employee, department, date and period.
-- Reports in PDF and CSV: attendance, timesheets, payroll.
-- Notifications in the CRM, by email and optionally SMS: clock events, missed clock-out, late arrival, location flag,
-  pending corrections, leave and timesheet decisions, payroll approval, new paystub.
-- Retention settings for photos and documents, privacy notice shown before the first clock-in, audit log viewer.
-- Documentation: administrator guide, employee guide, API and testing notes.
+### Stage 6: dashboard, reports and notifications (built 2026-12-17)
+- **Overview** with every figure in Eric's list, filtered by employee, department, dates and pay period (93 days at most).
+- **Reports** (`hr-reports.service.ts`): attendance, timesheets and payroll, on screen, as CSV and as PDF, in the
+  reader's language. Managers and department heads get their team's, never payroll. Downloads are audited.
+- **Notifications**: 16 events, each by CRM bell, email and text as chosen in HR settings. Email is on for results that
+  matter; texts are off, and need the employee's own agreement. Amounts are never sent. `hr_alerts_sent` keeps the timed
+  ones (late, breaks, still clocked in, missing clock-out) to one each.
+- **Privacy notice** accepted before the first clock-in, and again when the text changes. Standard text in en, fr and es.
+- **Retention** for attendance photos and former employees' documents: off until HR with full access chooses.
+- **Audit log** for HR with full access; pay entries need Payroll access too.
+- Guides in `docs/hr/`: administrators, employees, API and tests.
 
 ## Limits to tell the client
 

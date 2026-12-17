@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PAY_FREQUENCIES, type AttendanceBoard, type AttendanceCorrection, type AttendanceDay, type BoardRow, type PayFrequency, type WorkLocation } from "@kouland/contracts";
 import { Field, Icon, Input, Textarea } from "@kouland/ui";
@@ -60,6 +61,11 @@ export default function AttendancePage() {
             {v === "corrections" && waiting > 0 && <span className="ml-1 rounded-full bg-brand px-1.5 text-[0.65rem] font-bold text-on-brand">{waiting}</span>}
           </button>
         ))}
+        {!seesAll && (
+          <Link href="/admin/hr/reports" className="btn btn-sm btn-outline">
+            {th("tabs.reports")}
+          </Link>
+        )}
       </div>
       {board.error && !board.data ? (
         <ErrorNotice message={board.error.message} onRetry={board.reload} />

@@ -19,6 +19,9 @@ import { notFound } from "../common/prisma-errors";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { currentWorkspaceId } from "../workspace/context";
+import { csvFile, nameOf } from "./csv";
+import { HrAlertsService } from "./hr-alerts.service";
+import { HrAuditService, type AuditAction } from "./hr-audit.service";
 import { bad, decimal, employeeRef, hasPayroll } from "./hr-common";
 import { PayItemsService } from "./pay-items.service";
 import { basesOf, calculateTaxes, DEFAULT_W4, round2, totalsOf, wagesOf, type OwnTaxRule, type W4 } from "./payroll-tax";
@@ -141,23 +144,6 @@ function toPayslip(row: PayslipRow, extra: { hours?: Hours; ytd?: Ytd | null } =
   };
 }
 
-/** A CSV cell: quoted, and protected against spreadsheet formulas. */
-function cell(value: string | number): string {
-  const text = String(value);
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
-
-/** English names for the CSV (the screens translate categories and tax codes). */
-const CSV_NAMES: Record<string, string> = {
-  REGULAR: "Regular pay", OVERTIME: "Overtime", BONUS: "Bonus", COMMISSION: "Commission", INCENTIVE: "Incentive", ALLOWANCE: "Allowance", HOLIDAY: "Holiday pay",
-  PAID_LEAVE: "Paid time off", REIMBURSEMENT: "Reimbursement", OTHER: "Other", HEALTH_INSURANCE: "Health insurance", RETIREMENT_PRETAX: "Retirement (pre-tax)",
-  RETIREMENT_POSTTAX: "Retirement (after tax)", ADVANCE_REPAYMENT: "Advance repayment", GARNISHMENT: "Garnishment", FIT: "Federal income tax", SS: "Social Security",
-  MED: "Medicare", MED_ADD: "Additional Medicare", SS_ER: "Social Security (employer)", MED_ER: "Medicare (employer)", FUTA: "FUTA", CA_PIT: "California income tax",
-  CA_SDI: "California SDI", CA_ETT: "California ETT",
-};
-const nameOf = (l: { category: string | null; label: string | null }) => l.label ?? (l.category ? (CSV_NAMES[l.category] ?? l.category) : "");
-
 type RunContext = { id: string; payDate: string; payFrequency: keyof typeof PERIODS_PER_YEAR; kind: "REGULAR" | "CORRECTION" };
 
 /**
@@ -176,13 +162,28 @@ export class PayrollService {
     private readonly payItems: PayItemsService,
     private readonly paystubs: PaystubsService,
     private readonly reimbursements: ReimbursementsService,
+    private readonly alerts: HrAlertsService,
+    private readonly audit: HrAuditService,
   ) {}
 
-  async list(): Promise<PayRunSummary[]> {
+  /** A new run waits for someone else's approval: tell them, and keep it in the audit log. */
+  private async announce(user: AuthUser, run: { id: string; periodStart: string; periodEnd: string }, kind: "REGULAR" | "CORRECTION"): Promise<void> {
+    await this.logRun(user, "payrun.created", run, { kind });
+    await this.alerts.payRun(user, run, "PREPARED");
+  }
+
+  private logRun(user: AuthUser, action: AuditAction, run: { id: string; periodStart: string; periodEnd: string }, details: Record<string, unknown> = {}): Promise<void> {
+    return this.audit.log(user, action, { details: { payRunId: run.id, from: run.periodStart, to: run.periodEnd, ...details } });
+  }
+
+  /** Newest first. With `filter` (the dashboard): only those employees' payslips, and runs paid up to a date. */
+  async list(filter?: { employee: Prisma.EmployeeWhereInput; paidUpTo?: string }): Promise<PayRunSummary[]> {
+    const payslips = filter ? { employee: filter.employee } : {};
     const runs = await this.prisma.payRun.findMany({
       orderBy: [{ payDate: "desc" }, { createdAt: "desc" }],
       take: 100,
-      include: { payslips: { select: { gross: true, net: true } }, corrects: { select: { id: true, periodStart: true, periodEnd: true, payDate: true } } },
+      where: filter ? { payslips: { some: payslips }, ...(filter.paidUpTo ? { payDate: { lte: filter.paidUpTo } } : {}) } : {},
+      include: { payslips: { where: payslips, select: { gross: true, net: true } }, corrects: { select: { id: true, periodStart: true, periodEnd: true, payDate: true } } },
     });
     return runs.map((run) => ({
       id: run.id,
@@ -386,6 +387,7 @@ export class PayrollService {
       }),
     });
     await this.reimbursements.link(run.id);
+    await this.announce(user, { id: run.id, periodStart: input.periodStart, periodEnd: input.periodEnd }, "REGULAR");
     return this.get(user, run.id);
   }
 
@@ -511,7 +513,7 @@ export class PayrollService {
 
   /** Payroll manage approves a draft run someone else prepared (administrators may approve their own). */
   async approve(user: AuthUser, id: string): Promise<PayRunDetail> {
-    const run = await this.prisma.payRun.findUnique({ where: { id }, select: { status: true, preparedById: true, _count: { select: { payslips: true } } } });
+    const run = await this.prisma.payRun.findUnique({ where: { id }, select: { id: true, periodStart: true, periodEnd: true, status: true, preparedById: true, _count: { select: { payslips: true } } } });
     if (!run) throw notFound("Pay run");
     if (run.status !== "DRAFT") throw bad("status", "Only a draft pay run can be approved.", "locked");
     if (run.preparedById === user.id && user.role !== "ADMIN") throw new ForbiddenException("Someone other than the person who prepared this pay run must approve it.");
@@ -520,15 +522,19 @@ export class PayrollService {
     if (negative) throw bad("payslips", "A payslip has a negative net pay.", "negative");
     if (!(await this.reimbursements.linked(id))) throw bad("payslips", "A reimbursement on a payslip is no longer approved, or another pay run pays it. Recalculate the run.", "expenses");
     await this.prisma.payRun.update({ where: { id }, data: { status: "APPROVED", approvedAt: new Date(), approvedById: user.id, approvedByName: user.name, returnedReason: null } });
+    await this.logRun(user, "payrun.approved", run);
+    await this.alerts.payRun(user, run, "APPROVED");
     return this.get(user, id);
   }
 
   /** Sends an approved run back to draft (Payroll edit), with the reason. */
   async returnToDraft(user: AuthUser, id: string, reason: string): Promise<PayRunDetail> {
-    const run = await this.prisma.payRun.findUnique({ where: { id }, select: { status: true } });
+    const run = await this.prisma.payRun.findUnique({ where: { id }, select: { id: true, periodStart: true, periodEnd: true, status: true, preparedById: true } });
     if (!run) throw notFound("Pay run");
     if (run.status !== "APPROVED") throw bad("status", "Only an approved pay run can go back to draft.", "locked");
     await this.prisma.payRun.update({ where: { id }, data: { status: "DRAFT", approvedAt: null, approvedById: null, approvedByName: null, returnedReason: reason } });
+    await this.logRun(user, "payrun.returned", run, { reason });
+    await this.alerts.payRun(user, run, "RETURNED");
     return this.get(user, id);
   }
 
@@ -539,12 +545,13 @@ export class PayrollService {
     if (run.status === "FINALIZED") throw bad("status", "This pay run is already finalized.", "locked");
     if (run.status !== "APPROVED") throw bad("status", "A pay run must be approved before it is finalized.", "notApproved");
     await this.prisma.payRun.update({ where: { id }, data: { status: "FINALIZED", finalizedAt: new Date() } });
+    await this.logRun(user, "payrun.finalized", { id, ...run }, { payslips: run.payslips.length });
     await this.paystubs.createForRun(id);
     await this.notifications.notify({
       userIds: run.payslips.map((p) => p.employee.userId).filter((v): v is string => Boolean(v)),
       actorId: user.id,
       type: "PAYSLIP_READY",
-      data: { title: `${run.periodStart} – ${run.periodEnd}` },
+      data: { from: run.periodStart, to: run.periodEnd },
       link: "/admin/my-hr?view=pay",
     });
     return this.get(user, id);
@@ -579,17 +586,19 @@ export class PayrollService {
           create: chosen.map((p) => ({ workspaceId: currentWorkspaceId(), employeeId: p.employeeId, jobTitle: p.jobTitle, payType: p.payType, payRate: p.payRate, lines: [], gross: 0, deductions: 0, net: 0 })),
         },
       },
-      select: { id: true },
+      select: { id: true, periodStart: true, periodEnd: true },
     });
+    await this.announce(user, run, "CORRECTION");
     return this.get(user, run.id);
   }
 
   /** Only draft runs can be deleted (MANAGE). */
-  async remove(id: string): Promise<void> {
-    const run = await this.prisma.payRun.findUnique({ where: { id }, select: { status: true } });
+  async remove(user: AuthUser, id: string): Promise<void> {
+    const run = await this.prisma.payRun.findUnique({ where: { id }, select: { id: true, periodStart: true, periodEnd: true, status: true } });
     if (!run) throw notFound("Pay run");
     if (run.status === "FINALIZED") throw bad("status", "A finalized pay run cannot be deleted.", "locked");
     await this.prisma.payRun.delete({ where: { id } });
+    await this.logRun(user, "payrun.removed", run);
   }
 
   /** One line per employee: for the accountant. Earnings, taxes, deductions and employer taxes each get a column. */
@@ -618,9 +627,8 @@ export class PayrollService {
       ...employer.map((label) => amountFor(p, "EMPLOYER", label)),
       p.employerTaxes,
     ]);
-    const csv = [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
     const suffix = run.kind === "CORRECTION" ? `-correction-${run.payDate}` : "";
-    return { fileName: `payroll-${run.periodStart}-to-${run.periodEnd}${suffix}.csv`, csv: `﻿${csv}\r\n` };
+    return { fileName: `payroll-${run.periodStart}-to-${run.periodEnd}${suffix}.csv`, csv: csvFile([header, ...rows]) };
   }
 
   // ---- Payslips ----

@@ -90,8 +90,8 @@ export class PayrollController {
   @Delete("pay-runs/:id")
   @HttpCode(204)
   @RequireAccess("PAYROLL", "MANAGE")
-  remove(@Param("id") id: string): Promise<void> {
-    return this.payroll.remove(id);
+  remove(@CurrentUser() user: AuthUser, @Param("id") id: string): Promise<void> {
+    return this.payroll.remove(user, id);
   }
 
   @Get("pay-runs/:id/export")

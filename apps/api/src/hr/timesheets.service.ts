@@ -29,7 +29,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { currentWorkspaceId } from "../workspace/context";
 import { addDays, fromFirstClockIn, localTime, sortPunches } from "./attendance-rules";
 import { EmployeesService } from "./employees.service";
-import { bad, decimal, EMPLOYEE_SUMMARY_SELECT, toEmployeeSummary } from "./hr-common";
+import { HrAlertsService } from "./hr-alerts.service";
+import { bad, decimal, EMPLOYEE_SUMMARY_SELECT, employeeRef, toEmployeeSummary } from "./hr-common";
 import { HrSettingsService } from "./hr-settings.service";
 import { applyOvertime, breakPolicyFor, dayFigures, datesFrom, periodFor, recentPeriods, totalsOf, weekStartOf, type BreakRule } from "./timesheet-rules";
 
@@ -103,7 +104,12 @@ export class TimesheetsService {
     private readonly prisma: PrismaService,
     private readonly employees: EmployeesService,
     private readonly settings: HrSettingsService,
+    private readonly alerts: HrAlertsService,
   ) {}
+
+  private subject(worker: Worker) {
+    return { ...employeeRef(worker), userId: worker.userId };
+  }
 
   // ---- Break policies ----
 
@@ -181,7 +187,7 @@ export class TimesheetsService {
   // ---- Who sees and decides what ----
 
   /** Null: everyone (Attendance access). Otherwise the person's team; 403 when there is none. */
-  private async scope(user: AuthUser): Promise<string[] | null> {
+  async scope(user: AuthUser): Promise<string[] | null> {
     if (hasAttendance(user, "VIEW")) return null;
     const team = await this.employees.team(user);
     if (team.length === 0) throw new ForbiddenException("You do not have access to this.");
@@ -275,6 +281,50 @@ export class TimesheetsService {
   private async periodOf(worker: Worker, date: string | undefined): Promise<TimesheetPeriod> {
     const { periodAnchor } = await this.settings.get();
     return periodFor(date ?? localTime(new Date(), worker.schedule?.timeZone || (await this.zone())).date, worker.payFrequency, periodAnchor);
+  }
+
+  /** Each employee's days between two dates, worked out now: for the dashboard and the attendance report. */
+  async figures(where: Prisma.EmployeeWhereInput, from: string, to: string) {
+    const workers = await this.prisma.employee.findMany({
+      where: { AND: [where, { startDate: { lte: to }, OR: [{ status: { not: "TERMINATED" } }, { endDate: { gte: from } }] }] },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+      select: EMPLOYEE_SELECT,
+    });
+    const computed = await this.compute(workers, { start: from, end: to, frequency: "MONTHLY" });
+    return workers.map((worker) => ({ employee: this.employeeOf(worker), ...computed.get(worker.id)! }));
+  }
+
+  /** Every timesheet whose period starts between two dates: the approved copy, or the figures so far. */
+  async sheets(where: Prisma.EmployeeWhereInput, from: string, to: string) {
+    const { periodAnchor } = await this.settings.get();
+    const today = localTime(new Date(), await this.zone()).date;
+    const last = to < today ? to : today;
+    const workers = await this.prisma.employee.findMany({
+      where: { AND: [where, { startDate: { lte: last }, OR: [{ status: { not: "TERMINATED" } }, { endDate: { gte: from } }] }] },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+      select: EMPLOYEE_SELECT,
+    });
+    const out: Array<{ employee: ReturnType<TimesheetsService["employeeOf"]>; period: TimesheetPeriod; status: TimesheetSummary["status"]; totals: TimesheetTotals; approvedBy: string | null }> = [];
+    for (const frequency of new Set(workers.map((w) => w.payFrequency))) {
+      let period = periodFor(from, frequency, periodAnchor);
+      if (period.start < from) period = periodFor(addDays(period.end, 1), frequency, periodAnchor);
+      for (; period.start <= last; period = periodFor(addDays(period.end, 1), frequency, periodAnchor)) {
+        const there = workers.filter((w) => w.payFrequency === frequency && w.startDate <= period.end && (!w.endDate || w.endDate >= period.start));
+        const stored = await this.rowsFor(there.map((w) => w.id), period.start);
+        const live = await this.compute(there.filter((w) => stored.get(w.id)?.status !== "APPROVED"), period);
+        for (const worker of there) {
+          const row = stored.get(worker.id);
+          out.push({
+            employee: this.employeeOf(worker),
+            period,
+            status: row?.status ?? "OPEN",
+            totals: live.get(worker.id)?.totals ?? timesheetTotalsSchema.parse(row!.totals),
+            approvedBy: row?.approvedByName ?? null,
+          });
+        }
+      }
+    }
+    return out.sort((a, b) => a.period.start.localeCompare(b.period.start) || a.employee.name.localeCompare(b.employee.name));
   }
 
   /** One employee's timesheet: the approved copy, or worked out now. */
@@ -394,6 +444,7 @@ export class TimesheetsService {
       create: { workspaceId: currentWorkspaceId(), employeeId: worker.id, periodStart: period.start, periodEnd: period.end, status: "SUBMITTED", submittedAt: new Date() },
       update: { status: "SUBMITTED", submittedAt: new Date() },
     });
+    await this.alerts.timesheetSent(user, this.subject(worker), period.start, period.end);
     return this.build(user, worker, period, false);
   }
 
@@ -426,6 +477,7 @@ export class TimesheetsService {
         data: { workspaceId: currentWorkspaceId(), employeeId: worker.id, actorId: user.id, actorName: user.name, action: "timesheet.approved", details: { periodStart: period.start, periodEnd: period.end, totals } as unknown as Prisma.InputJsonValue },
       });
     });
+    await this.alerts.timesheetDecided(user, this.subject(worker), period.start, period.end, "APPROVED");
     return this.build(user, worker, period, true);
   }
 
@@ -445,6 +497,7 @@ export class TimesheetsService {
     await this.prisma.hrAuditLog.create({
       data: { workspaceId: currentWorkspaceId(), employeeId, actorId: user.id, actorName: user.name, action: "timesheet.reopened", details: { periodStart: period.start, reason } },
     });
+    await this.alerts.timesheetDecided(user, this.subject(worker), period.start, period.end, "REOPENED");
     return this.build(user, worker, period, (await this.approver(user))(worker));
   }
 

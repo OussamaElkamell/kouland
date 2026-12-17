@@ -2,43 +2,54 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { BoardStatus, HrDashboard } from "@kouland/contracts";
+import type { BoardStatus, HrDashboard, PayRunSummary } from "@kouland/contracts";
 import { Bars, CheckRow, DashCard, Donut, KpiCard, Ring, RingFigures, Trend } from "@/admin/charts";
 import { HrTabs } from "@/admin/hr/hr-ui";
+import { monthRange, RangeFilter } from "@/admin/hr/range-filter";
+import { useHours, usePeriodLabel } from "@/admin/hr/timesheet-ui";
 import { useLineName } from "@/admin/hr/payroll-ui";
-import { useFormat, useLoad } from "@/admin/hooks";
+import { useFormat, useLoad, useUrlState } from "@/admin/hooks";
 import { Badge, ErrorNotice, LoadingRows, PageHeader, rowLink } from "@/admin/ui";
 import { api } from "@/lib/api";
 
 /**
- * HR at a glance: headcount, pay of the last pay run (Payroll access), today's attendance (Attendance access), time
- * off, and what is waiting for someone.
+ * HR at a glance, for everyone or a department or employee: headcount, pay (Payroll access), attendance now and over
+ * the chosen dates (Attendance access), time off, and what is waiting for someone.
  */
 export default function HrOverviewPage() {
   const t = useTranslations("hrDashboard");
   const th = useTranslations("hr");
-  const dashboard = useLoad(() => api.hr.dashboard(), []);
+  const [url, setUrl] = useUrlState({ ...monthRange(), departmentId: "", employeeId: "" });
+  const dashboard = useLoad(() => api.hr.dashboard(url), [url.from, url.to, url.departmentId, url.employeeId]);
   const d = dashboard.data;
   return (
     <>
       <PageHeader title={th("title")} subtitle={t("subtitle")} />
       <HrTabs active="overview" />
+      {d && <RangeFilter value={url} onChange={setUrl} periods={d.periods} departments={d.departments} employees={d.employees} />}
       {dashboard.error ? (
-        <ErrorNotice message={dashboard.error.message} onRetry={dashboard.reload} />
+        <ErrorNotice message={dashboard.error.status === 400 ? t("tooLong") : dashboard.error.message} onRetry={dashboard.error.status === 400 ? undefined : dashboard.reload} />
       ) : !d ? (
         <div className="card">
           <LoadingRows rows={6} />
         </div>
       ) : (
-        <Overview d={d} />
+        <div className={dashboard.loading ? "opacity-60 transition-opacity" : undefined} aria-busy={dashboard.loading}>
+          <Overview d={d} filters={url} />
+        </div>
       )}
     </>
   );
 }
 
-function Overview({ d }: { d: HrDashboard }) {
+const RUN_TONE: Record<PayRunSummary["status"], "success" | "info" | "warning"> = { FINALIZED: "success", APPROVED: "info", DRAFT: "warning" };
+
+function Overview({ d, filters }: { d: HrDashboard; filters: { from: string; to: string; departmentId: string; employeeId: string } }) {
   const t = useTranslations("hrDashboard");
+  const th = useTranslations("hr");
   const lineName = useLineName();
+  const periodLabel = usePeriodLabel();
+  const today = monthRange().to;
   const format = useFormat();
   const pay = d.payroll;
   const latest = pay?.latest ?? null;
@@ -113,11 +124,12 @@ function Overview({ d }: { d: HrDashboard }) {
               <CheckRow
                 icon="money"
                 href={pay.draft ? `/admin/hr/payroll/${pay.draft.id}` : "/admin/hr/payroll"}
-                label={pay.draft ? t("draftRun", { start: format.date(pay.draft.periodStart), end: format.date(pay.draft.periodEnd) }) : t("payRuns")}
-                sub={pay.draft ? t("payDate", { date: format.date(pay.draft.payDate) }) : t("noDraft")}
-                badge={pay.draft ? <Badge tone="warning">{t("toFinalize")}</Badge> : <Badge tone="success">{t("upToDate")}</Badge>}
+                label={t("toApprove")}
+                sub={pay.draft ? t("draftRun", { start: format.date(pay.draft.periodStart), end: format.date(pay.draft.periodEnd) }) : t("noDraft")}
+                badge={<CountBadge count={pay.toApprove} />}
               />
             )}
+            {pay && pay.toFinalize > 0 && <CheckRow icon="check" href="/admin/hr/payroll" label={t("toFinalize")} sub={t("toFinalizeSub")} badge={<CountBadge count={pay.toFinalize} />} />}
             {d.headcount.suspended > 0 && <CheckRow icon="lock" href="/admin/hr" label={t("suspended")} sub={t("suspendedSub")} badge={<Badge tone="warning">{d.headcount.suspended}</Badge>} />}
           </div>
         </DashCard>
@@ -125,13 +137,25 @@ function Overview({ d }: { d: HrDashboard }) {
         {a ? (
           <DashCard title={t("attendanceToday")} href="/admin/hr/attendance" link={t("live")}>
             <Ring done={a.present} total={a.expected} label={t("clockedIn")}>
-              <RingFigures
-                items={[
-                  { label: t("working"), value: count("WORKING") },
-                  { label: t("onBreak"), value: count("MEAL") + count("BREAK") },
-                  { label: t("lateOrAbsent"), value: count("LATE") + count("ABSENT") },
-                ]}
-              />
+              <dl className="mt-5 grid w-full grid-cols-2 gap-x-6 text-sm">
+                {(
+                  [
+                    ["working", count("WORKING")],
+                    ["notClockedIn", a.expected - a.present],
+                    ["onMeal", count("MEAL")],
+                    ["late", count("LATE")],
+                    ["onBreak", count("BREAK")],
+                    ["absent", count("ABSENT")],
+                    ["finished", count("FINISHED")],
+                    ["onLeave", count("ON_LEAVE")],
+                  ] as const
+                ).map(([key, value]) => (
+                  <div key={key} className="flex items-baseline justify-between gap-2 border-b py-1.5 [&:nth-last-child(-n+2)]:border-0">
+                    <dt className="truncate text-text-muted">{t(key)}</dt>
+                    <dd className={`font-bold tabular-nums ${value > 0 && (key === "late" || key === "absent") ? "text-error" : ""}`}>{value}</dd>
+                  </div>
+                ))}
+              </dl>
             </Ring>
           </DashCard>
         ) : pay?.draft ? (
@@ -147,6 +171,38 @@ function Overview({ d }: { d: HrDashboard }) {
           </DashCard>
         ) : null}
       </div>
+
+      {d.hours && <Hours d={d} hours={d.hours} filters={filters} />}
+
+      {pay && (
+        <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
+          <DashCard title={t("monthlyPayroll")} href="/admin/hr/reports?kind=payroll" link={t("report")}>
+            <Bars
+              bars={pay.monthly.map((m) => ({ label: format.month(`${m.month}-15`), value: m.gross + m.employerTaxes }))}
+              format={(v) => format.compactMoney(v, pay.currency)}
+              emptyText={t("noRuns")}
+            />
+            <p className="mt-3 text-xs text-text-muted">{t("monthlyPayrollHint", { total: money(pay.monthly.reduce((s, m) => s + m.gross + m.employerTaxes, 0)) })}</p>
+          </DashCard>
+          <DashCard title={t("upcomingPayroll")} href="/admin/hr/payroll" link={t("allRuns")}>
+            {pay.upcoming.length === 0 ? (
+              <p className="py-6 text-center text-sm text-text-muted">{t("noEmployees")}</p>
+            ) : (
+              <ul className="flex flex-col divide-y">
+                {pay.upcoming.map((p) => (
+                  <li key={p.frequency} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                    <span>
+                      <span className="block font-semibold">{periodLabel(p)}</span>
+                      <span className="block text-xs text-text-muted">{th(`payFrequency.${p.frequency}`)}</span>
+                    </span>
+                    <Badge tone={p.end < today ? "warning" : "neutral"}>{p.end < today ? t("readyToPrepare") : t("endsOn", { date: format.date(p.end) })}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DashCard>
+        </div>
+      )}
 
       <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
         {pay ? (
@@ -175,7 +231,7 @@ function Overview({ d }: { d: HrDashboard }) {
                         <td className="whitespace-nowrap px-3 py-3 text-right">{money(run.totalGross)}</td>
                         <td className="whitespace-nowrap px-3 py-3 text-right">{money(run.totalNet)}</td>
                         <td className="px-5 py-3">
-                          <Badge tone={run.status === "FINALIZED" ? "success" : "warning"}>{t(`runStatus.${run.status}`)}</Badge>
+                          <Badge tone={RUN_TONE[run.status]}>{t(`runStatus.${run.status}`)}</Badge>
                         </td>
                       </tr>
                     ))}
@@ -216,6 +272,79 @@ function Overview({ d }: { d: HrDashboard }) {
           </DashCard>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Hours worked and what needs a look, over the chosen dates. */
+function Hours({ d, hours, filters }: { d: HrDashboard; hours: NonNullable<HrDashboard["hours"]>; filters: Record<string, string> }) {
+  const t = useTranslations("hrDashboard");
+  const format = useFormat();
+  const duration = useHours();
+  const dates = `${format.date(d.from)} – ${format.date(d.to)}`;
+  const report = `/admin/hr/reports?${new URLSearchParams({ kind: "attendance", ...Object.fromEntries(Object.entries({ ...filters, from: d.from, to: d.to }).filter(([, v]) => v)) })}`;
+  const figures = [
+    ["worked", duration(hours.workedMinutes, "0 h")],
+    ["overtime", duration(hours.overtimeMinutes, "0 h")],
+    ["daysWorked", hours.daysWorked],
+    ["lateDays", hours.lateDays],
+    ["absentDays", hours.absentDays],
+    ["leaveDays", hours.leaveDays],
+    ["missingClockOuts", hours.missingPunches],
+    ["outside", hours.outside],
+  ] as const;
+  return (
+    <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
+      <DashCard title={t("hoursTitle")} href={report} link={t("report")}>
+        <p className="-mt-3 mb-3 text-xs text-text-muted">{dates}</p>
+        <dl className="grid grid-cols-2 gap-x-6 text-sm">
+          {figures.map(([key, value]) => (
+            <div key={key} className="flex items-baseline justify-between gap-2 border-b py-2">
+              <dt className="text-text-muted">{t(key)}</dt>
+              <dd className="whitespace-nowrap font-bold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {hours.overtimeBy.length > 0 && (
+          <div className="mt-4 text-sm">
+            <p className="mb-1 text-xs font-semibold text-text-muted">{t("mostOvertime")}</p>
+            {hours.overtimeBy.map((o) => (
+              <p key={o.employee.id} className="flex justify-between gap-3 py-1">
+                <Link href={`/admin/hr/employees/${o.employee.id}`} className="truncate hover:text-brand-text">
+                  {o.employee.name}
+                </Link>
+                <span className="whitespace-nowrap font-semibold tabular-nums">{duration(o.minutes)}</span>
+              </p>
+            ))}
+          </div>
+        )}
+      </DashCard>
+      <DashCard title={t("exceptions", { count: hours.exceptionCount })} href={report} link={t("report")}>
+        <p className="-mt-3 mb-3 text-xs text-text-muted">{dates}</p>
+        {hours.exceptions.length === 0 ? (
+          <p className="py-6 text-center text-sm text-text-muted">{t("noExceptions")}</p>
+        ) : (
+          <ul className="flex flex-col divide-y">
+            {hours.exceptions.map((e) => (
+              <li key={`${e.employee.id}${e.date}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                <span>
+                  <Link href={`/admin/hr/employees/${e.employee.id}`} className="font-semibold hover:text-brand-text">
+                    {e.employee.name}
+                  </Link>
+                  <span className="block text-xs tabular-nums text-text-muted">{format.date(e.date)}</span>
+                </span>
+                <span className="flex flex-wrap justify-end gap-1">
+                  {e.flags.map((flag) => (
+                    <Badge key={flag} tone={flag === "ABSENT" || flag === "MISSING_PUNCH" ? "error" : "warning"}>
+                      {t(`flag.${flag}`)}
+                    </Badge>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DashCard>
     </div>
   );
 }

@@ -43,5 +43,6 @@ pnpm dev
 - [DEPLOY.md](DEPLOY.md): hosting, variables, outside services
 - [docs/RELEASE.md](docs/RELEASE.md): production release checklist
 - [docs/HANDOVER.md](docs/HANDOVER.md): running the CRM day to day
+- [docs/hr](docs/hr): HR and payroll guides for administrators, employees and developers
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md): acceptance criteria and how each is checked
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design decisions

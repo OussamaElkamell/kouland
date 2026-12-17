@@ -272,6 +272,7 @@ model Workspace {
   paystubs         Paystub[]
   reimbursements   ReimbursementRequest[]
   announcements    Announcement[]
+  hrAlertsSent     HrAlertSent[]
 
   @@map("workspaces")
 }
@@ -879,6 +880,16 @@ enum NotificationType {
   REIMBURSEMENT_REQUEST
   REIMBURSEMENT_DECIDED
   ANNOUNCEMENT
+  CLOCK_EVENT
+  LATE_ARRIVAL
+  MISSED_CLOCK_OUT
+  LOCATION_FLAG
+  BREAK_OVERDUE
+  CORRECTION_REQUEST
+  CORRECTION_DECIDED
+  TIMESHEET_SUBMITTED
+  TIMESHEET_DECIDED
+  PAYROLL_STATUS
   PAYMENT_RECEIVED
 }
 
@@ -1243,6 +1254,11 @@ model Employee {
   emergencyName     String?
   emergencyPhone    String?
   emergencyRelation String?
+  /// The attendance privacy notice they accepted (its version) and when.
+  privacyVersion    Int?
+  privacyAcceptedAt DateTime?
+  /// When they turned text messages on themselves; null: no HR texts.
+  smsAlertsAt       DateTime?
   /// HR's own notes, never shown to the employee.
   notes             String?
   createdAt         DateTime               @default(now())
@@ -1459,6 +1475,19 @@ model AttendanceEvent {
 }
 
 /// The live photo taken with a punch. Kept apart so lists never load it.
+/// A timed HR alert already sent (late, missing clock-out, break due), so each is sent once even with several API
+/// instances. Rows older than two months are deleted.
+model HrAlertSent {
+  workspaceId String
+  /// e.g. "late:<employeeId>:2026-12-18".
+  key         String
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, key])
+  @@map("hr_alerts_sent")
+}
+
 model AttendancePhoto {
   eventId  String          @id
   mimeType String
