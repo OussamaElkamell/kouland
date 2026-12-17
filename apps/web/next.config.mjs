@@ -15,6 +15,17 @@ const nextConfig = {
   async rewrites() {
     return apiProxyTarget ? [{ source: "/backend/:path*", destination: `${apiProxyTarget}/:path*` }] : [];
   },
+  /** On the CRM's own address (crm.…), everything that is not the CRM opens it; the website stays on the main address. */
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!admin|backend|_next|_vercel|.*\\..*).*)",
+        has: [{ type: "host", value: "crm\\..+" }],
+        destination: "/admin",
+        permanent: false,
+      },
+    ];
+  },
   reactStrictMode: true,
   poweredByHeader: false,
   /**

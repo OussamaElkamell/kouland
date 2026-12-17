@@ -12,6 +12,8 @@ import { phoneProvider } from "../provider";
  *   FREEPBX_ARI_USERNAME  an ARI user (FreePBX → Settings → Asterisk REST Interface Users)
  *   FREEPBX_ARI_PASSWORD
  *   FREEPBX_ARI_APP       the Stasis app name used in the dialplan (default kouland-crm)
+ *   FREEPBX_ACCESS_CLIENT_ID, FREEPBX_ACCESS_CLIENT_SECRET
+ *                         a Cloudflare Access service token, when the PBX is behind a Cloudflare Tunnel (optional)
  *   FREEPBX_TRUNK_DIAL    how to call an outside number, {number} replaced, e.g. PJSIP/{number}@twilio
  *   FREEPBX_EXTENSION_DIAL how to ring an account's extension (default PJSIP/{extension})
  *   FREEPBX_WSS_URL       the browser phone's address, e.g. wss://pbx.example.com:8089/ws
@@ -26,6 +28,8 @@ export interface FreePbxConfig {
   extensionDial: string;
   wssUrl: string | null;
   sipDomain: string | null;
+  /** Headers that let the API through Cloudflare Access (none when the PBX is reached directly). */
+  accessHeaders: Record<string, string>;
 }
 
 export function freepbxConfig(): FreePbxConfig | null {
@@ -35,6 +39,8 @@ export function freepbxConfig(): FreePbxConfig | null {
   const password = process.env.FREEPBX_ARI_PASSWORD?.trim();
   const trunkDial = process.env.FREEPBX_TRUNK_DIAL?.trim();
   if (!baseUrl || !username || !password || !trunkDial) return null;
+  const accessId = process.env.FREEPBX_ACCESS_CLIENT_ID?.trim();
+  const accessSecret = process.env.FREEPBX_ACCESS_CLIENT_SECRET?.trim();
   return {
     baseUrl,
     username,
@@ -44,6 +50,7 @@ export function freepbxConfig(): FreePbxConfig | null {
     extensionDial: process.env.FREEPBX_EXTENSION_DIAL?.trim() || "PJSIP/{extension}",
     wssUrl: process.env.FREEPBX_WSS_URL?.trim() || null,
     sipDomain: process.env.FREEPBX_SIP_DOMAIN?.trim() || null,
+    accessHeaders: accessId && accessSecret ? { "CF-Access-Client-Id": accessId, "CF-Access-Client-Secret": accessSecret } : {},
   };
 }
 
@@ -147,7 +154,9 @@ export class AriClient extends EventEmitter {
     url.searchParams.set("app", this.config.app);
     url.searchParams.set("api_key", `${this.config.username}:${this.config.password}`);
     url.searchParams.set("subscribeAll", "false");
-    const socket = new WebSocket(url);
+    // Node's WebSocket takes request headers as an option, which the browser type does not know.
+    const options = { headers: this.config.accessHeaders } as unknown as string[];
+    const socket = new WebSocket(url, options);
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.connected = true;
@@ -189,7 +198,7 @@ export class AriClient extends EventEmitter {
     try {
       response = await fetch(url, {
         method,
-        headers: { Authorization: this.auth, ...(body ? { "Content-Type": "application/json" } : {}) },
+        headers: { ...this.config.accessHeaders, Authorization: this.auth, ...(body ? { "Content-Type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch (error) {
@@ -305,7 +314,7 @@ export class AriClient extends EventEmitter {
 
   /** A stored recording's audio (WAV), streamed to someone who can see the call. */
   async recordingFile(name: string): Promise<Response> {
-    const response = await fetch(`${this.config.baseUrl}/ari/recordings/stored/${encodeURIComponent(name)}/file`, { headers: { Authorization: this.auth } }).catch(
+    const response = await fetch(`${this.config.baseUrl}/ari/recordings/stored/${encodeURIComponent(name)}/file`, { headers: { ...this.config.accessHeaders, Authorization: this.auth } }).catch(
       (error: unknown) => {
         throw new BadGatewayException(`Could not reach the FreePBX server (${error instanceof Error ? error.message : String(error)}).`);
       },

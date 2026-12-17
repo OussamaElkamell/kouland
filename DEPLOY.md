@@ -284,7 +284,10 @@ Twilio (`SMS_PROVIDER=twilio`, the default; keep each number's **A message comes
 
 1. **ARI user.** FreePBX → Settings → **Asterisk REST Interface Users**: add a user. Put Asterisk's HTTPS address
    (`https://pbx.example.com:8089`), the user and its password in `FREEPBX_ARI_URL`, `FREEPBX_ARI_USERNAME` and
-   `FREEPBX_ARI_PASSWORD`. The API must reach that port: allow the API's address in the PBX firewall.
+   `FREEPBX_ARI_PASSWORD`. The API must reach that port: allow the API's address in the PBX firewall. For a PBX on a
+   private network, use a Cloudflare Tunnel on the PBX pointing to `http://127.0.0.1:8088`, protect its address with
+   Cloudflare Access (a policy with the action **Service Auth** and one service token), and set `FREEPBX_ARI_URL` to it
+   and the token in `FREEPBX_ACCESS_CLIENT_ID` and `FREEPBX_ACCESS_CLIENT_SECRET`. A tunnel does not carry call audio.
 2. **Trunk.** Connections → Trunks: the Twilio SIP trunk. Set `FREEPBX_TRUNK_DIAL` to how Asterisk calls a number
    through it, e.g. `PJSIP/{number}@twilio` (the trunk's name in FreePBX). Twilio only lets the trunk show its own
    numbers, so phones rung outside the PBX show the business number called.
@@ -340,6 +343,13 @@ methods, for a payment made in Square Payroll).
 | `NEXT_PUBLIC_SITE_URL` | `https://kouland.com` |
 
 These are written into the site when it is built: after changing one, redeploy (rebuild), a restart is not enough.
+
+### The CRM on its own address (`crm.…`)
+
+Add `crm.kouland.com` as a second custom domain of the web service, with the DNS record the host shows. Any page
+opened on an address starting with `crm.` goes to the CRM (`/admin`). Set `APP_URL=https://crm.kouland.com` on the API
+so emails link there. The browser must reach the API on the same site: either `/backend` forwarding or
+`api.kouland.com` with `https://crm.kouland.com` added to `CORS_ORIGINS`.
 
 ## After deploying
 
