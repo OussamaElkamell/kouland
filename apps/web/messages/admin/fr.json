@@ -91,7 +91,7 @@
     "dashboard": "Tableau de bord",
     "tickets": "Tickets",
     "agenda": "Tâches et rendez-vous",
-    "departments": "Services",
+    "departments": "Départements",
     "phone": "Téléphone",
     "phoneSettings": "Téléphone",
     "emails": "E-mails",
@@ -540,7 +540,7 @@
     "searchPlaceholder": "Rechercher par numéro, objet ou client",
     "anyStatus": "Tous les statuts",
     "anyPriority": "Toutes les priorités",
-    "anyDepartment": "Tous les services",
+    "anyDepartment": "Tous les départements",
     "noneForCustomer": "Aucun ticket pour l'instant.",
     "empty": "Aucun ticket ici",
     "emptyBody": "Les tickets créés par l'équipe ou envoyés depuis le site apparaissent ici.",
@@ -570,8 +570,8 @@
       "platform": "Service concerné",
       "noPlatform": "Aucune plateforme",
       "priority": "Priorité",
-      "department": "Service",
-      "noDepartment": "Aucun service",
+      "department": "Département",
+      "noDepartment": "Aucun département",
       "assignee": "Attribué à",
       "status": "Statut"
     },
@@ -579,7 +579,7 @@
       "STATUS": "Statut passé à : {to}",
       "PRIORITY": "Priorité passée à : {to}",
       "DEPARTMENT": "Transmis à : {to}",
-      "DEPARTMENT_NONE": "Service retiré",
+      "DEPARTMENT_NONE": "Département retiré",
       "ASSIGNED": "Attribué à {to}",
       "UNASSIGNED": "N'est plus attribué"
     }
@@ -668,11 +668,11 @@
     "PAYMENT_RECEIVED": "{who} a payé {amount} ({number})"
   },
   "departments": {
-    "title": "Services",
+    "title": "Départements",
     "subtitle": "Les équipes auxquelles les tickets sont attribués.",
-    "adminOnly": "Seuls les administrateurs peuvent modifier les services.",
-    "add": "Ajouter un service",
-    "edit": "Modifier le service",
+    "adminOnly": "Seuls les administrateurs peuvent modifier les départements.",
+    "add": "Ajouter un département",
+    "edit": "Modifier le département",
     "inactive": "Désactivé",
     "openTickets": "{count, plural, =0 {Aucun ticket ouvert} one {# ticket ouvert} other {# tickets ouverts}}",
     "deactivate": "Désactiver",
@@ -681,8 +681,8 @@
     "description": "Description",
     "sortOrder": "Ordre",
     "active": "Actif",
-    "head": "Responsable du service",
-    "headHint": "Voit les employés du service dans Mes RH et décide de leurs congés.",
+    "head": "Responsable du département",
+    "headHint": "Voit les employés du département dans Mes RH et décide de leurs congés.",
     "noHead": "Aucun responsable",
     "headValue": "Responsable : {name}"
   },
@@ -957,7 +957,7 @@
         "placeholder": "custom/recorded"
       },
       "menu": {
-        "label": "Menu des services",
+        "label": "Menu des départements",
         "hint": "L'accueil et chaque choix du menu téléphonique (« Pour les ventes, tapez 1… »). Aucun : le menu est passé.",
         "placeholder": "custom/main-menu"
       },
@@ -1652,7 +1652,7 @@
     "historyField": {
       "legalName": "Nom légal",
       "jobTitle": "Poste",
-      "department": "Service",
+      "department": "Département",
       "manager": "Responsable",
       "employmentType": "Type de contrat",
       "workArrangement": "Mode de travail",
@@ -2039,7 +2039,7 @@
         "body": "Ajoutez les sites et applications de cette entreprise, pour classer clients, tickets et formulaires du site par plateforme."
       },
       "departments": {
-        "title": "Services",
+        "title": "Départements",
         "body": "Les équipes qui reçoivent les tickets et les appels, par ex. Support ou Facturation."
       },
       "team": {
@@ -2271,9 +2271,9 @@
     "grossPay": "Brut",
     "noEarnings": "Aucun gain saisi dans cette paie.",
     "otherCurrencies": "Totaux en {currency} seulement. Les bulletins dans d’autres devises ne sont pas comptés.",
-    "byDepartment": "Employés par service",
+    "byDepartment": "Employés par département",
     "allEmployees": "Tous les employés",
-    "noDepartment": "Sans service",
+    "noDepartment": "Sans département",
     "other": "Autre",
     "noEmployees": "Aucun employé.",
     "toCheck": "À vérifier",
@@ -2886,7 +2886,7 @@
   },
   "hrAlerts": {
     "title": "Notifications",
-    "hint": "Choisissez comment chaque notification RH est envoyée : dans le CRM, par e-mail ou par SMS. Les « responsables » sont le manager et le chef de service, ou les personnes qui gèrent la présence s’il n’y en a pas.",
+    "hint": "Choisissez comment chaque notification RH est envoyée : dans le CRM, par e-mail ou par SMS. Les « responsables » sont le manager et le chef de département, ou les personnes qui gèrent la présence s’il n’y en a pas.",
     "notification": "Notification",
     "channel": {
       "app": "CRM",
@@ -2957,7 +2957,7 @@
     "accept": "J’ai lu",
     "what": "Chaque fois que vous pointez votre arrivée, une pause ou votre départ, le CRM enregistre l’heure, une photo prise à ce moment, votre appareil et adresse internet, et votre position si vous l’autorisez.",
     "why": "Cela montre que le pointage est bien le vôtre et où il a été fait, pour que vos heures et votre paie soient justes. Votre position n’est lue qu’à ce moment, jamais entre deux pointages.",
-    "who": "Vous voyez vos propres données dans Mes RH. Votre manager, votre chef de service et les personnes chargées de la présence et des RH les voient aussi.",
+    "who": "Vous voyez vos propres données dans Mes RH. Votre manager, votre chef de département et les personnes chargées de la présence et des RH les voient aussi.",
     "keepDays": "Les photos sont supprimées après {days} jours. Les heures sont conservées avec vos feuilles de temps.",
     "keep": "Les photos et les heures sont conservées avec votre dossier.",
     "faces": "La photo n’est regardée que par des personnes. Le CRM n’utilise pas de reconnaissance faciale.",

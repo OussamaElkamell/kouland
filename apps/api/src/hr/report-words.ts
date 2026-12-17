@@ -40,7 +40,7 @@ export const REPORT_WORDS: Record<CrmLocale, Words> = {
   fr: {
     titles: { attendance: "Rapport de présence", timesheets: "Rapport des feuilles de temps", payroll: "Rapport de paie" },
     columns: {
-      employee: "Employé", number: "Numéro", department: "Service", date: "Date", schedule: "Horaire", firstIn: "Arrivée", lastOut: "Départ", worked: "Travail (h)", regular: "Normales (h)",
+      employee: "Employé", number: "Numéro", department: "Département", date: "Date", schedule: "Horaire", firstIn: "Arrivée", lastOut: "Départ", worked: "Travail (h)", regular: "Normales (h)",
       overtime: "Suppl. (h)", double: "Doubles (h)", meal: "Repas (min)", breaks: "Pauses (min)", late: "Retard (min)", early: "Départ avancé (min)", notes: "Remarques", periodStart: "Du", periodEnd: "Au",
       status: "Statut", leavePaid: "Congés payés (h)", leaveUnpaid: "Congés non payés (h)", daysWorked: "Jours travaillés", lateDays: "Jours en retard", absentDays: "Absences", approvedBy: "Approuvée par",
       payDate: "Date de paie", runKind: "Type", hours: "Heures", gross: "Brut", taxes: "Impôts", deductions: "Retenues", net: "Net", employer: "Charges employeur", currency: "Devise",
