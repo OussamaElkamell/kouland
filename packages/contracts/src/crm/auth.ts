@@ -17,8 +17,10 @@ export type UserRole = z.infer<typeof userRoleSchema>;
  * (VIEW sees them, EDIT changes pay and prepares pay runs, MANAGE also approves and finalizes pay runs). ATTENDANCE:
  * the time clock (VIEW sees everyone's punches and photos, EDIT also decides and records corrections and sets work
  * locations, MANAGE also deletes locations); managers and department heads see and decide for their team without it.
+ * GITHUB: the organizations connected through the GitHub App (VIEW sees repositories, EDIT also sends tickets and
+ * invites collaborators, MANAGE also creates repositories, links them to platforms and removes people).
  */
-export const PERMISSION_AREAS = ["CUSTOMERS", "SALES", "TICKETS", "TASKS", "EMAILS", "RECRUITMENT", "HR", "ATTENDANCE", "PAYROLL", "PHONE", "PAYMENTS"] as const;
+export const PERMISSION_AREAS = ["CUSTOMERS", "SALES", "TICKETS", "TASKS", "EMAILS", "RECRUITMENT", "HR", "ATTENDANCE", "PAYROLL", "PHONE", "PAYMENTS", "GITHUB"] as const;
 export const permissionAreaSchema = z.enum(PERMISSION_AREAS);
 export type PermissionArea = z.infer<typeof permissionAreaSchema>;
 
@@ -48,11 +50,12 @@ export const accessMapSchema = z.object({
   PAYROLL: accessLevelSchema.nullable().default(null),
   PHONE: accessLevelSchema.nullable().default(null),
   PAYMENTS: accessLevelSchema.nullable().default(null),
+  GITHUB: accessLevelSchema.nullable().default(null),
 });
 export type AccessMap = z.output<typeof accessMapSchema>;
 
 /** An access map with no area granted. */
-export const noAccess = (): AccessMap => ({ CUSTOMERS: null, SALES: null, TICKETS: null, TASKS: null, EMAILS: null, RECRUITMENT: null, HR: null, ATTENDANCE: null, PAYROLL: null, PHONE: null, PAYMENTS: null });
+export const noAccess = (): AccessMap => ({ CUSTOMERS: null, SALES: null, TICKETS: null, TASKS: null, EMAILS: null, RECRUITMENT: null, HR: null, ATTENDANCE: null, PAYROLL: null, PHONE: null, PAYMENTS: null, GITHUB: null });
 
 export const PASSWORD_MIN = 10;
 export const passwordSchema = z

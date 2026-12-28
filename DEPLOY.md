@@ -335,6 +335,49 @@ webhook subscription); sandbox links only take Square's test cards.
 Square cannot send money to a person, so payments to employees are always recorded by hand ("Square" is one of the
 methods, for a payment made in Square Payroll).
 
+## GitHub
+
+**GitHub** in the menu needs the **GitHub** access (Settings → Accounts; administrators always have it): View sees
+the repositories, View, edit and delete also creates repositories and links them to platforms. Administrators connect
+organizations in **Settings → GitHub**. The CRM works through Kouland's own GitHub App, never personal tokens.
+
+**Set up GitHub (once).** Needs `INTEGRATIONS_KEY` on the API server: the App's key is stored encrypted with it.
+
+1. In the CRM, **Settings → GitHub → Set up GitHub**. Choose who owns the App: an organization (recommended; you must
+   be one of its owners) or your own GitHub account. GitHub opens with the App filled in: name, addresses,
+   permissions, events, and installable on any account. Change the name if GitHub says it is taken, then
+   **Create GitHub App**. You come back to the CRM and GitHub is set up. Finish within an hour.
+2. **Add organization**, as many times as needed: GitHub asks which account and which repositories the App may use,
+   then brings you back and the organization is added. If an owner of the organization must approve first, use
+   **Check again on GitHub** once they have.
+
+The App is shared by every workspace of the CRM; each workspace connects its own organizations. **Disconnect the App**
+(Settings → GitHub) forgets it, only when no other workspace still uses it; delete the App on GitHub too if it is no
+longer needed. If `INTEGRATIONS_KEY` changes, the stored key can no longer be read: set GitHub up again.
+
+GitHub only sends its events to a public https address. When the App is created from a computer without one
+(`PUBLIC_API_URL` on localhost), it has no webhook: use **Check again on GitHub** to pick up changes.
+
+**Or by hand**, with the server's variables (they win over an App set up in the CRM):
+
+1. On GitHub, open the organization that will own the App → **Settings → Developer settings → GitHub Apps → New GitHub
+   App**. Name it (its name in the address, e.g. `kouland-crm`, goes into `GITHUB_APP_SLUG`).
+   - **Homepage URL**: the CRM's address.
+   - **Setup URL**: `<PUBLIC_API_URL>/api/github/installed`, and tick **Redirect on update**.
+   - **Webhook**: active, URL `<PUBLIC_API_URL>/api/webhooks/github`, and a long random **secret**, also put in
+     `GITHUB_WEBHOOK_SECRET`. Both addresses are shown in Settings → GitHub.
+   - **Repository permissions**: Administration read and write, Issues read and write, Pull requests read-only,
+     Metadata read-only. **Organization permissions**: Members read and write, Administration read-only.
+   - **Subscribe to events**: Issues, Pull request, Member, Organization.
+   - **Where can this GitHub App be installed?**: Any account.
+2. Create it. On its page, copy the **App ID** into `GITHUB_APP_ID`, then **Generate a private key**: open the `.pem`
+   file and paste it into `GITHUB_APP_PRIVATE_KEY` (Railway keeps line breaks; elsewhere write them as `\n`).
+   Redeploy the API, then **Add organization** as above.
+
+GitHub creates organizations only on its own site (**Create organization** opens it); then add it as above. Removing
+an organization in the CRM does not uninstall the App: do that on GitHub (**Access on GitHub**). Every action, and
+GitHub's own changes (suspended, uninstalled), are listed in Settings → GitHub → Record.
+
 ## Website variables (`kouland.com`), set **before** the build
 
 | Variable | Value |

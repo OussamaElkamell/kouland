@@ -58,6 +58,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
     ...(can("EMAILS", "VIEW") ? [{ href: "/admin/emails", label: t("emails"), icon: "mail" as const }] : []),
     ...(can("PHONE", "VIEW") ? [{ href: "/admin/phone", label: t("phone"), icon: "phone" as const }] : []),
     ...(can("PAYMENTS", "VIEW") ? [{ href: "/admin/payments", label: t("payments"), icon: "money" as const }] : []),
+    ...(can("GITHUB", "VIEW") ? [{ href: "/admin/github", label: t("github"), icon: "code" as const }] : []),
   ];
   const settings: NavItem[] = isAdmin
     ? [
@@ -67,6 +68,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
         { href: "/admin/settings/departments", label: t("departments"), icon: "briefcase" },
         { href: "/admin/settings/emails", label: t("emailSettings"), icon: "mail" },
         { href: "/admin/settings/phone", label: t("phoneSettings"), icon: "phone" },
+        { href: "/admin/settings/github", label: t("githubSettings"), icon: "code" },
         { href: "/admin/settings/users", label: t("users"), icon: "lock" },
       ]
     : [];

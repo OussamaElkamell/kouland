@@ -51,7 +51,7 @@ const user = (overrides: Partial<AuthUser> = {}): AuthUser => ({
   memberId: "m1",
   role: "EMPLOYEE",
   locale: "en",
-  access: { CUSTOMERS: "EDIT", SALES: null, TICKETS: null, TASKS: null, EMAILS: null, RECRUITMENT: null, HR: null, ATTENDANCE: null, PAYROLL: null, PHONE: null, PAYMENTS: null },
+  access: { CUSTOMERS: "EDIT", SALES: null, TICKETS: null, TASKS: null, EMAILS: null, RECRUITMENT: null, HR: null, ATTENDANCE: null, PAYROLL: null, PHONE: null, PAYMENTS: null, GITHUB: null },
   allPlatforms: false,
   platformIds: ["p1"],
   sessionId: "s1",
@@ -108,7 +108,7 @@ describe("CrmGuard", () => {
   });
 
   it("keeps administrator routes for administrators", async () => {
-    signIn(user({ role: "MANAGER", access: { CUSTOMERS: "MANAGE", SALES: "MANAGE", TICKETS: "MANAGE", TASKS: "MANAGE", EMAILS: "MANAGE", RECRUITMENT: "MANAGE", HR: "MANAGE", ATTENDANCE: "MANAGE", PAYROLL: "MANAGE", PHONE: "MANAGE", PAYMENTS: "MANAGE" } }));
+    signIn(user({ role: "MANAGER", access: { CUSTOMERS: "MANAGE", SALES: "MANAGE", TICKETS: "MANAGE", TASKS: "MANAGE", EMAILS: "MANAGE", RECRUITMENT: "MANAGE", HR: "MANAGE", ATTENDANCE: "MANAGE", PAYROLL: "MANAGE", PHONE: "MANAGE", PAYMENTS: "MANAGE", GITHUB: "MANAGE" } }));
     await request(app.getHttpServer()).get("/api/probe/admin").expect(403);
     signIn(user({ role: "ADMIN", allPlatforms: true }));
     await request(app.getHttpServer()).get("/api/probe/admin").expect(200);

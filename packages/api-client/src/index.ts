@@ -1,4 +1,14 @@
 import {
+  githubAppRegistrationSchema,
+  githubConnectionSchema,
+  githubInstallationSchema,
+  githubRepositoryListSchema,
+  githubRepositorySchema,
+  githubSetupSchema,
+  type CreateGithubRepositoryInput,
+  type FinishGithubAppInput,
+  type StartGithubAppInput,
+  type LinkGithubRepositoryInput,
   activitySchema,
   callSchema,
   transferTargetsSchema,
@@ -613,6 +623,23 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = fetch, workspace, 
       send: (id: string, input: SendPaymentInput) => request("POST", `/payments/${id}/send`, paymentSchema, { json: input }),
       refresh: (id: string) => request("POST", `/payments/${id}/refresh`, paymentSchema),
       remove: (id: string) => request("DELETE", `/payments/${id}`, noContent),
+    },
+    /** GitHub through Kouland's GitHub App (GITHUB access; connecting organizations is for administrators). */
+    github: {
+      setup: () => request("GET", "/github/setup", githubSetupSchema),
+      connection: () => request("GET", "/github/connection", githubConnectionSchema),
+      /** Registers the App: the browser then posts `manifest` to `url` on GitHub. */
+      startApp: (input: StartGithubAppInput) => request("POST", "/github/app/registration", githubAppRegistrationSchema, { json: input }),
+      finishApp: (input: FinishGithubAppInput) => request("POST", "/github/app", noContent, { json: input }),
+      removeApp: () => request("DELETE", "/github/app", noContent),
+      /** Opened by the browser: goes to GitHub to install the App on an organization. */
+      installUrl: () => browserUrl("/github/install"),
+      claim: (installationId: number) => request("POST", "/github/installations/claim", githubInstallationSchema, { json: { installationId } }),
+      refresh: () => request("POST", "/github/installations/refresh", noContent),
+      removeInstallation: (id: string) => request("DELETE", `/github/installations/${id}`, noContent),
+      repositories: () => request("GET", "/github/repositories", githubRepositoryListSchema),
+      createRepository: (input: CreateGithubRepositoryInput) => request("POST", "/github/repositories", githubRepositorySchema, { json: input }),
+      linkRepository: (repoId: number, input: LinkGithubRepositoryInput) => request("PUT", `/github/repositories/${repoId}/platform`, noContent, { json: input }),
     },
     phoneSettings: {
       get: () => request("GET", "/settings/phone", phoneSettingsSchema),

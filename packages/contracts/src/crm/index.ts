@@ -20,3 +20,4 @@ export * from "./payroll";
 export * from "./portal";
 export * from "./hr-reports";
 export * from "./payments";
+export * from "./github";

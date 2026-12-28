@@ -53,6 +53,9 @@ export const SCOPED_MODELS = new Set([
   "PayRun",
   "Payslip",
   "Payment",
+  "GithubInstallation",
+  "GithubRepoLink",
+  "GithubAction",
 ]);
 
 export class NoWorkspaceError extends Error {}

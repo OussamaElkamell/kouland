@@ -46,7 +46,7 @@ const EMPTY: Values = {
   email: "",
   role: "MANAGER",
   locale: "en",
-  access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT", EMAILS: "EDIT", RECRUITMENT: null, HR: null, ATTENDANCE: null, PAYROLL: null, PHONE: "EDIT", PAYMENTS: null },
+  access: { CUSTOMERS: "EDIT", SALES: "EDIT", TICKETS: "EDIT", TASKS: "EDIT", EMAILS: "EDIT", RECRUITMENT: null, HR: null, ATTENDANCE: null, PAYROLL: null, PHONE: "EDIT", PAYMENTS: null, GITHUB: null },
   allPlatforms: false,
   platformIds: [],
   departmentIds: [],

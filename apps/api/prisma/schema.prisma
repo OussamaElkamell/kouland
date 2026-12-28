@@ -140,6 +140,9 @@ enum PermissionArea {
   /// Payments: VIEW sees them; EDIT asks customers to pay (Square link or by hand) and records payments to employees
   /// (those also need Payroll access); MANAGE also deletes them.
   PAYMENTS
+  /// GitHub: VIEW sees the connected organizations' repositories; EDIT also sends tickets to GitHub and invites
+  /// collaborators; MANAGE also creates repositories, links them to platforms and removes people.
+  GITHUB
   /// Pay: VIEW sees salaries, pay details, pay runs and payslips; EDIT changes pay and prepares pay runs; MANAGE also
   /// approves and finalizes pay runs and deletes drafts.
   PAYROLL
@@ -181,6 +184,7 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
+  githubActions      GithubAction[]
   memberships        WorkspaceMember[]
   sessions           Session[]
   tokens             UserToken[]        @relation("TokenUser")
@@ -216,63 +220,66 @@ model User {
 
 /// A business run in this CRM. Every business table carries workspaceId; nothing is shared between workspaces.
 model Workspace {
-  id               String                 @id @default(cuid())
-  name             String
+  id                  String                 @id @default(cuid())
+  name                String
   /// URL-safe key, unique, e.g. "kouland".
-  slug             String                 @unique
+  slug                String                 @unique
   /// The workspace website requests go to when no platform is chosen ("Other").
-  isPrimary        Boolean                @default(false)
-  timeZone         String                 @default("America/Chicago")
-  currency         String                 @default("USD")
+  isPrimary           Boolean                @default(false)
+  timeZone            String                 @default("America/Chicago")
+  currency            String                 @default("USD")
   /// Shown on payslips and emails.
-  legalName        String?
+  legalName           String?
   /// Steps of the first-time setup already done or skipped, e.g. ["details","platforms"]. Null: setup finished.
-  onboarding       Json?
-  isArchived       Boolean                @default(false)
-  createdAt        DateTime               @default(now())
-  updatedAt        DateTime               @updatedAt
-  members          WorkspaceMember[]
-  contactMessages  ContactMessage[]
-  applications     JobApplication[]
-  platforms        Platform[]
-  customers        Customer[]
-  contacts         Contact[]
-  opportunities    Opportunity[]
-  proposals        Proposal[]
-  activities       Activity[]
-  departments      Department[]
-  tickets          Ticket[]
-  tasks            Task[]
-  appointments     Appointment[]
-  notifications    Notification[]
-  platformEvents   PlatformEvent[]
-  emailInboxes     EmailInbox[]
-  calls            Call[]
-  smsMessages      SmsMessage[]
-  settings         Setting[]
-  employees        Employee[]
-  workSchedules    WorkSchedule[]
-  employmentEvents EmploymentEvent[]
-  hrAuditLogs      HrAuditLog[]
-  attendanceEvents AttendanceEvent[]
-  attendanceFixes  AttendanceCorrection[]
-  workLocations    WorkLocation[]
-  leaveTypes       LeaveType[]
-  leaveRequests    LeaveRequest[]
-  payRuns          PayRun[]
-  payslips         Payslip[]
-  payments         Payment[]
-  phoneNumbers     PhoneNumber[]
-  breakPolicies    BreakPolicy[]
-  overtimeRules    OvertimeRule[]
-  timesheets       Timesheet[]
-  payItemTypes     PayItemType[]
-  employeePayItems EmployeePayItem[]
-  taxRules         TaxRule[]
-  paystubs         Paystub[]
-  reimbursements   ReimbursementRequest[]
-  announcements    Announcement[]
-  hrAlertsSent     HrAlertSent[]
+  onboarding          Json?
+  isArchived          Boolean                @default(false)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  members             WorkspaceMember[]
+  contactMessages     ContactMessage[]
+  applications        JobApplication[]
+  platforms           Platform[]
+  customers           Customer[]
+  contacts            Contact[]
+  opportunities       Opportunity[]
+  proposals           Proposal[]
+  activities          Activity[]
+  departments         Department[]
+  tickets             Ticket[]
+  tasks               Task[]
+  appointments        Appointment[]
+  notifications       Notification[]
+  platformEvents      PlatformEvent[]
+  emailInboxes        EmailInbox[]
+  calls               Call[]
+  smsMessages         SmsMessage[]
+  settings            Setting[]
+  employees           Employee[]
+  workSchedules       WorkSchedule[]
+  employmentEvents    EmploymentEvent[]
+  hrAuditLogs         HrAuditLog[]
+  attendanceEvents    AttendanceEvent[]
+  attendanceFixes     AttendanceCorrection[]
+  workLocations       WorkLocation[]
+  leaveTypes          LeaveType[]
+  leaveRequests       LeaveRequest[]
+  payRuns             PayRun[]
+  payslips            Payslip[]
+  payments            Payment[]
+  phoneNumbers        PhoneNumber[]
+  breakPolicies       BreakPolicy[]
+  overtimeRules       OvertimeRule[]
+  timesheets          Timesheet[]
+  payItemTypes        PayItemType[]
+  employeePayItems    EmployeePayItem[]
+  taxRules            TaxRule[]
+  paystubs            Paystub[]
+  reimbursements      ReimbursementRequest[]
+  announcements       Announcement[]
+  hrAlertsSent        HrAlertSent[]
+  githubInstallations GithubInstallation[]
+  githubRepoLinks     GithubRepoLink[]
+  githubActions       GithubAction[]
 
   @@map("workspaces")
 }
@@ -387,6 +394,7 @@ model Platform {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
+  githubRepoLinks GithubRepoLink[]
   members         MemberPlatform[]
   events          PlatformEvent[]
   contactMessages ContactMessage[]
@@ -2071,4 +2079,89 @@ model Announcement {
   @@index([workspaceId, createdAt])
   @@index([departmentId])
   @@map("announcements")
+}
+
+// ---- GitHub (Kouland's GitHub App) ----
+
+/// An organization (or personal account) Kouland's GitHub App is installed on, claimed by one workspace.
+model GithubInstallation {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  /// GitHub's installation id.
+  installationId Int      @unique
+  login          String
+  /// "Organization" or "User".
+  accountType    String
+  avatarUrl      String?
+  suspended      Boolean  @default(false)
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repoLinks GithubRepoLink[]
+
+  @@index([workspaceId])
+  @@map("github_installations")
+}
+
+/// The GitHub App registered from the CRM (Settings → GitHub → Set up GitHub). One row ("app") for the whole server,
+/// shared by every workspace. Not used when the GITHUB_APP_* variables are set. Secrets are encrypted with INTEGRATIONS_KEY.
+model GithubApp {
+  id               String   @id @default("app")
+  /// GitHub's App id, as the token's issuer.
+  appId            String
+  slug             String
+  name             String
+  ownerLogin       String
+  /// "Organization" or "User".
+  ownerType        String
+  privateKeyEnc    String
+  /// Null when the CRM had no public https address at registration: GitHub then sends no events.
+  webhookSecretEnc String?
+  createdById      String?
+  createdAt        DateTime @default(now())
+
+  @@map("github_app")
+}
+
+/// A repository linked to a platform. Repositories themselves are read live from GitHub, not copied.
+model GithubRepoLink {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  installationId String
+  /// GitHub's repository id (stays the same when the repository is renamed).
+  repoId         Int
+  fullName       String
+  platformId     String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  installation GithubInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  platform     Platform           @relation(fields: [platformId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, repoId])
+  @@index([platformId])
+  @@map("github_repo_links")
+}
+
+/// Every GitHub action done through the CRM, and GitHub's own installation events. Never edited.
+model GithubAction {
+  id          String   @id @default(cuid())
+  workspaceId String
+  /// e.g. "repository.created", "installation.added" (see GITHUB_ACTIONS in the contracts).
+  action      String
+  /// What it was done to: "kouland/website", "@octocat"…
+  target      String
+  data        Json?
+  /// Null for GitHub's own events.
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@map("github_actions")
 }

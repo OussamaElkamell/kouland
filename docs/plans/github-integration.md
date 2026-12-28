@@ -1,12 +1,19 @@
-# Planned: GitHub integration (not built)
+# GitHub integration
 
-Agreed with the client on 2026-12-04 and put on hold at their request. Nothing is coded yet; start only when the client
-says so.
+Agreed with the client on 2026-12-04, put on hold, and started on 2026-12-20. Built in three stages:
+
+| Stage | Scope (numbers below) | State |
+|---|---|---|
+| 1 | Connection (1), repositories (2), permissions (6), record (7) | Built 2026-12-20 |
+| 2 | People (3), leaving (4), GitHub usernames on accounts (8) | Next |
+| 3 | Tickets ↔ issues (5) | After stage 2 |
 
 ## Decisions taken
 
 - A **GitHub App** (not personal tokens), installed on one or more organizations.
 - **All** actions below are in scope.
+- The App is **registered from the CRM** (GitHub's manifest flow, added 2026-12-21): no variables to copy. One App
+  for the whole CRM, installable on any account, so any number of organizations connect to it.
 - **Removing someone from GitHub always asks first**, including when a CRM account is deactivated.
 
 ## Scope
@@ -36,10 +43,27 @@ Repository: Administration (write), Issues (write), Pull requests (read), Metada
 Organization: Members (write), Administration (read).
 Webhook events: issues, pull_request, installation, installation_repositories, member, organization.
 
-## Client setup (to document in DEPLOY.md when built)
+## Client setup
 
-Create the App under the organization, generate its private key, set `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`,
-`GITHUB_WEBHOOK_SECRET` (and the App's slug for the install link) on the API service.
+In DEPLOY.md, "GitHub".
+
+## How stage 1 works
+
+- **Set up GitHub** posts a manifest (addresses, permissions, events, `public`) to GitHub's new-App page with a signed
+  `state` (administrator, workspace, one hour). GitHub returns to `/api/github/app-created` with a one-time code, which
+  goes on to Settings → GitHub; the page exchanges it (`POST /app-manifests/{code}/conversions`) as that same
+  administrator. The App's id and slug, and its key and webhook secret encrypted with INTEGRATIONS_KEY, are kept in
+  `github_app` (one row, shared by all workspaces). GITHUB_APP_* variables, when set, win.
+
+- The CRM signs in as the App (a 9-minute RS256 token from its private key), then uses an installation token (kept
+  until 5 minutes before it expires) for each organization.
+- Installations belong to one workspace (`github_installations`). GitHub sends the browser back to
+  `/api/github/installed`, which goes on to Settings → GitHub in the workspace named in `state`; the page then adds the
+  installation (administrators only, after GitHub confirms it exists, never one another workspace has).
+- Repositories are read live from GitHub, not copied. Only their platform links are stored (`github_repo_links`).
+  Accounts limited to some platforms do not see repositories linked to other platforms.
+- GitHub's `installation` events (deleted, suspend, unsuspend) and `installation_repositories` (removed) are applied;
+  the webhook is checked with `X-Hub-Signature-256`.
 
 ## Notes
 

@@ -19,6 +19,7 @@ import { PhoneModule } from "./phone/phone.module";
 import { RecruitmentModule } from "./recruitment/recruitment.module";
 import { HrModule } from "./hr/hr.module";
 import { PaymentsModule } from "./payments/payments.module";
+import { GithubModule } from "./github/github.module";
 import { TicketsModule } from "./tickets/tickets.module";
 import { UsersModule } from "./users/users.module";
 import { WorkspacesModule } from "./workspace/workspaces.module";
@@ -51,6 +52,7 @@ import { runRequest } from "./workspace/context";
     RecruitmentModule,
     HrModule,
     PaymentsModule,
+    GithubModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
