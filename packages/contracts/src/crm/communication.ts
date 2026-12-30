@@ -359,6 +359,14 @@ export type TransferCallInput = z.input<typeof transferCallSchema>;
 export const startCallSchema = z.object({ customerId: idSchema.nullish(), to: phoneSchema, platformId: idSchema.nullish() });
 export type StartCallInput = z.input<typeof startCallSchema>;
 
+/** One entry of RTCPeerConnection's iceServers. */
+export const iceServerSchema = z.object({
+  urls: z.union([z.string(), z.array(z.string())]),
+  username: z.string().optional(),
+  credential: z.string().optional(),
+});
+export type IceServer = z.infer<typeof iceServerSchema>;
+
 /**
  * GET /calls/browser: what the CRM needs to be a phone in the browser. Twilio: a Voice SDK token. FreePBX: the
  * account's extension, signed in over WebSocket (SIP over WSS) with its password.
@@ -369,7 +377,17 @@ export const browserPhoneSchema = z.object({
   identity: z.string().nullable(),
   token: z.string().nullable(),
   expiresAt: z.string().nullable(),
-  sip: z.object({ wssUrl: z.string(), domain: z.string(), extension: z.string(), password: z.string() }).nullable().default(null),
+  sip: z
+    .object({
+      wssUrl: z.string(),
+      domain: z.string(),
+      extension: z.string(),
+      password: z.string(),
+      /** STUN/TURN servers for the call audio (a TURN relay, so the PBX needs no open ports). */
+      iceServers: z.array(iceServerSchema).default([]),
+    })
+    .nullable()
+    .default(null),
 });
 export type BrowserPhone = z.infer<typeof browserPhoneSchema>;
 

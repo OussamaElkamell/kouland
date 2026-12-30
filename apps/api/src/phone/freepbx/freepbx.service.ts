@@ -10,6 +10,7 @@ import { currentWorkspaceId, runInWorkspace } from "../../workspace/context";
 import { primaryWorkspaceId } from "../../workspace/resolve";
 import { PhoneNumbersService, normalizeNumber } from "../phone-numbers.service";
 import { PhoneService } from "../phone.service";
+import { turnIceServers } from "./turn";
 import { AriClient, extensionEndpoint, freepbxConfig, requireFreePbx, trunkEndpoint, type AriApi, type AriChannel, type AriEvent } from "./ari";
 
 /** How long a caller has to press a key once a menu finished playing. */
@@ -806,6 +807,14 @@ export class FreePbxService implements OnModuleInit, OnModuleDestroy {
     } catch {
       return off;
     }
-    return { enabled: true, provider: "freepbx", identity: me.sipExtension, token: null, expiresAt: null, sip: { wssUrl: config.wssUrl, domain: config.sipDomain, extension: me.sipExtension, password } };
+    const iceServers = await turnIceServers();
+    return {
+      enabled: true,
+      provider: "freepbx",
+      identity: me.sipExtension,
+      token: null,
+      expiresAt: null,
+      sip: { wssUrl: config.wssUrl, domain: config.sipDomain, extension: me.sipExtension, password, iceServers },
+    };
   }
 }

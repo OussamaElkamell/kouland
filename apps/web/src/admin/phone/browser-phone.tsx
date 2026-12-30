@@ -266,6 +266,8 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
     const ua = new UserAgent({
       uri,
       transportOptions: { server: sip.wssUrl },
+      // The audio goes through the TURN relay when the PBX can't be reached directly.
+      sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: sip.iceServers } },
       authorizationUsername: sip.extension,
       authorizationPassword: sip.password,
       displayName: sip.extension,

@@ -309,6 +309,15 @@ and `FREEPBX_SIP_DOMAIN` (`pbx.example.com`) and redeploy. People with an extens
 browser**; the CRM signs in as their extension, rings with it (with their desk phone or mobile app on the same
 extension), and answers by itself the PBX's call when they click **Call**.
 
+**Behind a Cloudflare Tunnel** (no open ports on the office router): add a second published route on the tunnel,
+`phone.example.com` with path `^/ws$` to `http://127.0.0.1:8088`, with no Access application on it (browsers can't
+send the service token; the extension secret protects it, and the path keeps ARI out). Then
+`FREEPBX_WSS_URL=wss://phone.example.com/ws`. The tunnel carries signalling only, so the audio needs a relay: create a
+key in Cloudflare → Realtime → TURN Server and set `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_KEY_SECRET` (the
+`k1…` secret, shown once). The browser then gets 48-hour TURN credentials with its phone settings. On the PBX, set a
+STUN server (Settings → Asterisk SIP Settings → STUN Server Address `stun.cloudflare.com:3478`) so Asterisk offers its
+public address to the relay. Without the TURN key the browser gets STUN only, which needs the RTP ports open.
+
 Calls in progress are run from the API's memory: if the API restarts during a call, that call stays on the PBX without
 the CRM (it is not recorded as finished).
 
