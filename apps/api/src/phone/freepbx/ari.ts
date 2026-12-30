@@ -129,6 +129,17 @@ export interface OriginateInput {
 }
 
 /**
+ * How often the event stream sends a ping. A stream with no traffic is closed by proxies on the way (Cloudflare's tunnel
+ * does after about 100 s), so the CRM would miss the calls that start while it reconnects.
+ */
+export const ARI_KEEPALIVE_MS = 30_000;
+
+/** The ping: a REST request sent over the event stream itself (Asterisk 22.4+ answers it with a "RESTResponse"). */
+export function keepaliveMessage(id: string): string {
+  return JSON.stringify({ type: "RESTRequest", transaction_id: id, request_id: id, method: "GET", uri: "asterisk/ping" });
+}
+
+/**
  * The REST calls and the event stream. Emits "event" (AriEvent), "connected" and "disconnected"; reconnects by
  * itself (1 s, doubling up to 30 s).
  */
@@ -137,6 +148,7 @@ export class AriClient extends EventEmitter {
   private socket: WebSocket | null = null;
   private retry = 1000;
   private closed = false;
+  private keepalive: NodeJS.Timeout | null = null;
   connected = false;
 
   constructor(readonly config: FreePbxConfig) {
@@ -158,20 +170,45 @@ export class AriClient extends EventEmitter {
     const options = { headers: this.config.accessHeaders } as unknown as string[];
     const socket = new WebSocket(url, options);
     this.socket = socket;
+    // Once Asterisk has answered a ping, a stream silent for 3 pings is dead (a half-open socket): start a new one.
+    let answersPings = false;
+    let lastHeard = Date.now();
     socket.addEventListener("open", () => {
       this.connected = true;
       this.retry = 1000;
       this.logger.log(`Connected to ARI app "${this.config.app}".`);
       this.emit("connected");
+      let sent = 0;
+      this.keepalive = setInterval(() => {
+        if (answersPings && Date.now() - lastHeard > 3 * ARI_KEEPALIVE_MS) {
+          this.logger.warn("ARI connection silent; reconnecting.");
+          socket.close();
+          return;
+        }
+        try {
+          socket.send(keepaliveMessage(`kc-ping-${++sent}`));
+        } catch {
+          /* closing: "close" reconnects */
+        }
+      }, ARI_KEEPALIVE_MS);
+      this.keepalive.unref();
     });
     socket.addEventListener("message", (message) => {
+      lastHeard = Date.now();
       try {
-        this.emit("event", JSON.parse(String(message.data)) as AriEvent);
+        const data = JSON.parse(String(message.data)) as AriEvent;
+        if (data.type === "RESTResponse") {
+          answersPings = true;
+          return;
+        }
+        this.emit("event", data);
       } catch (error) {
         this.logger.warn(`Unreadable ARI event: ${String(error)}`);
       }
     });
     socket.addEventListener("close", () => {
+      if (this.keepalive) clearInterval(this.keepalive);
+      this.keepalive = null;
       const was = this.connected;
       this.connected = false;
       this.socket = null;

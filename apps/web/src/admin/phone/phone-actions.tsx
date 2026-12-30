@@ -26,6 +26,8 @@ export function PhoneActions({ customer, onDone }: { customer: { id: string; nam
   const [started, setStarted] = useState(false);
   const [body, setBody] = useState("");
   const action = useSubmit();
+  // The server's reason for refusing (no workspace number, no extension...): these have no field in the dialog.
+  const reason = action.errorFor("to") ?? action.errorFor("phone");
 
   function close() {
     setOpen(null);
@@ -94,7 +96,7 @@ export function PhoneActions({ customer, onDone }: { customer: { id: string; nam
           )
         }
       >
-        <FormError message={action.formError} />
+        <FormError message={reason ?? action.formError} />
         {started ? (
           <p className="text-sm">{t("ringing", { phone: user.phone ?? "" })}</p>
         ) : inBrowser ? (
@@ -127,7 +129,7 @@ export function PhoneActions({ customer, onDone }: { customer: { id: string; nam
         }
       >
         <form id="sms-form" onSubmit={sendSms} className="flex flex-col gap-3" noValidate>
-          <FormError message={action.formError} />
+          <FormError message={reason ?? action.formError} />
           <p className="text-sm text-text-muted">{t("smsTo", { phone: customer.phone })}</p>
           <Field htmlFor="sms-body" label={t("message")} hint={t("smsLength", { count: body.length })} error={action.errorFor("body")}>
             <Textarea id="sms-body" rows={5} maxLength={1600} value={body} onChange={(e) => setBody(e.target.value)} invalid={!!action.errorFor("body")} />

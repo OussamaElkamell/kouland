@@ -94,6 +94,10 @@ export function Dialer({ open, mode: initialMode, onClose, onDone }: { open: boo
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [started, setStarted] = useState(false);
 
+  // The server's reason for refusing a call or text (no workspace number, no extension...): the number has no field of
+  // its own here, so it is shown at the top instead of "check the highlighted fields".
+  const reason = action.errorFor("to") ?? action.errorFor("phone");
+
   // An error from the server is shown at the top: bring it into view.
   useEffect(() => {
     if (action.formError) top.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -279,7 +283,7 @@ export function Dialer({ open, mode: initialMode, onClose, onDone }: { open: boo
         <p className="text-sm">{t("ringing", { phone: user.phone ?? "" })}</p>
       ) : (
         <div ref={top} className="flex flex-col gap-4">
-          <FormError message={action.formError} />
+          <FormError message={reason ?? action.formError} />
 
           <div className="flex gap-1 self-start rounded-full border p-1" role="tablist" aria-label={t("dialer.mode")}>
             {(["call", "sms"] as const).map((id) => (
